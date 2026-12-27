@@ -40,6 +40,13 @@ OPERATORS_BY_CITY: dict[str, list[dict]] = {
          "note": "hosts PDFs of several operators, not only historic SITA"},
         {"name": "PiùBus", "domains": ["piubus.it"],
          "note": "Empoli operator; document archive only for Viareggio"},
+        {"name": "Lazzi", "domains": ["lazzi.it", "lazzibus.it"],
+         "note": "historic operator; lazzi.it Wayback holds winter-2005 "
+                 "timetable PDFs (orari invernali05, Viareggio Casoli / "
+                 "Viareggio Ospedale La Culla, snapshot 2006-05-06); "
+                 "lazzibus.it has no archived PDFs. Search CDX by "
+                 "original URL containing the city, not only snapshot "
+                 "year: 2005 booklets may be snapshotted in 2006"},
     ],
 }
 
