@@ -1,145 +1,199 @@
-# Feditor: linea storica, esempio 2005
+# Feditor: linea storica automatica — anno + città + Crea
 
-Data: 27 dicembre 2026  
-Fork: `Technicolor789/Feditor-OMSI-2_Renew`  
+Data: 28 dicembre 2026
+Fork: `Technicolor789/Feditor-OMSI-2_Renew`, branch `linea-storica-2005`
 Base verificata: commit `131ae4e`, Feditor 1.36, licenza AGPL-3.0.
 
-## Cosa vuole Ovi, detto semplice
+## Cosa vuole l'utente, detto semplice
 
-Nel programma scrivo:
+L'amico scrive **anno** (esempio `2005`), mette **città** (esempio
+`Viareggio`), preme **Crea**. Il programma fa da solo la ricerca che
+oggi facciamo a mano su Google, esempio:
 
-- comune o municipio, esempio Pioltello;
-- linea, esempio una vecchia linea;
-- anno, esempio **2005**.
-
-Il programma cerca la vecchia linea e crea la mappa OMSI 2 di quella linea.
-
-Funzionante vuol dire: **non inventa**. Se trova dati veri del 2005, genera. Se non li trova, lo dice chiaro e mi guida a ricostruirla da fonti vere.
-
-## Cosa ho verificato nel codice
-
-- `include/omsi/route_map_gen.hpp`: genera mappa da linea reale, da OpenStreetMap o da file GTFS; strade, edifici, fermate, orari e file OMSI 2.
-- `src/routegen/line_index.hpp`: cerca linee di un paese per numero/parole, legge piccole tabelle GTFS delle aziende e tiene indice su disco; se nessuno pubblica la linea, prova OpenStreetMap.
-- `src/ui/route_import_window.cpp`: finestra “mappa da una linea” in 4 passi: paese, linea, cosa generare, nome/servizio.
-- `src/routegen/own_line.hpp`: “Armá tu línea”, linea disegnata a mano sulle strade e salvata come piccolo GTFS. Questo è già il percorso manuale giusto per una storica senza archivio.
-- `src/routegen/gtfs_times.hpp`: orari GTFS con periodo `from/to`; utile per controllare se un feed copre davvero l'anno chiesto.
-- `src/routegen/osm_data.hpp`: ricerca città, linee OSM, feed GTFS Mobility Database, varianti linea, fermate e percorso.
-
-Conclusione: il motore mappa c'è già. Manca il pezzo **anno + prova della data + scelta fonte storica**.
-
-## Verità sui dati storici
-
-1. **GTFS attuale**: linea di oggi. Non diventa 2005 solo perché scriviamo 2005.
-2. **Archivio GTFS datato**: copie vecchie di un feed, con data download e periodo servizio. Mobility Database permette versioni storiche di feed GTFS Schedule **dopo 8 febbraio 2024**; quindi non risolve da solo il 2005.
-3. **OpenStreetMap history / Overpass attic**: mostra come era mappato OSM in una data, ma Overpass attic non torna prima del **2012** per cambio licenza. Inoltre “non mappato nel 2005” non vuol dire “non esisteva nel 2005”. OSM è nato nel 2004 e nel 2005 era piccolissimo.
-4. **OpenHistoricalMap**: progetto storico separato; utile solo se quella linea/area è stata mappata lì con fonti.
-5. **Fonti cartacee/digitali**: orari vecchi, mappe rete, PDF azienda/comune, foto fermate, libri, archivi locali. Con queste, Feditor deve guidare disegno manuale su strade attuali o su tracciato corretto dall'utente, salvando fonte e incertezza.
-
-Per Pioltello/Milano 2005 non ho verificato un archivio GTFS 2005 pronto. Non promettere “premi 2005 e nasce la mappa” finché una fonte 2005 non è trovata e controllata.
-
-## Design implementabile
-
-### Nuovo input nella finestra linea
-
-Aggiungere, senza rompere i 4 passi attuali:
-
-- Campo **Comune/municipio** (testo, con disambiguazione città già presente in `find_cities`).
-- Campo **Linea** (già presente).
-- Campo **Anno** opzionale: vuoto = oggi; esempio `2005`.
-- Pulsante **Cerca fonti storiche** quando anno è nel passato.
-
-Risultato non è subito “genera”, ma una lista fonti con semaforo:
-
-- **Verde — dati datati verificati**: feed/archivio il cui periodo servizio include l'anno, linea trovata, licenza nota. Generazione consentita.
-- **Giallo — ricostruzione guidata**: fonte storica parziale (orario/mappa/foto) o linea attuale simile. Si apre OwnLine con punti/fermate da confermare a mano; mappa marcata “ricostruzione”.
-- **Rosso — nessun dato di quell'anno**: messaggio chiaro, niente generazione finta. Opzioni: carica GTFS/PDF/foto, disegna a mano, usa linea attuale sapendo che è attuale.
-
-### Modello dati nuovo
-
-Nuovo header proposto `src/routegen/historical_line.hpp`:
-
-```cpp
-struct HistoricalQuery {
-    std::string municipality; // "Pioltello"
-    std::string line;         // numero/nome
-    int year = 0;             // 0 = oggi, 2005 = storico
-    std::string cc;           // "IT"
-};
-
-enum class SourceKind {
-    CurrentGtfs,        // oggi, mai etichettato storico
-    ArchivedGtfs,       // copia datata di feed
-    OsmAttic,           // OSM come mappato allora, >= 2012 in pratica
-    OpenHistoricalMap,  // solo se presente e con fonti
-    UserGtfs,           // zip caricato dall'utente
-    ManualDocument      // orario/mappa/foto/libro
-};
-
-enum class HistoricalVerdict {
-    VerifiedForYear,    // periodo servizio include anno
-    PartialReconstruct, // fonte utile ma incompleta
-    WrongYear,          // fonte vera ma di altro anno
-    NotFound
-};
-
-struct HistoricalSource {
-    SourceKind kind;
-    HistoricalVerdict verdict;
-    std::string provider;
-    std::string title;
-    std::string url_or_path;
-    std::string license;
-    std::string service_from; // YYYYMMDD, "" se ignoto
-    std::string service_to;
-    std::string downloaded_on;
-    std::string evidence;     // perché crediamo alla data
-    std::vector<LineVariant> variants; // solo se linea trovata davvero
-};
+```text
+filetype:pdf Viareggio site:cttnord.it
+orari viareggio filetype:pdf site:sitabus.it
 ```
 
-Regola dura: `VerifiedForYear` solo se `service_from <= anno <= service_to` da `feed_info.txt` e/o `calendar.txt`/`calendar_dates.txt`, oppure documento datato esplicito. Data download da sola non basta.
+oppure cerca nella **Wayback Machine** (web.archive.org) le pagine e i
+PDF degli operatori/comune salvati in quell'anno, e crea subito le
+linee storiche trovate. **Senza stressare l'utente**: niente query da
+scrivere, niente PDF da cercare a mano, niente anni da indovinare.
 
-### Flusso
+Regola di onestà (non negoziabile): automatizziamo la **ricerca**, non
+inventiamo i **dati**. Se per Viareggio 2005 nessuna fonte datata
+esiste online, il programma mostra cosa ha trovato davvero (anni
+vicini, libretti, carte servizi) e lo dice chiaro. Mai etichettare
+"2005" una linea di un altro anno.
 
-1. Utente: comune + linea + anno.
-2. Feditor cerca feed attuali del comune per capire azienda/rete di oggi.
-3. Per ogni feed, cerca versioni archiviate (Mobility Database, Transitland se disponibile, sito azienda/open data) e legge date servizio senza scaricare tutto quando possibile.
-4. Se anno >= 2012, prova anche OSM attic/relazione storica; se anno < 2012, spiega limite e non finge.
-5. Mostra fonti con anno reale, licenza e prova.
-6. Verde: passa `LineVariant` esistenti a `Options` e genera come oggi, aggiungendo nel nome/descrizione mappa: linea, anno fonte, provider, licenza.
-7. Giallo/rosso: apre OwnLine precompilata solo con ciò che è noto (comune, numero linea, anno nel nome), utente clicca percorso/fermate da fonte; campo obbligatorio “fonte” e “cosa è incerto”.
-8. Salvataggio: nel GTFS OwnLine e nei metadati mappa scrivere provenienza, anno dichiarato, verdict e note. Mai chiamare “2005” una linea attuale.
+## UX: tre campi, un pulsante
 
-### Test obbligatori
+```text
+Anno:  [2005]    Città: [Viareggio]    [ Crea linee storiche ]
+```
 
-- Feed sintetico etichettato test con servizio 2005: verdict verde, generazione percorso/fermate.
-- Feed attuale 2026 chiesto come 2005: verdict rosso/giallo, generazione storica bloccata.
-- Feed senza date: mai verde.
-- Anno 2005: OSM attic non proposto come prova.
-- Linea non trovata nel feed datato: rosso, niente mappa inventata.
-- OwnLine storica: fonte e incertezza salvate e rilette.
+Sotto, avanzamento in parole semplici, una riga per passo:
+
+```text
+Cerco operatori di Viareggio… trovati: CTT Nord, Vaibus, Lazzi
+Cerco PDF orari 2005… 12 documenti trovati, 3 dell'anno giusto
+Leggo le linee… E25, E27, 21, 27, 29
+Pronto: scegli una linea e genero la mappa.
+```
+
+Risultato: lista linee con semaforo fonte (sotto). L'utente sceglie
+una linea verde/gialla e la mappa si genera con il motore esistente.
+Se tutto è rosso, un solo messaggio chiaro + pulsante "Carica un PDF
+orari" o "Disegna a mano" (OwnLine esistente). Nessun vicolo cieco.
+
+## Pipeline automatica di ricerca fonti
+
+### 1. Operatori noti per comune
+
+Registro locale `operators_by_city` (JSON, estendibile dalla
+community): comune → operatori storici e attuali con domini.
+Esempio Viareggio (verificato a mano il 27–28 dicembre 2026):
+
+| Operatore | Domini | Note |
+|---|---|---|
+| CTT Nord | `cttnord.it`, `lucca.cttnord.it`, `pisa.cttnord.it` | libretti orari, carte servizi |
+| Vaibus | (sottodomini CTT) | gestore bacino Lucca/Viareggio fino al 1° nov 2021 |
+| Lazzi | — | nei consorzi Vaibus/Piùbus dal 2005, in CTT Nord dal 2012 |
+| SITA / sitabus | `sitabus.it` | ospita PDF di vari operatori, non solo SITA storica |
+| PiùBus | `piubus.it` | gestore Empoli, utile solo come archivio documenti |
+| Comune | `comune.<città>.it` (candidato da verificare) | avvisi, mappe rete, delibere |
+
+Se il comune non è nel registro: si parte da GTFS attuali
+(Mobility Database, già usato da `osm_data.hpp`) per scoprire
+l'operatore di oggi, più query generiche sul nome città. Il registro
+si arricchisce con le ricerche riuscite, con provenienza salvata.
+
+### 2. Query generate automaticamente
+
+Per ogni operatore/dominio e per l'anno chiesto, il programma genera
+query tipo quelle che Ovi usa a mano:
+
+```text
+filetype:pdf <città> site:<dominio>
+orari <città> filetype:pdf site:<dominio>
+libretto orari <città> <anno> filetype:pdf
+carta dei servizi <città> <anno> filetype:pdf
+<linea> <città> orari <anno>            (se l'utente indica una linea)
+```
+
+Esecuzione: **niente scraping di Google** (vietato dai termini).
+Strade lecite, in ordine:
+
+1. **Wayback Machine CDX API** (pubblica, gratuita): elenca snapshot
+   di domini operatori/comune filtrati per anno e tipo file PDF.
+   È la strada principale per anni vecchi come il 2005.
+2. **Indici/sitemap dei siti operatori** e loro archivi documenti,
+   rispettando robots.txt e rate limit gentile (1 richiesta/sec,
+   cache su disco).
+3. Eventuale **search API con chiave dell'utente** (opzionale,
+   mai obbligatoria): le query generate sopra vengono mostrate
+   anche come link "apri su Google" per chi vuole guardare a mano.
+
+### 3. Wayback Machine: come si cerca il 2005
+
+CDX API, esempio per PDF CTT salvati nel 2005:
+
+```text
+https://web.archive.org/cdx/search/cdx?url=cttnord.it/*&from=2005&to=2005&filter=mimetype:application/pdf&output=json
+```
+
+Per ogni snapshot: timestamp, URL originale, URL archivio
+`https://web.archive.org/web/<timestamp>/<url>`. Si scarica il PDF
+dall'archivio (non dal sito vivo), si salva in cache con hash,
+timestamp snapshot e URL di provenienza. Uno snapshot del 2005 prova
+che quel documento esisteva nel 2005; il periodo di servizio scritto
+**dentro** il documento decide il semaforo.
+
+Limiti veri, da mostrare senza drammi: Wayback non ha salvato tutto;
+molti siti operatori del 2005 non sono archiviati o i PDF non erano
+online. In quel caso rosso onesto + anni vicini trovati.
+
+### 4. Estrazione da PDF orari/libretti/carte servizi
+
+Per ogni PDF trovato (testo estraibile; OCR solo come ripiego
+dichiarato):
+
+- linea (numero/nome, es. `E25`, `27`), capolinea, fermate in ordine;
+- orari esempio per direzione e tipo giorno;
+- **periodo di validità scritto nel documento** (es. "dal 1°
+  settembre", "estate 2021", titolo `LIBRETTO_ESTIVO_2021`);
+- operatore scritto nel documento (distinto da quello supposto);
+- incertezze marcate campo per campo, mai riempite a intuito.
+
+I metadati PDF (data creazione) sono solo un indizio "probabile",
+mai una prova: nel dataset Viareggio 2020–2021 diversi anni sono
+probabili da metadati e restano marcati così.
+
+### 5. Semaforo fonte
+
+- **Verde — datata e dell'anno chiesto**: periodo servizio nel
+  documento/feed include l'anno, linea e fermate leggibili.
+  Generazione GTFS/mappa consentita, provenienza nei metadati.
+- **Giallo — utile ma incerta/parziale**: anno probabile da
+  metadati/snapshot, o fermate incomplete, o anno vicino.
+  Generazione consentita solo come "ricostruzione" dichiarata,
+  fermate da confermare su mappa (OwnLine precompilata).
+- **Rosso — nessun dato di quell'anno**: niente generazione finta.
+  Mostra anni trovati davvero e offre: usa anno vicino, carica PDF,
+  disegna a mano.
+
+Regola dura: verde solo con periodo servizio esplicito
+(`feed_info`/`calendar` GTFS o validità scritta nel documento).
+Data snapshot/download da sola non basta.
+
+### 6. Generazione GTFS/mappa
+
+Dalla linea estratta si costruisce un piccolo GTFS (come fa già
+OwnLine, `src/routegen/own_line.hpp`): fermate geocodificate su
+OpenStreetMap con conferma visiva per i nomi ambigui, percorso sulle
+strade (`route_map_gen.hpp`), orari dal documento. Nei metadati
+mappa e GTFS: linea, anno fonte, operatore, URL/snapshot, licenza
+o "documento pubblico operatore, uso personale/modding", verdict
+semaforo e note incertezza. I PDF originali **non** si ripubblicano
+nel repo senza licenza chiara: si citano link e provenienza.
+
+## Cosa esiste già nel codice (verificato)
+
+- `include/omsi/route_map_gen.hpp`: mappa da GTFS/OpenStreetMap.
+- `src/routegen/line_index.hpp`, `src/routegen/osm_data.hpp`:
+  ricerca linee/feed attuali, Mobility Database.
+- `src/routegen/own_line.hpp`: linea a mano salvata come GTFS.
+- `src/ui/route_import_window.cpp`: finestra linea in 4 passi,
+  da semplificare in anno+città+Crea per il percorso storico.
+
+Manca: registro operatori, generatore query, client Wayback CDX,
+estrattore PDF orari, semaforo, UX semplice.
+
+## Prototipo in questo branch
+
+`tools/historical_search.py` (Python stdlib, nessuna dipendenza):
+genera le query per comune/anno/operatori noti, costruisce le URL
+CDX Wayback e, con `--fetch`, interroga davvero la CDX API;
+classifica le fonti col semaforo. Test in
+`tests/test_historical_search.py` con fixture sintetica marcata.
+È il cervello di ricerca da portare poi in C++ nella finestra linea;
+intanto è usabile da riga di comando:
+
+```bash
+python3 tools/historical_search.py --city Viareggio --year 2005
+python3 tools/historical_search.py --city Viareggio --year 2005 --fetch
+```
 
 ## Fasi
 
-**Fase 1 — specifica e guardia anti-invenzione**  
-Documento nel fork su branch separato, modello dati e regole verdict. Nessun cambio comportamento.
-
-**Fase 2 — anno nella UI + controllo date GTFS**  
-Campo anno, lettura `feed_info/calendar`, semaforo fonti per feed caricati/archiviati noti. Test con fixture sintetica chiaramente marcata.
-
-**Fase 3 — archivi**  
-Mobility Database historical versions e Transitland/azienda dove licenza e API lo permettono; cache con data e licenza.
-
-**Fase 4 — ricostruzione guidata**  
-OwnLine storica con fonte, note incertezza, import punti/fermate da documento inseriti a mano; eventuale OpenHistoricalMap solo dopo verifica copertura/licenza.
-
-**Fase 5 — prova reale Italia**  
-Una linea e un anno con fonte vera trovata insieme a Ovi; foto/FPS/errori su RX 550; solo dopo dire “funziona”.
-
-## Prima modifica preparata
-
-Branch proposto: `linea-storica-2005`  
-File proposto nel fork: `docs/historical-line-spec.md`  
-Contenuto: questa specifica in forma tecnica, senza codice eseguibile e senza dati storici inventati.
-
-Se GitHub MCP write viene approvato, commit su quel branch. Se non viene approvato, resta questa paginetta locale e il testo va incollato nel fork a mano.
+1. **Specifica + prototipo ricerca** (questo commit): query, CDX,
+   semaforo, test. Nessun cambio comportamento editor.
+2. **Estrattore PDF** su libretti reali già raccolti (Viareggio
+   E25/E27/E29/DD, 2016–2021) → dataset linee con semaforo.
+3. **UX anno+città+Crea** nella finestra linea, avanzamento
+   semplice, lista linee semaforo, generazione da verde/giallo.
+4. **Porting C++** di query/CDX/registro operatori; cache e
+   rate limit; link "apri su Google" come ripiego manuale.
+5. **Prova reale**: Viareggio anno con fonte vera + un anno rosso
+   (es. 2005 se Wayback non ha documenti) mostrato onesto.
+   Solo dopo dire "funziona".
