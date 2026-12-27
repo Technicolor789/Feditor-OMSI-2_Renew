@@ -58,7 +58,7 @@ Esempio Viareggio (verificato a mano il 27–28 dicembre 2026):
 |---|---|---|
 | CTT Nord | `cttnord.it`, `lucca.cttnord.it`, `pisa.cttnord.it` | libretti orari, carte servizi |
 | Vaibus | (sottodomini CTT) | gestore bacino Lucca/Viareggio fino al 1° nov 2021 |
-| Lazzi | — | nei consorzi Vaibus/Piùbus dal 2005, in CTT Nord dal 2012 |
+| Lazzi | `lazzi.it`, `lazzibus.it` | operatore storico; nei consorzi Vaibus/Piùbus dal 2005, in CTT Nord dal 2012. Verificato 28 dic 2026: Wayback su `lazzi.it` ha PDF orari invernali 2005 (`public/documenti/orari invernali05/Viareggio Casoli 9 2005.pdf`, `Viareggio Ospedale La Culla 9 2005.pdf`, snapshot 2006-05-06), estivi 2006/2007 e inverno 2008 con Viareggio nel nome; `lazzibus.it` nessun PDF archiviato |
 | SITA / sitabus | `sitabus.it` | ospita PDF di vari operatori, non solo SITA storica |
 | PiùBus | `piubus.it` | gestore Empoli, utile solo come archivio documenti |
 | Comune | `comune.<città>.it` (candidato da verificare) | avvisi, mappe rete, delibere |
@@ -112,6 +112,16 @@ che quel documento esisteva nel 2005; il periodo di servizio scritto
 Limiti veri, da mostrare senza drammi: Wayback non ha salvato tutto;
 molti siti operatori del 2005 non sono archiviati o i PDF non erano
 online. In quel caso rosso onesto + anni vicini trovati.
+
+Lezione Lazzi/Viareggio (idea di Ovi, verificata 28 dic 2026):
+non filtrare CDX solo per anno snapshot. I PDF orari invernali 2005
+di `lazzi.it` sono stati snapshot il 2006-05-06, ma cartella e nome
+file dicono `orari invernali05` e `9 2005`. La ricerca deve quindi
+interrogare CDX anche per URL originale contenente città/anno
+(`filter=original:.*Viareggio.*`, `filter=mimetype:application/pdf`)
+e leggere anno da cartella/nome/periodo nel documento. Snapshot
+anno successivo = giallo finché il documento non conferma periodo;
+nome/cartella 2005 + contenuto da estrarre = candidato verde 2005.
 
 ### 4. Estrazione da PDF orari/libretti/carte servizi
 
