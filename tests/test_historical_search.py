@@ -54,3 +54,24 @@ class TestTrafficLight(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRealViareggio2005(unittest.TestCase):
+    def test_lazzi_2005_sources_are_green_from_content(self):
+        path = (Path(__file__).resolve().parents[1] / "docs" /
+                "historical-lines-viareggio-2005.json")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(data["year"], 2005)
+        self.assertEqual(len(data["sources"]), 2)
+        for s in data["sources"]:
+            source = hs.Source(
+                title=s["title"], url=s["url"], kind=s["kind"],
+                service_from=s["service_from"], service_to=s["service_to"],
+                snapshot=s["snapshot"], line_found=s["line_found"],
+                evidence=s["evidence"])
+            # Snapshot is 2006, but service period inside the PDF
+            # covers 2005: green from content, not from snapshot date.
+            self.assertTrue(s["snapshot"].startswith("2006"))
+            self.assertEqual(hs.classify(source, 2005), "green")
+            self.assertEqual(s["verdict"], "green")
+            self.assertTrue(s["stops"])

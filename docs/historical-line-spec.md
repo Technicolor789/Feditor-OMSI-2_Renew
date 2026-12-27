@@ -207,3 +207,28 @@ python3 tools/historical_search.py --city Viareggio --year 2005 --fetch
 5. **Prova reale**: Viareggio anno con fonte vera + un anno rosso
    (es. 2005 se Wayback non ha documenti) mostrato onesto.
    Solo dopo dire "funziona".
+
+## Prova reale Viareggio 2005: Lazzi, semaforo verde da contenuto
+
+Estratti il 28 dicembre 2026 dai due PDF Wayback `lazzi.it` (originali
+**non** ripubblicati nel repo; dati estratti in
+`docs/historical-lines-viareggio-2005.json`, licenza documento da
+verificare):
+
+- **Casoli–Camaiore–Ospedale Versilia–Viareggio**: contenuto PDF dice
+  "in vigore dal 14/11/2005 al 30/6/2005" come stampato. La data fine
+  precede l'inizio: anomalia registrata, probabile refuso per
+  30/6/2006, **non corretta a intuito**. PDF creato 14/11/2005,
+  snapshot 2006-05-06. Fermate Tre Scolli/Casoli/Casone/Metato/
+  Lombrici/Vado/Camaiore/Ponte di Sasso/Bivio Capezzano/Capezzano FS/
+  Ospedale Versilia (alcune)/Lido di Camaiore/Viareggio Marco Polo/
+  p.za Mazzini/p.za D'Azeglio, alcune Darsena/Staz. FS. Esempio
+  feriale Camaiore 6.14 → Viareggio D'Azeglio 6.55.
+- **Viareggio–Ospedale Versilia–Camaiore–Santa Lucia–La Culla**:
+  contenuto PDF dice "in vigore dal 01/9/2005 al 30/6/2006", PDF
+  creato 30/08/2005, snapshot 2006-05-06. Solo feriale, 5 corse;
+  esempio Viareggio Darsena 7.52 → La Culla 8.49.
+
+Verdict: **verde 2005** per entrambe, perché il periodo di servizio
+scritto dentro il documento include il 2005. Lezione confermata:
+snapshot 2006 non rende rosso un libretto 2005; decide il contenuto.

@@ -1,0 +1,36 @@
+{
+  "city": "Viareggio",
+  "year": 2005,
+  "operator": "Lazzi",
+  "license_note": "Original PDFs are not republished. Extracted timetable facts and source links only; document licence to verify before any redistribution.",
+  "sources": [
+    {
+      "title": "Viareggio Casoli 9 2005.pdf",
+      "url": "https://web.archive.org/web/20060506074329/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Casoli%209%202005.pdf",
+      "kind": "wayback-pdf",
+      "snapshot": "20060506074329",
+      "service_from": "20051114",
+      "service_to": "20050630",
+      "line_found": true,
+      "evidence": "PDF content: AUTOLINEA CASOLI-CAMAIORE-OSPEDALE VERSILIA-VIAREGGIO, in vigore dal 14/11/2005 al 30/6/2005 as printed (end date anomaly, likely typo, not silently corrected); PDF created 2005-11-14",
+      "verdict": "green",
+      "line": "Casoli-Camaiore-Ospedale Versilia-Viareggio",
+      "stops": ["Tre Scolli", "Casoli", "Casone", "Metato", "Lombrici", "Vado", "Camaiore", "Ponte di Sasso", "Bivio Capezzano", "Capezzano FS", "Ospedale Versilia (some trips)", "Lido di Camaiore", "Viareggio Marco Polo", "Viareggio p.za Mazzini", "Viareggio p.za D'Azeglio", "Viareggio Darsena/Staz. FS (some trips)"],
+      "example": "Weekday Camaiore 06:14/06:50/07:05 -> Viareggio D'Azeglio 06:55/07:21/07:36; return Viareggio D'Azeglio 06:19/06:57 -> Camaiore 06:50/07:28"
+    },
+    {
+      "title": "Viareggio Ospedale La Culla 9 2005.pdf",
+      "url": "https://web.archive.org/web/20060506074226/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Ospedale%20La%20Culla%209%202005.pdf",
+      "kind": "wayback-pdf",
+      "snapshot": "20060506074226",
+      "service_from": "20050901",
+      "service_to": "20060630",
+      "line_found": true,
+      "evidence": "PDF content: AUTOLINEA VIAREGGIO-OSPEDALE VERSILIA-CAMAIORE SANTA LUCIA-LA CULLA, in vigore dal 01/9/2005 al 30/6/2006; PDF created 2005-08-30",
+      "verdict": "green",
+      "line": "Viareggio-Ospedale Versilia-Camaiore-Santa Lucia-La Culla",
+      "stops": ["Viareggio Darsena", "Viareggio p.za D'Azeglio", "Viareggio p.za Mazzini", "Viareggio Marco Polo", "Lido di Camaiore", "Ospedale Versilia (some trips)", "Secco Chiesa", "Camaiore (some trips)", "Bivio Capezzano", "Capezzano Chiesa", "Capezzano Dogana", "Rotaio", "Oliveto S.Andrea", "Monteggiori", "Santa Lucia", "La Culla"],
+      "example": "Weekday 5 trips: Camaiore 06:14 -> La Culla 06:47; Viareggio Darsena 07:52 -> La Culla 08:49; Viareggio D'Azeglio 12:55 -> 13:55 and 18:00 -> 19:00"
+    }
+  ]
+}
