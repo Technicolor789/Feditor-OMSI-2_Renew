@@ -3487,7 +3487,7 @@ void HelloO3dRenderer::populate_command_list() {
         static std::vector<Cand> cands;
         static std::uint64_t s_c_epoch = 0, s_c_gen = ~std::uint64_t{0};
         static std::size_t s_c_chunks = 0, s_c_n = 0;
-        const bool reuse = s_c_epoch == d.rail_epoch && s_c_gen == d.rail_cpu_gen && s_c_chunks == d.mesh_chunks.size() &&
+        const bool reuse_rails = s_c_epoch == d.rail_epoch && s_c_gen == d.rail_cpu_gen && s_c_chunks == d.mesh_chunks.size() &&
                            s_c_n == d.rail_cpu_verts.size();
         // (a change that names no chunk moves the rails' epoch too, though the rails themselves stay: their keys are
         //  worked out on the frame's helpers and, when none changed, last frame's groups serve again unsorted)
@@ -3552,8 +3552,8 @@ void HelloO3dRenderer::populate_command_list() {
                             (c.is_presurface ? 8u : 0u) | (c.wind_sway ? 16u : 0u));
             return k ? k : 1;
         };
-        bool same_keys = reuse;
-        if (!reuse) {
+        bool same_keys = reuse_rails;
+        if (!reuse_rails) {
             ref_keys.assign(refs.size(), 0);
             constexpr int kRailParts = RenderPool::kHelpers + 1;
             const auto part_of = [&](int part) {
@@ -3576,7 +3576,7 @@ void HelloO3dRenderer::populate_command_list() {
                 return a.key != b.key ? a.key < b.key : a.chunk < b.chunk;
             });
         }
-        if (!reuse) {
+        if (!reuse_rails) {
             s_c_epoch = d.rail_epoch;
             s_c_gen = d.rail_cpu_gen;
             s_c_chunks = d.mesh_chunks.size();
