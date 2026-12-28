@@ -81,3 +81,15 @@ def test_trenord_official_only_no_invented_instant_number():
     assert "Mia-Platform" in d
     assert "mia-platform.eu/it/case-history/trenord" in d
     assert "nessun endpoint mia" in d.lower()
+
+def test_trenord_station_details_endpoint_not_used():
+    s = SRC.read_text(encoding="utf-8")
+    assert "station-details" not in s
+    assert "mirCode" not in s
+    assert "S01492" not in s
+    d = DOC.read_text(encoding="utf-8")
+    assert "station-details?mirCode=S01492" in d
+    assert "Milano Forlanini" in d
+    assert "NON aggiunto a Feditor" in d
+    assert "deep linking" in d
+    assert "trenord.it/copyright" in d

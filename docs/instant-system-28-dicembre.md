@@ -76,3 +76,27 @@ pulsante **Trenord orari (sito ufficiale)** in Fonti attuali.
 Orari attuali, non prova storica. Se Ovi ritrova il link Instant
 System esatto con le linee Trenord, si verifica da quel link e solo
 allora si aggiunge il numero.
+
+## Endpoint Trenord station-details: NON usato (controllato 28 dicembre 2026)
+
+Link segnalato da Ovi:
+`https://www.trenord.it/rest/render/station-details?mirCode=S01492`
+(`S01492` = Milano Forlanini).
+
+Verifica prudente: nessuna documentazione pubblica ufficiale trovata
+per questo percorso `/rest/render/station-details`; sembra un
+endpoint interno del sito/app Trenord, non un'API pubblica
+documentata per terzi. Le API Trenord documentate ufficialmente
+sono quelle del catalogo E015 Regione Lombardia (Motore Orario,
+Stato direttrici, GTFS Static e Real-time) e il GTFS ufficiale
+dati.lombardia.it CC-BY-4.0 gia usato da Feditor.
+
+Inoltre le note legali/copyright Trenord vietano riproduzione,
+ritrasmissione e uso dei contenuti senza autorizzazione e vietano
+il deep linking alle pagine interne senza passare dalla home page:
+https://www.trenord.it/copyright/
+
+Decisione: **endpoint NON aggiunto a Feditor**, nessun pulsante,
+nessuna chiamata automatica, nessuno scraping. Restano sito
+ufficiale Trenord e GTFS ufficiale dati.lombardia.it. Se Trenord
+pubblica documentazione/licenza per questo endpoint, si rivaluta.

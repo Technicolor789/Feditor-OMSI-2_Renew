@@ -31,6 +31,10 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   tecnologico ufficiale, non Instant System; fonte case history
   https://www.mia-platform.eu/it/case-history/trenord-la-piattaforma-digitale-della-mobilita-in-lombardia .
   Nessun endpoint MIA inventato: pulsante resta sito ufficiale/GTFS.
+  Endpoint interno segnalato `/rest/render/station-details?mirCode=S01492`
+  (Milano Forlanini): NON documentato ufficialmente, note legali
+  Trenord vietano deep linking/riuso senza autorizzazione, quindi
+  NON usato in Feditor; restano sito ufficiale e GTFS E015/dati.lombardia.
 
 ## Limiti onesti
 
