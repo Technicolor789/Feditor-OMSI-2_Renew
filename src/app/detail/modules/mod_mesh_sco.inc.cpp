@@ -3214,13 +3214,13 @@
         if (stex < 0 || static_cast<std::size_t>(stex) >= mesh_edit.src_tex.size()) {
             // no texture of its own (material without a resolvable file): take the one of a neighbouring source
             // triangle sharing a corner, else the source's first texture - never the active slot's, and not white
-            const int c[3] = {t.i0, t.i1, t.i2};
+            const int c_in[3] = {t.i0, t.i1, t.i2};
             for (std::size_t k = 0; k < mesh_edit.src_tris.size() && k < mesh_edit.src_tri_tex.size(); ++k) {
                 const int tk = mesh_edit.src_tri_tex[k];
                 if (tk < 0 || static_cast<std::size_t>(tk) >= mesh_edit.src_tex.size()) continue;
                 const auto& o = mesh_edit.src_tris[k];
                 bool share = false;
-                for (int q : c)
+                for (int q : c_in)
                     if (q == o.i0 || q == o.i1 || q == o.i2) share = true;
                 if (share) {
                     stex = tk;
@@ -9855,8 +9855,7 @@
             const auto& p = sco_path_edit.paths[static_cast<std::size_t>(i)];
             const bool sel = sco_path_edit.is_selected(i);
             const bool hov = (i == hover);
-            const int kk = (p.type >= 0 && p.type < 4) ? p.type : 0;
-            const ImU32 col = modern_path_col(true, sco_path_edit.object_id, i, p.type, hov, sel);
+                const ImU32 col = modern_path_col(true, sco_path_edit.object_id, i, p.type, hov, sel);
             const float thick = sel ? 5.f : (hov ? 4.f : 2.5f);
             const float len = lens[static_cast<std::size_t>(i)];
             const float half = (std::max)(p.width, 0.3f) * 0.5f;
@@ -11162,9 +11161,9 @@
                 static std::string s_shown; // what s_files / s_dirs were made for
                 const std::string title = std::string(tr_lit("Elegir textura")) + "###mesh_tex_browser";
                 ImGui::OpenPopup(title.c_str());
-                const ImVec2 vp = ImGui::GetMainViewport()->Size;
-                ImGui::SetNextWindowSize(ImVec2((std::min)(860.f, vp.x * 0.9f), (std::min)(640.f, vp.y * 0.85f)), ImGuiCond_Appearing);
-                ImGui::SetNextWindowPos(ImVec2(vp.x * 0.5f, vp.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+                const ImVec2 vp_size = ImGui::GetMainViewport()->Size;
+                ImGui::SetNextWindowSize(ImVec2((std::min)(860.f, vp_size.x * 0.9f), (std::min)(640.f, vp_size.y * 0.85f)), ImGuiCond_Appearing);
+                ImGui::SetNextWindowPos(ImVec2(vp_size.x * 0.5f, vp_size.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
                 if (ImGui::BeginPopupModal(title.c_str(), &mesh_edit.tex_browser_open, ImGuiWindowFlags_NoCollapse)) {
                     if (ImGui::IsWindowAppearing()) {
                         ImGui::SetKeyboardFocusHere();

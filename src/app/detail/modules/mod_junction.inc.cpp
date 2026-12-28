@@ -2656,7 +2656,7 @@
         junc_job_poll(); // (every frame: a background update that is done goes on the map)
         if (junc.active && junc.tex_pick_kind == 3 && glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) junc_street_pick(false);
         static const bool on = [] {
-            const char* e = std::getenv("OMSI_TEST_JUNCTION");
+            const char* e = omsi::safe_crt::env_cached("OMSI_TEST_JUNCTION");
             return e && *e && *e != '0';
         }();
         if (!on) return;

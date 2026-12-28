@@ -644,8 +644,8 @@ if (bng_rt) {
     }
 
     // (2) tools
-    auto& st = bng_veg;
-    if (!view_only && st.mode != 0) {
+    auto& st_in = bng_veg;
+    if (!view_only && st_in.mode != 0) {
         const bool lmb_v = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
         static bool lmb_v_prev = false;
         const bool vpress = lmb_v && !lmb_v_prev;
@@ -662,18 +662,18 @@ if (bng_rt) {
             return (static_cast<std::int64_t>(gx) << 32) | static_cast<std::int64_t>(static_cast<std::uint32_t>(gy));
         };
         auto sep_rebuild = [&]() {
-            st.sep.clear();
-            st.sep.reserve(Lw.forest.size() / 8 + 16);
+            st_in.sep.clear();
+            st_in.sep.reserve(Lw.forest.size() / 8 + 16);
             for (std::uint32_t i = 0; i < Lw.forest.size(); ++i) {
                 if (Lw.forest[i].deleted) continue;
-                st.sep[sep_key(static_cast<int>(std::floor(Lw.forest[i].pos[0] / kForestCell)),
+                st_in.sep[sep_key(static_cast<int>(std::floor(Lw.forest[i].pos[0] / kForestCell)),
                                static_cast<int>(std::floor(Lw.forest[i].pos[1] / kForestCell)))]
                     .push_back(i);
             }
         };
         auto sep_insert = [&](std::uint32_t i) {
             if (i >= Lw.forest.size()) return;
-            st.sep[sep_key(static_cast<int>(std::floor(Lw.forest[i].pos[0] / kForestCell)),
+            st_in.sep[sep_key(static_cast<int>(std::floor(Lw.forest[i].pos[0] / kForestCell)),
                            static_cast<int>(std::floor(Lw.forest[i].pos[1] / kForestCell)))]
                 .push_back(i);
         };
@@ -683,8 +683,8 @@ if (bng_rt) {
             const int gy0 = static_cast<int>(std::floor(y / kForestCell));
             for (int gy = -1; gy <= 1; ++gy)
                 for (int gx = -1; gx <= 1; ++gx) {
-                    const auto itc = st.sep.find(sep_key(gx0 + gx, gy0 + gy));
-                    if (itc == st.sep.end()) continue;
+                    const auto itc = st_in.sep.find(sep_key(gx0 + gx, gy0 + gy));
+                    if (itc == st_in.sep.end()) continue;
                     for (const std::uint32_t ci : itc->second) {
                         if (ci >= Lw.forest.size() || Lw.forest[ci].deleted) continue;
                         const float dx = Lw.forest[ci].pos[0] - x, dy = Lw.forest[ci].pos[1] - y;
@@ -719,25 +719,25 @@ if (bng_rt) {
             }
             vhit = h0;
         }
-        bng_veg_owns_lmb = vhit.has_value() && (st.mode == 1 || st.mode == 2 || st.mode == 4);
+        bng_veg_owns_lmb = vhit.has_value() && (st_in.mode == 1 || st_in.mode == 2 || st_in.mode == 4);
         if (bng_veg_owns_lmb && imgui_overlay.active() && vhit)
             draw_ground_ring(vhit->x, vhit->y,
-                             (st.mode == 2) ? st.erase_radius : (st.mode == 4 ? st.gc_radius : st.paint_radius), false,
+                             (st_in.mode == 2) ? st_in.erase_radius : (st_in.mode == 4 ? st_in.gc_radius : st_in.paint_radius), false,
                              IM_COL32(140, 230, 130, 235), IM_COL32(120, 220, 120, 20));
 
         // ── pintar arboles ────────────────────────────────────────────────────────────────────────────────
-        if (st.mode == 1) {
+        if (st_in.mode == 1) {
             static BngVegEdit::Batch v_batch;
             if (vpress && vhit) {
-                st.stroke = true;
+                st_in.stroke = true;
                 v_batch = BngVegEdit::Batch{};
                 v_batch.what = omsi::ui::i18n::tr_lit("pintar arboles");
                 v_batch.size_before = Lw.forest.size();
                 sep_rebuild();
             }
-            if (st.stroke && lmb_v && vhit) {
-                const float r = (std::max)(1.f, st.paint_radius);
-                const float sp = 1.f / std::sqrt((std::max)(0.0008f, st.paint_density));
+            if (st_in.stroke && lmb_v && vhit) {
+                const float r = (std::max)(1.f, st_in.paint_radius);
+                const float sp = 1.f / std::sqrt((std::max)(0.0008f, st_in.paint_density));
                 int added = 0;
                 for (float y = std::floor((vhit->y - r) / sp) * sp; y <= vhit->y + r && added < 300; y += sp) {
                     for (float x = std::floor((vhit->x - r) / sp) * sp; x <= vhit->x + r && added < 300; x += sp) {
@@ -748,15 +748,15 @@ if (bng_rt) {
                         if (d2 > r * r) continue;
                         const float u = std::sqrt(d2) / r;
                         if (u01(v_rng) < u * u * 0.95f) continue; // falloff: menos densidad en el borde
-                        const float min_sep = (std::max)(0.1f, st.paint_min_sep);
+                        const float min_sep = (std::max)(0.1f, st_in.paint_min_sep);
                         if (sep_min_d2(jx, jy) < min_sep * min_sep) continue;
-                        const int t = bng_veg_pick_type(st, v_rng, Lw.forest_types.size());
+                        const int t = bng_veg_pick_type(st_in, v_rng, Lw.forest_types.size());
                         if (t < 0) continue;
                         bool ok = true;
                         const float z = bng_veg_ground_z(jx, jy, &ok);
                         if (!ok) continue;
                         float nx = 0.f, ny = 0.f, tilt = 0.f;
-                        if (st.align_normal) {
+                        if (st_in.align_normal) {
                             bool ok2 = true;
                             const float zx = bng_veg_ground_z(jx + 1.5f, jy, &ok2);
                             const float zy = bng_veg_ground_z(jx, jy + 1.5f, &ok2);
@@ -764,7 +764,7 @@ if (bng_rt) {
                                 const float gx = (zx - z) / 1.5f, gy = (zy - z) / 1.5f;
                                 nx = -gx;
                                 ny = -gy;
-                                tilt = (std::min)(st.align_deg_max, std::atan(std::hypot(gx, gy)) * 57.29578f);
+                                tilt = (std::min)(st_in.align_deg_max, std::atan(std::hypot(gx, gy)) * 57.29578f);
                             }
                         }
                         bng::ForestInstance fi;
@@ -773,9 +773,9 @@ if (bng_rt) {
                         fi.pos[0] = jx;
                         fi.pos[1] = jy;
                         fi.pos[2] = z;
-                        const float yaw = st.rot_random ? u01(v_rng) * 6.2831853f : 0.f;
+                        const float yaw = st_in.rot_random ? u01(v_rng) * 6.2831853f : 0.f;
                         fi.rot = bng_veg_rand_rot(v_rng, yaw, tilt, nx, ny);
-                        fi.scale = st.scale_min + (st.scale_max - st.scale_min) * u01(v_rng);
+                        fi.scale = st_in.scale_min + (st_in.scale_max - st_in.scale_min) * u01(v_rng);
                         fi.ctxid = 0;
                         Lw.forest.push_back(fi);
                         const std::uint32_t ni = static_cast<std::uint32_t>(Lw.forest.size() - 1);
@@ -790,26 +790,26 @@ if (bng_rt) {
                     bng_ter_owns_lmb = true;
                 }
             }
-            if (vrelease && st.stroke) {
-                st.stroke = false;
+            if (vrelease && st_in.stroke) {
+                st_in.stroke = false;
                 v_batch.size_after = Lw.forest.size();
                 if (v_batch.size_after > v_batch.size_before) {
                     bng_veg_push_batch(v_batch);
-                    st.status = "pintados " + std::to_string(v_batch.size_after - v_batch.size_before) + " arboles";
+                    st_in.status = "pintados " + std::to_string(v_batch.size_after - v_batch.size_before) + " arboles";
                 }
             }
         // ── borrar ────────────────────────────────────────────────────────────────────────────────────────
-        } else if (st.mode == 2) {
+        } else if (st_in.mode == 2) {
             static BngVegEdit::Batch e_batch;
             if (vpress && vhit) {
-                st.stroke = true;
+                st_in.stroke = true;
                 e_batch = BngVegEdit::Batch{};
                 e_batch.what = omsi::ui::i18n::tr_lit("borrar arboles");
                 e_batch.size_before = e_batch.size_after = Lw.forest.size();
                 sep_rebuild();
             }
-            if (st.stroke && lmb_v && vhit) {
-                const float r = (std::max)(0.5f, st.erase_radius);
+            if (st_in.stroke && lmb_v && vhit) {
+                const float r = (std::max)(0.5f, st_in.erase_radius);
                 const int gx0 = static_cast<int>(std::floor((vhit->x - r) / kForestCell));
                 const int gx1 = static_cast<int>(std::floor((vhit->x + r) / kForestCell));
                 const int gy0 = static_cast<int>(std::floor((vhit->y - r) / kForestCell));
@@ -817,13 +817,13 @@ if (bng_rt) {
                 int killed = 0;
                 for (int gy = gy0; gy <= gy1; ++gy)
                     for (int gx = gx0; gx <= gx1; ++gx) {
-                        const auto itc = st.sep.find(sep_key(gx, gy));
-                        if (itc == st.sep.end()) continue;
+                        const auto itc = st_in.sep.find(sep_key(gx, gy));
+                        if (itc == st_in.sep.end()) continue;
                         for (const std::uint32_t ci : itc->second) {
                             if (ci >= Lw.forest.size()) continue;
                             auto& fi = Lw.forest[ci];
                             if (fi.deleted) continue;
-                            if (st.erase_type >= 0 && fi.type != st.erase_type) continue;
+                            if (st_in.erase_type >= 0 && fi.type != st_in.erase_type) continue;
                             const float dx = fi.pos[0] - vhit->x, dy = fi.pos[1] - vhit->y;
                             if (dx * dx + dy * dy > r * r) continue;
                             e_batch.before.push_back(bng_veg_snap(ci, Lw));
@@ -838,51 +838,51 @@ if (bng_rt) {
                     bng_ter_owns_lmb = true;
                 }
             }
-            if (vrelease && st.stroke) {
-                st.stroke = false;
+            if (vrelease && st_in.stroke) {
+                st_in.stroke = false;
                 if (!e_batch.before.empty()) {
-                    st.status = "borrados " + std::to_string(e_batch.before.size()) + " arboles";
+                    st_in.status = "borrados " + std::to_string(e_batch.before.size()) + " arboles";
                     bng_veg_push_batch(e_batch);
                 }
             }
         // ── pintar pasto (capa del terreno que lee el GroundCover) ───────────────────────────────────────
-        } else if (st.mode == 4) {
+        } else if (st_in.mode == 4) {
             static std::unordered_map<std::uint32_t, std::pair<std::uint16_t, std::uint8_t>> t_touched;
             static float t_bx0 = 0.f, t_by0 = 0.f, t_bx1 = 0.f, t_by1 = 0.f;
             auto* Tw = bng_ter_terrain();
             if (vpress && vhit && Tw) {
-                st.stroke = true;
+                st_in.stroke = true;
                 t_touched.clear();
                 t_bx0 = t_bx1 = vhit->x;
                 t_by0 = t_by1 = vhit->y;
-                if (!st.terrain_bak) {
-                    st.terrain_tool_bak = static_cast<float>(bng_ter.tool);
-                    st.terrain_radius_bak = bng_ter.radius;
-                    st.terrain_strength_bak = bng_ter.strength;
-                    st.terrain_falloff_bak = bng_ter.falloff;
-                    st.terrain_layer_bak = bng_ter.layer;
-                    st.terrain_bak = true;
+                if (!st_in.terrain_bak) {
+                    st_in.terrain_tool_bak = static_cast<float>(bng_ter.tool);
+                    st_in.terrain_radius_bak = bng_ter.radius;
+                    st_in.terrain_strength_bak = bng_ter.strength;
+                    st_in.terrain_falloff_bak = bng_ter.falloff;
+                    st_in.terrain_layer_bak = bng_ter.layer;
+                    st_in.terrain_bak = true;
                 }
             }
-            if (st.stroke && lmb_v && vhit && Tw) {
-                int layer = st.gc_layer;
-                if (layer < 0 && static_cast<std::size_t>(st.gc_cover) < bng_rt->ground_covers.size())
-                    for (const auto& ty : bng_rt->ground_covers[static_cast<std::size_t>(st.gc_cover)].types)
+            if (st_in.stroke && lmb_v && vhit && Tw) {
+                int layer = st_in.gc_layer;
+                if (layer < 0 && static_cast<std::size_t>(st_in.gc_cover) < bng_rt->ground_covers.size())
+                    for (const auto& ty : bng_rt->ground_covers[static_cast<std::size_t>(st_in.gc_cover)].types)
                         if (ty.layer >= 0) {
                             layer = ty.layer;
                             break;
                         }
-                bng_ter.tool = st.gc_raise ? 8 : 9; // 8 pintar capa, 9 borrar capa (mod_beamng_terrain)
+                bng_ter.tool = st_in.gc_raise ? 8 : 9; // 8 pintar capa, 9 borrar capa (mod_beamng_terrain)
                 bng_ter.layer = (std::max)(0, layer);
-                bng_ter.radius = st.gc_radius;
-                bng_ter.strength = st.gc_strength;
-                bng_ter.falloff = st.gc_falloff;
+                bng_ter.radius = st_in.gc_radius;
+                bng_ter.strength = st_in.gc_strength;
+                bng_ter.falloff = st_in.gc_falloff;
                 // one brush pass through the terrain module with its stroke bookkeeping on just for this pass:
                 // the samples are merged into our own per-stroke map, so it never keeps a stroke open between
                 // frames (its "close on release" branch would restart the undo batch every frame).
                 bng_ter.stroke = true;
                 bng_ter.touched.clear();
-                bng_ter_apply(*Tw, vhit->x, vhit->y, v_dt, !st.gc_raise);
+                bng_ter_apply(*Tw, vhit->x, vhit->y, v_dt, !st_in.gc_raise);
                 for (const auto& [ti, orig] : bng_ter.touched) t_touched.emplace(ti, orig);
                 bng_ter.touched.clear();
                 bng_ter.stroke = false;
@@ -893,8 +893,8 @@ if (bng_rt) {
                 bng_veg_owns_lmb = true;
                 bng_ter_owns_lmb = true;
             }
-            if (vrelease && st.stroke) {
-                st.stroke = false;
+            if (vrelease && st_in.stroke) {
+                st_in.stroke = false;
                 if (!t_touched.empty() && Tw) {
                     std::vector<BngTerrainEdit::Cell> batch; // one undo batch for the whole stroke
                     batch.reserve(t_touched.size());
@@ -937,17 +937,17 @@ if (bng_rt) {
                         cell.empty = false;
                         ++rebuilt;
                     }
-                    st.status = omsi::ui::i18n::tr_lit("pasto (capa ") + std::to_string(bng_ter.layer) + "): " +
+                    st_in.status = omsi::ui::i18n::tr_lit("pasto (capa ") + std::to_string(bng_ter.layer) + "): " +
                                 std::to_string(t_touched.size()) + " muestras, " + std::to_string(rebuilt) + " celdas";
-                    st.modified = true;
+                    st_in.modified = true;
                 }
-                if (st.terrain_bak) { // restore the Terreno tab settings
-                    bng_ter.tool = static_cast<int>(st.terrain_tool_bak);
-                    bng_ter.radius = st.terrain_radius_bak;
-                    bng_ter.strength = st.terrain_strength_bak;
-                    bng_ter.falloff = st.terrain_falloff_bak;
-                    bng_ter.layer = st.terrain_layer_bak;
-                    st.terrain_bak = false;
+                if (st_in.terrain_bak) { // restore the Terreno tab settings
+                    bng_ter.tool = static_cast<int>(st_in.terrain_tool_bak);
+                    bng_ter.radius = st_in.terrain_radius_bak;
+                    bng_ter.strength = st_in.terrain_strength_bak;
+                    bng_ter.falloff = st_in.terrain_falloff_bak;
+                    bng_ter.layer = st_in.terrain_layer_bak;
+                    st_in.terrain_bak = false;
                 }
                 bng_ter_flush_patches();
                 t_touched.clear();
@@ -957,7 +957,7 @@ if (bng_rt) {
     }
 
     // (3) seleccion (click / caja, Shift anade, Ctrl quita) — modo Seleccionar
-    if (!view_only && st.mode == 0) {
+    if (!view_only && st_in.mode == 0) {
         const bool lmb_s = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
         static bool lmb_s_prev = false;
         static double s_px = 0.0, s_py = 0.0;
@@ -981,12 +981,12 @@ if (bng_rt) {
         }
         if (srelease && !over_ui) {
             auto mark = [&](std::size_t i) {
-                if (std::find(st.sel.begin(), st.sel.end(), static_cast<std::uint32_t>(i)) == st.sel.end())
-                    st.sel.push_back(static_cast<std::uint32_t>(i));
-                st.sel_primary = static_cast<int>(i);
+                if (std::find(st_in.sel.begin(), st_in.sel.end(), static_cast<std::uint32_t>(i)) == st_in.sel.end())
+                    st_in.sel.push_back(static_cast<std::uint32_t>(i));
+                st_in.sel_primary = static_cast<int>(i);
             };
             auto unmark = [&](std::size_t i) {
-                st.sel.erase(std::remove(st.sel.begin(), st.sel.end(), static_cast<std::uint32_t>(i)), st.sel.end());
+                st_in.sel.erase(std::remove(st_in.sel.begin(), st_in.sel.end(), static_cast<std::uint32_t>(i)), st_in.sel.end());
             };
             if (std::hypot(swx - s_px, swy - s_py) <= 6.0) {
                 std::uint32_t fid = 0;
@@ -994,22 +994,22 @@ if (bng_rt) {
                 if (t < 1e29f && static_cast<std::size_t>(fid) < Lw.forest.size()) {
                     if (ctrl_s) {
                         unmark(fid);
-                        st.sel_primary = st.sel.empty() ? -1 : static_cast<int>(st.sel.back());
+                        st_in.sel_primary = st_in.sel.empty() ? -1 : static_cast<int>(st_in.sel.back());
                     } else {
-                        if (!shift_s) st.sel.clear();
+                        if (!shift_s) st_in.sel.clear();
                         mark(fid);
                     }
-                    if (bng_select_forest_hook) bng_select_forest_hook(st.sel_primary);
-                } else if (!shift_s && !ctrl_s && !st.sel.empty()) {
-                    st.sel.clear();
-                    st.sel_primary = -1;
+                    if (bng_select_forest_hook) bng_select_forest_hook(st_in.sel_primary);
+                } else if (!shift_s && !ctrl_s && !st_in.sel.empty()) {
+                    st_in.sel.clear();
+                    st_in.sel_primary = -1;
                     if (bng_select_forest_hook) bng_select_forest_hook(-1);
                 }
             } else {
                 // box: screen-space test over the instances inside the streaming radius
                 const float x0 = static_cast<float>((std::min)(s_px, swx)), x1 = static_cast<float>((std::max)(s_px, swx));
                 const float y0 = static_cast<float>((std::min)(s_py, swy)), y1 = static_cast<float>((std::max)(s_py, swy));
-                if (!shift_s && !ctrl_s) st.sel.clear();
+                if (!shift_s && !ctrl_s) st_in.sel.clear();
                 const float rad_stream = bng_rt->radius;
                 for (std::size_t i = 0; i < Lw.forest.size(); ++i) {
                     const auto& fi = Lw.forest[i];
@@ -1022,8 +1022,8 @@ if (bng_rt) {
                     if (ctrl_s) unmark(i);
                     else mark(i);
                 }
-                if (bng_select_forest_hook) bng_select_forest_hook(st.sel_primary);
-                st.status = std::to_string(st.sel.size()) + " seleccionados";
+                if (bng_select_forest_hook) bng_select_forest_hook(st_in.sel_primary);
+                st_in.status = std::to_string(st_in.sel.size()) + " seleccionados";
             }
         }
         lmb_s_prev = lmb_s;

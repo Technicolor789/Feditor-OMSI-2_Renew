@@ -77,7 +77,7 @@ auto g3_request = [&](float wx, float wy, float radius_m) {
 
 auto draw_google3d = [&]() {
     auto& st = panel.imgui_state();
-    static bool s_env = std::getenv("OMSI_GOOGLE3D") != nullptr; // (test: download the tile on start)
+    static bool s_env = omsi::safe_crt::env_cached("OMSI_GOOGLE3D") != nullptr; // (test: download the tile on start)
     static bool s_env_req = s_env;
     if (s_env) {
         s_env = false;
@@ -219,7 +219,7 @@ auto draw_google3d = [&]() {
     }
     // (test: an aerial view over the tile once the mesh is in)
     static bool s_env_framed = false;
-    if (std::getenv("OMSI_GOOGLE3D") && !s_env_framed && s_g3.chunks.size() >= 20 && !camera.fly_mode) {
+    if (omsi::safe_crt::env_cached("OMSI_GOOGLE3D") && !s_env_framed && s_g3.chunks.size() >= 20 && !camera.fly_mode) {
         s_env_framed = true;
         camera.target_x = tcx;
         camera.target_y = tcy;

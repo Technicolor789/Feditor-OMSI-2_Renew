@@ -374,7 +374,7 @@
     // The mouse and the panel of this frame, where the tools ask for them.
     auto edit_test_ground_mouse = [&](float& mx, float& my, float fw, float fh) {
         static const bool on = [] {
-            const char* e = std::getenv("FEDITOR_EDIT_TEST");
+            const char* e = omsi::safe_crt::env_cached("FEDITOR_EDIT_TEST");
             return e && std::string(e) == "suelo";
         }();
         if (!on) return;
@@ -521,10 +521,10 @@
                 etg_say("map", false, "not a zz137_ copy, nothing done");
                 return finish();
             }
-            if (const char* e = std::getenv("FEDITOR_EDIT_SEED"); e && *e) T.seed = std::atoi(e);
+            if (const char* e = omsi::safe_crt::env_cached("FEDITOR_EDIT_SEED"); e && *e) T.seed = std::atoi(e);
             T.rnd.seed(static_cast<unsigned>(T.seed));
             show_path_rails = true;
-            if (const char* e = std::getenv("FEDITOR_EDIT_HUELLA"); e && *e && std::filesystem::exists(e)) {
+            if (const char* e = omsi::safe_crt::env_cached("FEDITOR_EDIT_HUELLA"); e && *e && std::filesystem::exists(e)) {
                 for (auto& tf : terrain_fields) refresh_terrain_gpu_from_memory(tf); // (what each tile is drawn with, known from now on)
                 EditTestGround::Print was;
                 std::ifstream f(e);
@@ -826,9 +826,9 @@
         }
         case 47: {
             if (!settled()) return;
-            const auto d = etg_diff(T.files1, etg_files());
-            etg_say("save after redo_all", d.empty(), d);
-            if (const char* e = std::getenv("FEDITOR_EDIT_HUELLA"); e && *e) {
+            const auto d_home = etg_diff(T.files1, etg_files());
+            etg_say("save after redo_all", d_home.empty(), d_home);
+            if (const char* e = omsi::safe_crt::env_cached("FEDITOR_EDIT_HUELLA"); e && *e) {
                 std::ofstream f(e, std::ios::binary);
                 for (const auto& [k, v] : etg_print()) f << v << '\t' << k << '\n';
             }
@@ -843,8 +843,8 @@
             float farthest = 0.f;
             for (const auto& g : cfg.global.tiles) {
                 const auto [x, y] = tile_rel(g.grid_x, g.grid_y);
-                const float half = tile_size_at(g.grid_x, g.grid_y) * 0.5f, d = std::hypot(x + half - T.home_x, y + half - T.home_y);
-                if (d > farthest) farthest = d, T.far_x = x + half, T.far_y = y + half;
+                const float half = tile_size_at(g.grid_x, g.grid_y) * 0.5f, d_home = std::hypot(x + half - T.home_x, y + half - T.home_y);
+                if (d_home > farthest) farthest = d_home, T.far_x = x + half, T.far_y = y + half;
             }
             T.home_gone = 0;
             T.held = 0;

@@ -136,7 +136,7 @@
         teleport_driven_bus(bx, by, bz, bh);
         duty_place.on = false;
         duty_place.hold = true;
-        static const bool drive = std::getenv("FEDITOR_DUTY_DRIVE") != nullptr; // (test: the AI drives the trip)
+        static const bool drive = omsi::safe_crt::env_cached("FEDITOR_DUTY_DRIVE") != nullptr; // (test: the AI drives the trip)
         if (drive && trip_load(duty_place.index)) {
             ai_trip.next = 0; // (it stands at the first stop with its doors open, then goes on)
             trip_stand(*omsi_bus);
@@ -170,7 +170,7 @@
             omsi::duty::panel_open() = true;
         }
         // Test hook: FEDITOR_DUTY_TRIP=<seconds>:<line>[:<hour>][;<seconds>:<line>...] - that line's first trip from that hour on
-        static const std::string s_hook = [] { const char* e = std::getenv("FEDITOR_DUTY_TRIP"); return std::string(e ? e : ""); }();
+        static const std::string s_hook = [] { const char* e = omsi::safe_crt::env_cached("FEDITOR_DUTY_TRIP"); return std::string(e ? e : ""); }();
         static std::size_t s_hook_at = 0;
         static double s_hook_t0 = -1.0;
         if (s_hook_at < s_hook.size() && bus_drive_active && omsi_bus && omsi::tt::global_tt_man().ensure_loaded(cfg.global.root)) {
@@ -189,14 +189,14 @@
                     if (ch.line == line && ch.stop_count > 1 && ch.departure_s >= from && (!best || ch.departure_s < best->departure_s)) best = &ch;
                 if (best) {
                     omsi::duty::panel_open() = false;
-                    static const bool here = std::getenv("FEDITOR_DUTY_HERE") != nullptr; // (test: the bus stays where it is, off the way)
+                    static const bool here = omsi::safe_crt::env_cached("FEDITOR_DUTY_HERE") != nullptr; // (test: the bus stays where it is, off the way)
                     if (here) duty_ui.at_first = false;
                     duty_begin(*best);
                 } else log::warn("duty: no trip of line '" + line + "'");
             }
         }
         // Test hook: FEDITOR_DUTY_SWAP=<seconds>:<.bus> - another bus then; the trip goes on in it
-        static const char* s_swap = std::getenv("FEDITOR_DUTY_SWAP");
+        static const char* s_swap = omsi::safe_crt::env_cached("FEDITOR_DUTY_SWAP");
         if (s_swap && s_hook_t0 >= 0.0 && glfwGetTime() - s_hook_t0 >= std::atof(s_swap)) {
             if (const char* file = std::strchr(s_swap, ':')) {
                 log::info(std::string("duty: another bus, ") + (file + 1));

@@ -603,7 +603,7 @@ auto bng_upload_ribbon = [&](int ridx, bng::RibbonMesh& mesh) {
             return;
         }
         if (m) {
-            auto u8 = [](const std::string& t) { return t.empty() ? std::filesystem::path() : std::filesystem::u8path("vfs:" + t); };
+            auto u8 = [](const std::string& t) { return t.empty() ? std::filesystem::path() : omsi::safe_crt::u8_path("vfs:" + t); };
             sub.texture_path = u8(m->stage0.color_map);
             sub.normal_path = u8(m->stage0.normal_map);
             sub.detail_path = u8(m->stage0.detail_map);
@@ -655,7 +655,7 @@ auto bng_upload_decal = [&](int didx, bng::RibbonMesh& mesh) {
     const bng::Material* m = dt.material.empty() ? nullptr : lvl.material_for(dt.material);
     if (!m && !dt.material.empty()) m = R.pool->materials().find(dt.material);
     if (m) {
-        auto u8 = [](const std::string& t) { return t.empty() ? std::filesystem::path() : std::filesystem::u8path("vfs:" + t); };
+        auto u8 = [](const std::string& t) { return t.empty() ? std::filesystem::path() : omsi::safe_crt::u8_path("vfs:" + t); };
         sub.texture_path = u8(m->stage0.color_map);
         sub.normal_path = u8(m->stage0.normal_map);
         // opacityMap mask also with a colorMap (the mask lives in its alpha channel)
@@ -728,7 +728,7 @@ if (cfg.beamng && cfg.beamng->level && cfg.beamng->vfs) {
         if (so.cls != "TSStatic" || so.shape.empty()) continue;
         map::MapObjectInst o{};
         o.id = next_id++;
-        o.sco_path = std::filesystem::path(L"vfs:" + std::filesystem::u8path(so.shape).wstring());
+        o.sco_path = std::filesystem::path(L"vfs:" + omsi::safe_crt::u8_path(so.shape).wstring());
         o.position.x = so.pos[0];
         o.position.y = so.pos[1];
         o.position.z = so.pos[2];
@@ -753,7 +753,7 @@ if (cfg.beamng && cfg.beamng->level && cfg.beamng->vfs) {
         if (file.empty()) continue;
         map::MapObjectInst o{};
         o.id = next_id++;
-        o.sco_path = std::filesystem::path(L"vfs:" + std::filesystem::u8path(bng::Vfs::normalize(file)).wstring());
+        o.sco_path = std::filesystem::path(L"vfs:" + omsi::safe_crt::u8_path(bng::Vfs::normalize(file)).wstring());
         o.position.x = so.pos[0];
         o.position.y = so.pos[1];
         o.position.z = so.pos[2];

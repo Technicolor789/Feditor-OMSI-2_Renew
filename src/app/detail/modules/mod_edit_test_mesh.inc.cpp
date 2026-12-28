@@ -342,8 +342,8 @@
     };
     const auto emt_file_acts = [](const std::string& kind) {
         std::vector<std::pair<std::string, std::vector<std::string>>> out;
-        const char* e = std::getenv("FEDITOR_EDIT_ACTS");
-        std::ifstream f(std::filesystem::u8path(e ? e : ""));
+        const char* e = omsi::safe_crt::env_cached("FEDITOR_EDIT_ACTS");
+        std::ifstream f(omsi::safe_crt::u8_path(e ? e : ""));
         for (std::string s; std::getline(f, s);) {
             while (!s.empty() && s.back() == '\r') s.pop_back();
             const auto a = s.find('|'), b = a == std::string::npos ? a : s.find('|', a + 1);
@@ -403,7 +403,7 @@
                          const auto& st = ImGui::GetStyle();
                          const float fs = ImGui::GetFontSize(), y = st.WindowPadding.y + 4.f * (fs + st.ItemSpacing.y) - fs * 0.5f + 2.f * (1.f + st.ItemSpacing.y) - st.ItemSpacing.y;
                          float px = 0.f, py = 0.f;
-                         (void)std::sscanf(a.c_str(), "%f %f", &px, &py);
+                         (void)omsi::safe_crt::scan(a.c_str(), "%f %f", &px, &py);
                          char t[64];
                          std::snprintf(t, sizeof(t), "click %.0f %.0f", static_cast<double>(px + 40.f), static_cast<double>(py + y));
                          return L{"move " + a, "vk shift+A", "wait 0.3", "shot mesh_menu", t, "wait 0.2"};
@@ -474,9 +474,9 @@
                          sco_path_edit.toggle_select(1);
                          sco_path_edit.req_delete = true;
                      }});
-        const char* const field = std::getenv("FEDITOR_EDIT_FIELD");
+        const char* const field = omsi::safe_crt::env_cached("FEDITOR_EDIT_FIELD");
         float px = 0.f, py = 0.f;
-        if (field && std::sscanf(field, "%f,%f", &px, &py) == 2) {
+        if (field && omsi::safe_crt::scan(field, "%f,%f", &px, &py) == 2) {
             const auto p = [&](const char* op, float dx) {
                 char t[80];
                 std::snprintf(t, sizeof(t), "%s %.0f %.0f", op, static_cast<double>(px + dx), static_cast<double>(py));
@@ -495,7 +495,7 @@
     // once a frame, from the drawing of the panels
     auto edit_test_mesh_tick = [&]() {
         static const bool on = [] {
-            const char* e = std::getenv("FEDITOR_EDIT_TEST");
+            const char* e = omsi::safe_crt::env_cached("FEDITOR_EDIT_TEST");
             return e && std::string(e) == "mesh";
         }();
         if (!on || emt.phase == 99) return;
@@ -532,12 +532,12 @@
                 if (T.frame == 1200) emt_say("start", "the map is open to look at only"), done();
                 return;
             }
-            const char* seed = std::getenv("FEDITOR_EDIT_SEED");
-            const char* dir = std::getenv("FEDITOR_EDIT_DIR");
-            const char* sco_file = std::getenv("FEDITOR_EDIT_SCO");
+            const char* seed = omsi::safe_crt::env_cached("FEDITOR_EDIT_SEED");
+            const char* dir = omsi::safe_crt::env_cached("FEDITOR_EDIT_DIR");
+            const char* sco_file = omsi::safe_crt::env_cached("FEDITOR_EDIT_SCO");
             T.rnd.seed(static_cast<unsigned>(seed ? std::atoi(seed) : 1));
-            if (dir) T.dir = std::filesystem::u8path(dir);
-            if (sco_file) T.sco = std::filesystem::u8path(sco_file);
+            if (dir) T.dir = omsi::safe_crt::u8_path(dir);
+            if (sco_file) T.sco = omsi::safe_crt::u8_path(sco_file);
             T.x = camera.target_x, T.y = camera.target_y, T.z = sample_terrain_editor_xy(T.x, T.y);
             edit_mode = EditMode::Mesh;
             mesh_mark_saved();

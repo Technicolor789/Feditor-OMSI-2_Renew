@@ -661,7 +661,7 @@
         auto& pr = it->second;
         if (!fresh) return pr;
         pr.state = 1;
-        pr.name = omsi::path_text(std::filesystem::u8path(part_file).filename());
+        pr.name = omsi::path_text(omsi::safe_crt::u8_path(part_file).filename());
         auto done = pr.read_done;
         auto holder = pr.model;
         auto assets = pr.assets;
@@ -676,7 +676,7 @@
                 bool have = false;
                 try {
                     if (alive->load())
-                        if (const auto doc = omsi::bus::load_bus(std::filesystem::u8path(part_file))) {
+                        if (const auto doc = omsi::bus::load_bus(omsi::safe_crt::u8_path(part_file))) {
                             auto model = omsi::model_cfg::load_model_cfg(omsi::bus::resolve_model_cfg_path(*doc));
                             if (model && omsi::model_cfg::primary_lod(*model)) {
                                 read(*model, root, assets.get());
@@ -743,7 +743,7 @@
         int list_at = -1, group_at = -1, group_n = 0;
         std::unordered_set<std::string> grouped;
         const auto add = [&](std::vector<std::pair<float, std::string>>& to, const std::string& file, float weight) {
-            const auto u8 = (cfg.omsi_root / std::filesystem::u8path(file)).u8string();
+            const auto u8 = (cfg.omsi_root / omsi::safe_crt::u8_path(file)).u8string();
             to.emplace_back(weight, std::string(u8.begin(), u8.end()));
         };
         while (std::getline(f, line)) {
@@ -1076,7 +1076,7 @@
     const auto ai_lanes_add = [](OoTraffic* const sim, const AiLanesDue& due, float x, float y) {
         if (!due.descs.empty() && sim) {
             // FEDITOR_AI_DUMP=<file>: every lane handed over, a line each (tests)
-            if (static const char* s_dump = std::getenv("FEDITOR_AI_DUMP"); s_dump && *s_dump) {
+            if (static const char* s_dump = omsi::safe_crt::env_cached("FEDITOR_AI_DUMP"); s_dump && *s_dump) {
                 std::ofstream f(s_dump, std::ios::app);
                 std::size_t at = 0;
                 for (const auto& d : due.descs) {
@@ -2011,7 +2011,7 @@
 #include "mod_ai_buses.inc.cpp"
     auto ai_service_frame = [&](float ex, float ey, double now) {
         static const int env_n = [] {
-            const char* e = std::getenv("OMSI_AI_SERVICE");
+            const char* e = omsi::safe_crt::env_cached("OMSI_AI_SERVICE");
             return e && *e ? std::atoi(e) : -1;
         }();
         const int cap = env_n >= 0 ? env_n : 16;
@@ -2112,7 +2112,7 @@
             it->second = std::make_shared<AiBusDoc>();
             omsi::JobSystem::global().submit([d = it->second, file]() {
                 try {
-                    d->doc = omsi::bus::load_bus(std::filesystem::u8path(file));
+                    d->doc = omsi::bus::load_bus(omsi::safe_crt::u8_path(file));
                 } catch (...) {
                 }
                 d->done.store(true, std::memory_order_release);
@@ -2163,7 +2163,7 @@
     };
     // (diagnostics, FEDITOR_SIGN_SHOTS=n: before one timetable bus after the other, a picture of its front and the one
     // its script draws, n in all, then the editor closes)
-    static const int s_sign_shots = std::getenv("FEDITOR_SIGN_SHOTS") ? std::atoi(std::getenv("FEDITOR_SIGN_SHOTS")) : 0;
+    static const int s_sign_shots = omsi::safe_crt::env_cached("FEDITOR_SIGN_SHOTS") ? std::atoi(omsi::safe_crt::env_cached("FEDITOR_SIGN_SHOTS")) : 0;
     auto ai_sign_shots = [&]() {
         static int s_n = 0;
         static bool s_wait = false;
@@ -2213,9 +2213,9 @@
     // comes along a straight - in its lane (then two toots), or only partly over the line - and what it does is logged
     // and photographed, shots/scene_<try>_<n>.bmp. side: beside a car that stands, indicating to it, two toots; back: in
     // front of one, in reverse, two toots. FEDITOR_AI_SCENE_N tries (6), then the editor closes.
-    static const std::string s_scene = std::getenv("FEDITOR_AI_SCENE") ? std::getenv("FEDITOR_AI_SCENE") : "";
+    static const std::string s_scene = omsi::safe_crt::env_cached("FEDITOR_AI_SCENE") ? omsi::safe_crt::env_cached("FEDITOR_AI_SCENE") : "";
     auto ai_scene_test = [&]() {
-        static const int s_tries = std::getenv("FEDITOR_AI_SCENE_N") ? std::atoi(std::getenv("FEDITOR_AI_SCENE_N")) : 6;
+        static const int s_tries = omsi::safe_crt::env_cached("FEDITOR_AI_SCENE_N") ? std::atoi(omsi::safe_crt::env_cached("FEDITOR_AI_SCENE_N")) : 6;
         static int s_try = 0, s_shot = 0, s_key = 0;
         static std::uint64_t s_car = 0;
         static double s_t0 = 0.0, s_log = 0.0, s_still = -1.0, s_toot = -1.0;
@@ -2378,7 +2378,7 @@
     auto ai_follow_frame = [&]() {
         if (s_sign_shots > 0) ai_sign_shots();
         if (!s_scene.empty()) return ai_scene_test();
-        static const bool env_follow = std::getenv("OMSI_FOLLOW_SERVICE") != nullptr;
+        static const bool env_follow = omsi::safe_crt::env_cached("OMSI_FOLLOW_SERVICE") != nullptr;
         auto& stv = panel.imgui_state();
         if (ai_follow_pick) {
             ai_follow_start(ai_follow_pick);
@@ -2602,7 +2602,7 @@
         // OMSI_AI_TEST_PICK=now|hour: 5 s after the map came up, a departure that has not left yet, starting on a part
         // of the map that is not loaded if there is one
         {
-            static const char* const s_test = std::getenv("OMSI_AI_TEST_PICK");
+            static const char* const s_test = omsi::safe_crt::env_cached("OMSI_AI_TEST_PICK");
             static bool s_tested = false;
             static double s_ready_t = -1.0;
             if (s_test && *s_test && !s_tested && !ai_departures.empty() && !stream_busy()) {
@@ -3064,7 +3064,7 @@
         {
             // how many left the road since the last look, and how many of them before one's eyes (the log says so)
             static std::unordered_map<std::uint64_t, std::array<float, 2>> s_last;
-            static const char* s_dump = std::getenv("FEDITOR_AI_DUMP"); // (tests: what each car was doing a second before it left)
+            static const char* s_dump = omsi::safe_crt::env_cached("FEDITOR_AI_DUMP"); // (tests: what each car was doing a second before it left)
             static std::unordered_map<std::uint64_t, std::pair<double, std::string>> s_was;
             if (s_dump && *s_dump) {
                 std::ofstream f(s_dump, std::ios::app);
@@ -3312,7 +3312,7 @@
         if (stream_busy()) ai_stream_seen = true;
         ai_drive_bus_sync();
         static const int env_target = [] {
-            const char* e = std::getenv("OMSI_AI_TRAFFIC");
+            const char* e = omsi::safe_crt::env_cached("OMSI_AI_TRAFFIC");
             return e && *e ? std::atoi(e) : 0;
         }();
         const auto& stv = panel.imgui_state();
@@ -3407,7 +3407,7 @@
             }
             // (diagnostics, FEDITOR_AI_SMOOTH: how far each picture's step of a car near by is from an even one, drawn on
             //  along its speed and as the ticks alone would leave it)
-            static const bool s_smooth_log = std::getenv("FEDITOR_AI_SMOOTH") != nullptr;
+            static const bool s_smooth_log = omsi::safe_crt::env_cached("FEDITOR_AI_SMOOTH") != nullptr;
             if (s_smooth_log) {
                 static std::uint64_t s_id = 0;
                 static double s_last = 0.0, s_sum[2]{}, s_max[2]{};
@@ -3531,7 +3531,7 @@
                 std::array<float, 16> m{};
                 if (oo_traffic_car_body(ai_traffic, i, m.data())) ai_body_mats_snap.push_back(m);
                 // (test: OMSI_TRACE_AI_TILT=1 names every car leaning more than 20 degrees)
-                static const bool s_tilt = std::getenv("OMSI_TRACE_AI_TILT") != nullptr;
+                static const bool s_tilt = omsi::safe_crt::env_cached("OMSI_TRACE_AI_TILT") != nullptr;
                 static int s_tilt_n = 0;
                 if (s_tilt && m[15] == 1.f && m[10] < 0.94f && ++s_tilt_n % 30 == 1)
                     log::info("AI_TILT up.z=" + std::to_string(m[10]) + " at (" + std::to_string(m[12]) + "," +
@@ -3565,7 +3565,7 @@
             const auto u8 = cfg.global.root.u8string();
             std::string dir(u8.begin(), u8.end());
             // (test hook: another folder's ailists.cfg / unsched_vehgroups.txt - other vehicles on the same map)
-            if (const char* td = std::getenv("FEDITOR_TEST_AI_DIR"); td && *td) dir = td;
+            if (const char* td = omsi::safe_crt::env_cached("FEDITOR_TEST_AI_DIR"); td && *td) dir = td;
             if (!s_creating.valid()) {
                 if (glfwGetTime() < s_none_until && s_creating_for == dir) return;
                 const float radius = ai_traffic_radius;
@@ -3857,7 +3857,7 @@
                     static std::unordered_map<std::string, std::string> s_canon; // (once each)
                     auto [cit, unknown] = s_canon.try_emplace(buf);
                     if (unknown) {
-                        const auto lex = std::filesystem::u8path(buf).lexically_normal().u8string();
+                        const auto lex = omsi::safe_crt::u8_path(buf).lexically_normal().u8string();
                         std::string& real = cit->second = ai_traffic_lower(std::string(lex.begin(), lex.end()));
                         if (const auto known = pr.assets->canon.find(real); known != pr.assets->canon.end()) {
                             real = known->second; // (the worker that read the model has asked the disk)
@@ -3896,12 +3896,12 @@
                                 car.texttex.push_back(std::move(e));
                             }
                         if (const auto pt = pr.pictures.find(src); pt != pr.pictures.end())
-                            for (const int n : pt->second) {
-                                auto p = std::find_if(car.pictures.begin(), car.pictures.end(), [&](const auto& e) { return e.n == n; });
+                            for (const int n_in : pt->second) {
+                                auto p = std::find_if(car.pictures.begin(), car.pictures.end(), [&](const auto& e) { return e.n == n_in; });
                                 if (p == car.pictures.end()) {
                                     car.pictures.emplace_back();
                                     p = car.pictures.end() - 1;
-                                    p->n = n;
+                                    p->n = n_in;
                                 }
                                 p->chunks.push_back(*cl);
                             }
@@ -3911,7 +3911,7 @@
                                 f.chunk = *cl;
                                 f.slot = slot;
                                 f.var = var;
-                                f.base = std::filesystem::u8path(file);
+                                f.base = omsi::safe_crt::u8_path(file);
                             }
                         renderer.set_chunk_size_cull_scale(*cl, 5.f); // (small parts of far cars not drawn)
                         // its mesh's [viewpoint] (OMSI: 1 outside, 2 inside, 4 AI), chosen each frame by the view:
@@ -3933,13 +3933,13 @@
                                 if (c == '\\') c = '/';
                                 c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
                             }
-                            std::filesystem::path file = std::filesystem::u8path(std::string(line.substr(tab + 1)));
-                            if (file.is_relative()) {
+                            std::filesystem::path tex_file = omsi::safe_crt::u8_path(std::string(line.substr(tab + 1)));
+                            if (tex_file.is_relative()) {
                                 // (not found in the scheme folder: beside the model's own textures, as openOMSI does)
                                 if (pr.model && pr.model->has_value())
-                                    file = (*pr.model)->cfg_path.parent_path().parent_path() / "Texture" / file;
+                                    tex_file = (*pr.model)->cfg_path.parent_path().parent_path() / "Texture" / tex_file;
                             }
-                            car.paint.emplace_back(static_cast<std::size_t>(k), std::move(key), std::move(file));
+                            car.paint.emplace_back(static_cast<std::size_t>(k), std::move(key), std::move(tex_file));
                         }
                         if (const auto ci = pr.changes.find(src); ci != pr.changes.end())
                             car.changes[static_cast<std::size_t>(k)] = &ci->second;
@@ -3955,7 +3955,7 @@
                 car.dressed_t = now;
                 car.wait_paint = !ai_old_way && !car.paint.empty() && id != ai_picked_id;
                 // (diagnostics, FEDITOR_AI_DIAG: per type once, how many of its meshes the openOMSI vars hide)
-                static const bool s_diag = std::getenv("FEDITOR_AI_DIAG") != nullptr;
+                static const bool s_diag = omsi::safe_crt::env_cached("FEDITOR_AI_DIAG") != nullptr;
                 static std::unordered_set<std::string> s_logged_vis;
                 if (s_diag && oo_traffic_car_part_file(ai_traffic, i, 0, buf, sizeof(buf)) && s_logged_vis.size() < 60 &&
                     s_logged_vis.insert(buf).second) {
@@ -3969,12 +3969,12 @@
                             ++hidden;
                             char fb[512];
                             if (hidden <= 6 && oo_traffic_car_mesh_file(ai_traffic, i, k, fb, sizeof(fb)))
-                                hidden_names += std::string(" ") + std::filesystem::u8path(fb).filename().string();
+                                hidden_names += std::string(" ") + omsi::safe_crt::u8_path(fb).filename().string();
                         } else ++none;
                     }
                     int chunks = 0;
                     for (const auto c : car.chunks) chunks += c != kNoChunk;
-                    log::info("ai traffic: DIAG type " + std::filesystem::u8path(buf).filename().string() + ": " +
+                    log::info("ai traffic: DIAG type " + omsi::safe_crt::u8_path(buf).filename().string() + ": " +
                               std::to_string(mc) + " meshes, " + std::to_string(chunks) + " with a model chunk, shown " +
                               std::to_string(shown) + " hidden " + std::to_string(hidden) + hidden_names);
                     for (std::size_t k = 0; k < car.chunks.size() && k < 10; ++k)
@@ -4179,7 +4179,7 @@
         // Test (OMSI_AI_TEST=1): the camera over the nearest junction with lights, day shots every 30 s with the
         // stuck cars in the log; then a car selected (shots before / after: nothing else may vanish), then a
         // timetable bus followed from its driver's seat; closes the editor at the end. Shots in shots/aitest_*.bmp
-        static const bool s_ai_test = std::getenv("OMSI_AI_TEST") != nullptr;
+        static const bool s_ai_test = omsi::safe_crt::env_cached("OMSI_AI_TEST") != nullptr;
         if (s_ai_test) {
             static double s_t0 = -1.0, s_next = 0.0;
             static int s_step = 0;

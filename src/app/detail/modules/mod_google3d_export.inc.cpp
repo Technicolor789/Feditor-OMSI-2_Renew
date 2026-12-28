@@ -87,7 +87,7 @@ auto draw_g3_export_dialogs = [&]() {
     using Step = G3ExportUi::Step;
 
     // (test: FEDITOR_TEST_G3EXPORT=<folder>, with OMSI_GOOGLE3D=1: exports once the whole mesh is in, without questions)
-    static const wchar_t* s_test = _wgetenv(L"FEDITOR_TEST_G3EXPORT");
+    static const wchar_t* s_test = omsi::safe_crt::env_cached_wide(L"FEDITOR_TEST_G3EXPORT");
     if (s_test && *s_test) {
         static int s_still = 0;
         s_still = !s_g3.loader.busy() && s_g3.pending.empty() && !s_g3.kept.empty() ? s_still + 1 : 0;

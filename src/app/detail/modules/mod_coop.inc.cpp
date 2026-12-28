@@ -1028,7 +1028,6 @@
 
     // ===== per-frame =====
     double coop_last_pose_t = 0.0;
-    double coop_asset_req_t = 0.0;
     int coop_asset_epoch_seen = 0;
     // guest: every .sco / .sli of the map (and every mesh of those .sco) is checked once; what this PC
     // does not have is asked to the host, and the objects / splines using it wait to be spawned again
@@ -1180,8 +1179,7 @@
             // at the wheel - "Ignorar avisos" turns it off with the others
             static bool drive_was = false;
             static double last_hint_t = -1.e9;
-            auto& st = panel.imgui_state();
-            const double now_t = glfwGetTime();
+                const double now_t = glfwGetTime();
             const bool due = (bus_drive_active && !drive_was && now_t - last_hint_t > 120.0) ||
                              (bus_drive_active && now_t - last_hint_t > 1200.0);
             if (due && !st.hints_ignore && !(st.hint_visible && st.hint_id == 2)) {

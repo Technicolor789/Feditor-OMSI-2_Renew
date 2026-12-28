@@ -791,7 +791,7 @@
         // 40k places). Was 0.75 m: every small orbit step recomputed; 3 m changes nothing at a radius
         // of hundreds of metres (LOD bands are tens of metres apart).
         constexpr float kCullMoveM = 3.f;
-        constexpr std::uint32_t kCullReassertFrames = 15;
+        const std::uint32_t kCullReassertFrames = 15;
         auto set_some_again = [&]() {
             const std::size_t n = (std::min)(s_cull_show_cache.size(), scene_places.size());
             if (s_dc_again_i >= kCullReassertFrames) s_dc_again_i = 0;

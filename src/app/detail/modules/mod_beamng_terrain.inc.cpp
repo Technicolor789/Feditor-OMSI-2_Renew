@@ -334,15 +334,15 @@ auto bng_ter_save = [&](bool report) -> bool {
     std::filesystem::path rel;
     std::string vpath = t->file;
     if (vpath.find(':') != std::string::npos || vpath.find('\\') != std::string::npos) {
-        rel = std::filesystem::u8path(vpath).filename(); // loose file on disk: only its name
+        rel = omsi::safe_crt::u8_path(vpath).filename(); // loose file on disk: only its name
     } else {
         vpath = bng::Vfs::normalize(vpath);
         const std::string lvl = cfg.beamng ? cfg.beamng->info.name : std::string();
         std::string prefix = "/levels/";
         if (!lvl.empty()) prefix += lvl + "/";
         const std::size_t at = vpath.find(prefix);
-        if (at != std::string::npos) rel = std::filesystem::u8path(vpath.substr(at + prefix.size()));
-        else if (!vpath.empty()) rel = std::filesystem::u8path(vpath.substr(1));
+        if (at != std::string::npos) rel = omsi::safe_crt::u8_path(vpath.substr(at + prefix.size()));
+        else if (!vpath.empty()) rel = omsi::safe_crt::u8_path(vpath.substr(1));
     }
     if (rel.empty()) rel = std::filesystem::path("terrain.ter");
     const std::filesystem::path dest = root / rel;
@@ -356,7 +356,7 @@ auto bng_ter_save = [&](bool report) -> bool {
         bak_ok = std::filesystem::copy_file(dest, bak, std::filesystem::copy_options::overwrite_existing, ec) && !ec;
     } else {
         // first save: keep the pristine .ter when it is a loose file of the install / user folder
-        const std::filesystem::path src = std::filesystem::u8path(t->file);
+        const std::filesystem::path src = omsi::safe_crt::u8_path(t->file);
         if (std::filesystem::is_regular_file(src, ec))
             bak_ok = std::filesystem::copy_file(src, bak, std::filesystem::copy_options::overwrite_existing, ec) && !ec;
     }

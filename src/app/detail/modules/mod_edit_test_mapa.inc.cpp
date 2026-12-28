@@ -1098,12 +1098,12 @@
     auto edit_test_mapa_tick = [&]() {
         if (etm.mode == 0) return;
         if (etm.mode < 0) {
-            const char* e = std::getenv("FEDITOR_EDIT_TEST");
+            const char* e = omsi::safe_crt::env_cached("FEDITOR_EDIT_TEST");
             const std::string w = e ? e : "";
             etm.mode = w == "mapa" ? 1 : (w == "mapa_verifica" ? 2 : 0);
-            if (const char* s = std::getenv("FEDITOR_EDIT_SEED"); s && *s) etm.seed = static_cast<std::uint32_t>(std::strtoul(s, nullptr, 10));
+            if (const char* s = omsi::safe_crt::env_cached("FEDITOR_EDIT_SEED"); s && *s) etm.seed = static_cast<std::uint32_t>(std::strtoul(s, nullptr, 10));
             etm.out_dir = std::filesystem::path(L"F:/feditor_tmp/137/mapa");
-            if (const char* d = std::getenv("FEDITOR_EDIT_OUT"); d && *d) etm.out_dir = std::filesystem::u8path(d);
+            if (const char* d = omsi::safe_crt::env_cached("FEDITOR_EDIT_OUT"); d && *d) etm.out_dir = omsi::safe_crt::u8_path(d);
             if (etm.mode == 0) return;
         }
         if (etm.finished) return;

@@ -87,7 +87,7 @@ if (bng_rt) {
                     gfx::dx12::ProcMeshSubrange pr;
                     pr.index_start = s.index_start;
                     pr.index_count = s.index_count;
-                    auto u8 = [](const std::string& t) { return t.empty() ? std::filesystem::path() : std::filesystem::u8path(t); };
+                    auto u8 = [](const std::string& t) { return t.empty() ? std::filesystem::path() : omsi::safe_crt::u8_path(t); };
                     pr.texture_path = u8(s.texture);
                     pr.normal_path = u8(s.normal);
                     pr.detail_path = u8(s.detail);
@@ -106,7 +106,7 @@ if (bng_rt) {
                     // is not in the shared table.
                     auto vfs_p = [](const std::string& t) {
                         if (t.empty()) return std::filesystem::path();
-                        return std::filesystem::u8path(t.rfind("vfs:", 0) == 0 ? t : "vfs:" + t);
+                        return omsi::safe_crt::u8_path(t.rfind("vfs:", 0) == 0 ? t : "vfs:" + t);
                     };
                     std::filesystem::path mask;
                     if (mt && !mt->stage0.opacity_map.empty())
@@ -704,7 +704,7 @@ if (bng_rt) {
             if (!cell.empty && gi < R.ground_covers.size()) {
                 gfx::dx12::ProcMeshSubrange sub;
                 sub.index_count = static_cast<std::uint32_t>(data.second.size());
-                sub.texture_path = std::filesystem::u8path(R.ground_covers[gi].texture);
+                sub.texture_path = omsi::safe_crt::u8_path(R.ground_covers[gi].texture);
                 sub.alpha_mode = 1; // cutout
                 // crossed quads: drawn from both sides (CULL_NONE when the subrange carries the flag)
                 const float gc_white[4]{1.f, 1.f, 1.f, 1.f};
@@ -756,13 +756,13 @@ if (bng_rt) {
         } else if (!lmb_now && lmb_was_bng && !lmb_press_over_ui && !over_ui && edit_mode == EditMode::None &&
                    !bus_drive_active && !rmb_now && !alt_now &&
                    std::hypot(cx_win - lmb_px, cy_win - lmb_py) < 6.0) {
-            float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-            input::cursor_to_framebuffer(window, mx, my, fw, fh);
-            const float aspect = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+            float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+            input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
+            const float aspect = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
             float wvp[16]{};
             camera.build_world_view_proj(aspect, wvp);
             // An object under the cursor always wins: the ribbon pick ignores occlusion by meshes.
-            const int obj_hit = pick_object_index(mx, my, fw, fh, wvp);
+            const int obj_hit = pick_object_index(mx, my, fw, frame_h, wvp);
             if (obj_hit < 0 && bng_forest_pick_won) {
                 // BeamNG forest instance (Root D): not an edit_object, so it is selected on Level::forest.
                 if (bng_select_groundcover_hook) bng_select_groundcover_hook(-1, 0);
@@ -782,7 +782,7 @@ if (bng_rt) {
                     // nearest hit along the ray, otherwise roads / skid marks never select.
                     float rb_t = 1e30f;
                     auto rb_hit = renderer.pick_chunk(mx, my, static_cast<std::uint32_t>(fw),
-                                                      static_cast<std::uint32_t>(fh), wvp, false, rb_cand.data(),
+                                                      static_cast<std::uint32_t>(frame_h), wvp, false, rb_cand.data(),
                                                       rb_cand.size(), &rb_t);
                     if (!rb_hit) {
                         static constexpr float kRibRing[] = {0.f, 3.f, -3.f, 6.f, -6.f};
@@ -792,7 +792,7 @@ if (bng_rt) {
                                 float t = 1e30f;
                                 if (const auto h = renderer.pick_chunk(
                                         mx + ox, my + oy, static_cast<std::uint32_t>(fw),
-                                        static_cast<std::uint32_t>(fh), wvp, false, rb_cand.data(),
+                                        static_cast<std::uint32_t>(frame_h), wvp, false, rb_cand.data(),
                                         rb_cand.size(), &t)) {
                                     if (!rb_hit || t < rb_t) {
                                         rb_hit = h;
@@ -840,12 +840,12 @@ if (bng_rt) {
     // node handles of the road selected in the Carreteras tab
     if (R.roads_tab_open && R.sel_ribbon >= 0 && R.sel_ribbon < static_cast<int>(R.ribbons.size())) {
         const auto& so = lvl.objects[R.ribbons[static_cast<std::size_t>(R.sel_ribbon)].level_index];
-        float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-        input::cursor_to_framebuffer(window, mx, my, fw, fh);
+        float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+        input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
         float wvp[16]{};
-        camera.build_world_view_proj(fh > 0.f ? fw / fh : 16.f / 9.f, wvp);
+        camera.build_world_view_proj(frame_h > 0.f ? fw / frame_h : 16.f / 9.f, wvp);
         const ImVec2 disp = ImGui::GetIO().DisplaySize;
-        const float kx = disp.x / (std::max)(1.f, fw), ky = disp.y / (std::max)(1.f, fh);
+        const float kx = disp.x / (std::max)(1.f, fw), ky = disp.y / (std::max)(1.f, frame_h);
         ImDrawList* fg = ImGui::GetForegroundDrawList();
         ImVec2 prev{};
         bool have = false;
@@ -853,7 +853,7 @@ if (bng_rt) {
         for (const auto& n : so.raw.get("nodes").items()) {
             if (!n.is_array() || n.size() < 3) continue;
             float sx = 0.f, sy = 0.f;
-            if (world_to_screen(n[0].as_float(), n[1].as_float(), n[2].as_float() + 0.2f, 0.f, 0.f, fw, fh, wvp, sx, sy)) {
+            if (world_to_screen(n[0].as_float(), n[1].as_float(), n[2].as_float() + 0.2f, 0.f, 0.f, fw, frame_h, wvp, sx, sy)) {
                 const ImVec2 p(sx * kx, sy * ky);
                 if (have) fg->AddLine(prev, p, IM_COL32(120, 200, 255, 200), 2.f);
                 const bool sel = i == R.sel_node;
@@ -973,11 +973,11 @@ if (bng_rt) {
                     sub.index_start = start;
                     sub.index_count = count;
                     start += count;
-                    if (!R.terrain_texture.empty()) sub.texture_path = std::filesystem::u8path(R.terrain_texture);
+                    if (!R.terrain_texture.empty()) sub.texture_path = omsi::safe_crt::u8_path(R.terrain_texture);
                     if (layer >= 0 && static_cast<std::size_t>(layer) < R.terrain_layers.size()) {
                         const auto& lt = R.terrain_layers[static_cast<std::size_t>(layer)];
-                        if (!lt.detail.empty()) sub.detail_path = std::filesystem::u8path(lt.detail);
-                        if (!lt.detail_normal.empty()) sub.detail_normal_path = std::filesystem::u8path(lt.detail_normal);
+                        if (!lt.detail.empty()) sub.detail_path = omsi::safe_crt::u8_path(lt.detail);
+                        if (!lt.detail_normal.empty()) sub.detail_normal_path = omsi::safe_crt::u8_path(lt.detail_normal);
                         sub.detail_scale = lt.tiles;
                     }
                     subs.push_back(std::move(sub));
@@ -1000,9 +1000,9 @@ if (bng_rt) {
 
     // status line (once a second)
     {
-        const double now = ImGui::GetTime();
-        if (now - R.last_stream_t > 1.0) {
-            R.last_stream_t = now;
+        const double now_in = ImGui::GetTime();
+        if (now_in - R.last_stream_t > 1.0) {
+            R.last_stream_t = now_in;
             const std::size_t pend = R.pool->pending();
             if (pend > 0 || !R.patch_jobs.empty())
                 panel.set_status(omsi::ui::i18n::tr_lit("BeamNG: cargando ") + std::to_string(pend) + omsi::ui::i18n::tr_lit(" modelos, ") + std::to_string(R.patch_jobs.size()) +

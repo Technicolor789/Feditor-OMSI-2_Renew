@@ -14,7 +14,7 @@
         std::vector<std::string> off;                   // devices left alone
     } pad_prefs;
     const auto pad_file = [](const char* name) { return options::editor_ui_prefs_path().parent_path() / name; };
-    const char* const pad_sim = std::getenv("FEDITOR_SIM_CONTROLS"); // tests: no hardware; a script's path or 1
+    const char* const pad_sim = omsi::safe_crt::env_cached("FEDITOR_SIM_CONTROLS"); // tests: no hardware; a script's path or 1
     if (!pad_sim) {
         std::ifstream f(pad_file("feditor_controles.txt"));
         std::string line;
