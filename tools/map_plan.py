@@ -31,8 +31,8 @@ def tile_guard(total_tiles: int) -> dict:
         level, ok = "giallo", True
         msg = "Area grande: generazione a fasi sul corridoio linea, salvataggio a ogni fase."
     elif total_tiles <= BLOCK_TILES:
-        level, ok = "rosso", False
-        msg = "Troppi tile in una volta: riduci raggio o genera solo corridoio linea a fasi."
+        level, ok = "rosso", True
+        msg = "Molti tile: generazione a fasi da 100 tile sul corridoio linea, salvataggio a ogni fase. Sopra 1600 tile viene bloccata."
     else:
         level, ok = "rosso-bloccato", False
         msg = ("Bloccato anti-crash: migliaia di tile chiudono l'exe. "
@@ -45,6 +45,40 @@ def tile_guard(total_tiles: int) -> dict:
             "message_it": msg,
             "log": "Scrivi log a ogni fase (tile fatti/totali, strade scaricate); "
                    "se l'exe si chiude, riparti dall'ultima fase salvata, non da zero."}
+
+def phase_plan(total_tiles: int, phase_done: int = 0) -> dict:
+    """Resumable phased generation plan (crash checkpoint).
+
+    Each phase is at most PHASE_TILES tiles; after a crash/exe close the
+    next run resumes at phase_done+1 instead of starting from zero.
+    """
+    guard = tile_guard(total_tiles)
+    phases = []
+    for i in range(guard["phases_needed"]):
+        start = i * PHASE_TILES
+        phases.append({"phase": i + 1, "tiles_from": start + 1,
+                       "tiles_to": min(start + PHASE_TILES, total_tiles),
+                       "status": "done" if i < phase_done else "todo",
+                       "checkpoint": f"tiles={total_tiles} phase_done={i + 1}/{guard['phases_needed']}"})
+    return {"guard": guard, "phase_done": phase_done,
+            "resume_phase": phase_done + 1 if phase_done < guard["phases_needed"] else None,
+            "phases": phases,
+            "log_line": f"FEDITOR-RENEW checkpoint tiles={total_tiles} level={guard['level']} "
+                        f"phase_done={phase_done}/{guard['phases_needed']} phase_tiles={PHASE_TILES} "
+                        f"corridor_buffer_m={CORRIDOR_BUFFER_M} resume=last_saved_phase"}
+
+def write_checkpoint(path, total_tiles: int, phase_done: int = 0) -> dict:
+    """Write crash checkpoint JSON; resume reads phase_done from it."""
+    import json as _json
+    from pathlib import Path as _Path
+    doc = phase_plan(total_tiles, phase_done)
+    _Path(path).write_text(_json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    return doc
+
+def read_checkpoint(path) -> dict:
+    import json as _json
+    from pathlib import Path as _Path
+    return _json.loads(_Path(path).read_text(encoding="utf-8"))
 
 LAYERS = [
     ("roads", 'way["highway"]({bbox});', "spline roads, junctions, crossings"),
@@ -83,6 +117,7 @@ def plan(lat: float, lon: float, radius_m: float = 1500) -> dict:
         "omsi_tiles": {"tile_m": TILE_M, "x": tiles_x, "y": tiles_y,
                        "total": tiles_x * tiles_y},
         "tile_guard": tile_guard(tiles_x * tiles_y),
+        "phase_plan": phase_plan(tiles_x * tiles_y),
         "layers": [{"name": n, "overpass": q.format(bbox=bbox_str), "use": u}
                    for n, q, u in LAYERS],
         "building_height": "building:height / height / building:levels*3m; "

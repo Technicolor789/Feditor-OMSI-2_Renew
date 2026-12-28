@@ -165,3 +165,29 @@ class TileGuardTest(unittest.TestCase):
     def test_small_area_green(self):
         from tools.map_plan import tile_guard
         self.assertTrue(tile_guard(36)["allowed_single_shot"])
+
+class RenewFixpackTest(unittest.TestCase):
+    def test_phase_plan_resume_3595(self):
+        from tools.map_plan import phase_plan
+        p = phase_plan(3595, phase_done=10)
+        self.assertEqual(p["resume_phase"], 11)
+        self.assertEqual(len(p["phases"]), 36)
+        self.assertEqual(p["phases"][10]["tiles_from"], 1001)
+        self.assertIn("resume=last_saved_phase", p["log_line"])
+    def test_historical_schedule_sidecar(self):
+        import json
+        from pathlib import Path
+        from tools.historical_schedule import normalize_stop, sidecar
+        data = json.loads(Path("docs/historical-lines-viareggio-2005.json").read_text(encoding="utf-8"))
+        doc = sidecar(data)
+        self.assertEqual(len(doc["lines"]), 2)
+        self.assertEqual(sum(len(x["stops"]) for x in doc["lines"]), 32)
+        self.assertEqual(normalize_stop("Viareggio p.za D'Azeglio"), "viareggio piazza d azeglio")
+        self.assertIn("not republished", doc["honest_note"])
+    def test_cpp_tile_guard_header_constants(self):
+        from pathlib import Path
+        h = Path("include/omsi/tile_guard.hpp").read_text(encoding="utf-8")
+        for needle in ["kBlockTiles = 1600", "kPhaseTiles = 100", "rosso-bloccato", "checkpoint_line"]:
+            self.assertIn(needle, h)
+        ui = Path("src/ui/route_preview_window.cpp").read_text(encoding="utf-8")
+        self.assertIn("guard.allowed_single_shot", ui)

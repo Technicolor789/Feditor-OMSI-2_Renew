@@ -2,7 +2,9 @@
 // made in colour), the tiles and the aerial photo. Streets, lanes, bike lanes, tiles, houses, AI lines and buses are
 // chosen here (omsi::routegen::RouteEdits); nothing is written until "Generar mapa".
 #include "omsi/map_geo_tools.hpp"
+#include "omsi/logger.hpp"
 #include "omsi/route_map_gen.hpp"
+#include "omsi/tile_guard.hpp"
 #include "routegen/osm_data.hpp"
 #include "routegen/route_preview.hpp"
 #include "ui/i18n.hpp"
@@ -18,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -127,6 +130,7 @@ struct PreviewState {
     double ring_until = 0;
     std::string say;
     double say_until = 0;
+    std::size_t guard_logged_tiles = static_cast<std::size_t>(-1);
     std::shared_ptr<Photos> photos = std::make_shared<Photos>();
     std::set<std::pair<TileXY, int>> tex_asked;
 };
@@ -1486,10 +1490,22 @@ void draw_right_street() {
 
 void close(bool generate) {
     auto& s = ps();
+    if (generate) {
+        const auto guard = omsi::tile_guard::evaluate(s.tiles.size());
+        if (!s.pv || !guard.allowed_single_shot) {
+            if (s.pv) omsi::log::warn(omsi::tile_guard::checkpoint_line(s.tiles.size(), 0) + " BLOCCATO " + guard.message_it);
+            return; // stay in preview: reduce radius / choose one line
+        }
+    }
     s.kept[s.key] = {s.edits, s.radius};
     s.open = false;
     if (generate) {
+        // Renew anti-crash checkpoint: if generation dies, the log says how
+        // many tiles/phases were planned and to resume from the last phase.
+        omsi::log::info(omsi::tile_guard::checkpoint_line(s.tiles.size(), 0));
         rg::Options go = s.opt;
+        if (go.max_tiles <= 0 || go.max_tiles > static_cast<int>(omsi::tile_guard::kBlockTiles))
+            go.max_tiles = static_cast<int>(omsi::tile_guard::kBlockTiles); // anti-crash cap
         go.edits = s.edits;
         go.lines.clear();
         for (const auto& l : s.lines) go.lines.push_back(l.v);
@@ -1520,7 +1536,18 @@ void draw_bottom(float w) {
         std::snprintf(t, sizeof(t), tr_lit("%d tiles · %.1f km de calles · %d cruces"), static_cast<int>(s.tiles.size()), s.pv->street_km, s.pv->crossings);
         a = t;
     }
-    if (b.empty() && s.tiles.size() > 150 && s.pv) b = tr_lit("Son muchos tiles: va a tardar y el mapa va a pesar."), cb = theme::warning;
+    const auto guard = omsi::tile_guard::evaluate(s.tiles.size());
+    if (s.pv && s.guard_logged_tiles != s.tiles.size()) {
+        s.guard_logged_tiles = s.tiles.size();
+        if (!guard.allowed_single_shot || s.tiles.size() > omsi::tile_guard::kSafeTiles)
+            omsi::log::warn(omsi::tile_guard::checkpoint_line(s.tiles.size(), 0) + " " + guard.message_it);
+    }
+    if (b.empty() && s.pv && s.tiles.size() > 150) {
+        b = guard.message_it;
+        if (s.tiles.size() > omsi::tile_guard::kSafeTiles)
+            b += " Fasi da 100 tile: " + std::to_string(guard.phases) + ".";
+        cb = guard.allowed_single_shot ? theme::warning : theme::danger;
+    }
     const bool busy = job.busy();
     if (busy) {
         const ImVec2 c0 = ImGui::GetCursorScreenPos();
@@ -1542,7 +1569,7 @@ void draw_bottom(float w) {
         return close(false);
     }
     ImGui::SameLine();
-    const bool can = s.pv != nullptr && !rg::global_job().running();
+    const bool can = s.pv != nullptr && !rg::global_job().running() && guard.allowed_single_shot;
     ImGui::BeginDisabled(!can);
     ImGui::PushStyleColor(ImGuiCol_Button, theme::rgb(theme::accent, can ? 0.95f : 0.35f));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::rgb(theme::accent_hi));
@@ -1551,6 +1578,8 @@ void draw_bottom(float w) {
     const bool start = ImGui::Button(go, ImVec2(wg, h));
     ImGui::PopStyleColor(4);
     ImGui::EndDisabled();
+    if (!guard.allowed_single_shot && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", guard.message_it.c_str());
     if (start) close(true);
 }
 
@@ -1621,6 +1650,7 @@ void open_route_preview(const rg::Options& opt, std::function<void(const rg::Opt
     s.tile_on = s.until = s.painting = false;
     s.tool = 0;
     s.pv.reset();
+    s.guard_logged_tiles = static_cast<std::size_t>(-1);
     s.orig.clear();
     s.say_until = 0;
     if (static map::SatelliteProvider s_from{}; s_from != s.opt.satellite) s_from = s.opt.satellite, s.photos = std::make_shared<Photos>(); // (from another server)
