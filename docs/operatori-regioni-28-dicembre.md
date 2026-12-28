@@ -27,6 +27,10 @@ PDF ufficiali starmobility.it dal 14/09/2026).
 - Trenord: sito ufficiale trenord.it + GTFS diretto ufficiale
   dati.lombardia.it, CC-BY-4.0. Nessun numero Instant System
   Trenord verificato (controllo 2026-12-28): non inventarlo.
+  Piattaforma app/dati Trenord: **Mia-Platform** (MIA), partner
+  tecnologico ufficiale, non Instant System; fonte case history
+  https://www.mia-platform.eu/it/case-history/trenord-la-piattaforma-digitale-della-mobilita-in-lombardia .
+  Nessun endpoint MIA inventato: pulsante resta sito ufficiale/GTFS.
 
 ## Limiti onesti
 

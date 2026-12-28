@@ -44,7 +44,7 @@ LOMBARDIA = [
    site="https://www.trenord.it/",
    gtfs="https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip",
    lines_hint="S/R/RE/Malpensa Express",
-   notes="Nessun numero Instant System Trenord verificato (ricerche 2026-12-28: site:instant-system.com e site:instant-system.com/disclaimers senza risultati; app ufficiale Trenord Srl/Mia-Platform, non Instant System). Non inventarlo: sito ufficiale trenord.it + GTFS ufficiale dati.lombardia.it, CC-BY-4.0."),
+   notes="Nessun numero Instant System Trenord verificato (ricerche 2026-12-28: site:instant-system.com e site:instant-system.com/disclaimers senza risultati; app ufficiale Trenord su piattaforma digitale Mia-Platform, partner tecnologico Trenord, non Instant System; fonte: https://www.mia-platform.eu/it/case-history/trenord-la-piattaforma-digitale-della-mobilita-in-lombardia). Nessun endpoint MIA pubblico inventato. Non inventare numero: sito ufficiale trenord.it + GTFS ufficiale dati.lombardia.it, CC-BY-4.0."),
  Operator("net", "NET Nord Est Trasporti", "Lombardia", "Milano nord-est, Monza e Brianza",
    site="https://www.nordesttrasporti.it/", catalog=AGENZIA_TPL_GTFS,
    notes="GTFS Monza e Brianza nel catalogo Agenzia TPL."),

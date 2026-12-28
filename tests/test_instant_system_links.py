@@ -77,3 +77,7 @@ def test_trenord_official_only_no_invented_instant_number():
     d = DOC.read_text(encoding="utf-8")
     assert "nessun numero Instant System Trenord" in d
     assert "trenord.it" in d
+    assert "Mia-Platform" in s
+    assert "Mia-Platform" in d
+    assert "mia-platform.eu/it/case-history/trenord" in d
+    assert "nessun endpoint mia" in d.lower()

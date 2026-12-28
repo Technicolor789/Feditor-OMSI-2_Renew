@@ -59,8 +59,14 @@ Ovi ricordava Trenord su Instant System ma non il numero. Controllo
 fatto senza inventare: ricerche `site:instant-system.com Trenord`,
 `site:instant-system.com/disclaimers Trenord` e
 `"Trenord" "Instant System" app` senza risultati pertinenti; l'app
-ufficiale Trenord risulta di Trenord Srl (piattaforma Mia-Platform),
-non Instant System. Quindi **nessun numero Instant System Trenord
+ufficiale Trenord usa la piattaforma digitale **Mia-Platform**:
+la case history ufficiale Mia-Platform dice che Trenord ha scelto
+Mia-Platform per organizzare/centralizzare/esporre i dati verso
+l'app ufficiale Trenord (partner tecnologico, piattaforma digitale
+unica con dati programmati e in tempo reale). Fonte:
+https://www.mia-platform.eu/it/case-history/trenord-la-piattaforma-digitale-della-mobilita-in-lombardia
+Quindi Trenord = **MIA / Mia-Platform, non Instant System**.
+Nessun endpoint MIA pubblico viene inventato o usato da Feditor. Quindi **nessun numero Instant System Trenord
 verificato** e nessun pulsante `sim.<numero>` per Trenord.
 
 In Feditor, Trenord resta in **Operatori per regione → Lombardia**

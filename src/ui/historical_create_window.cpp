@@ -285,7 +285,7 @@ void draw_historical_create() {
         ImGui::SameLine();
         if (ImGui::SmallButton("Trenord orari (sito ufficiale)"))
             open_url("https://www.trenord.it/");
-        ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility, AddaBus o Trenord: non inventarlo, per loro si apre il sito ufficiale. Trenord: linee S/R/RE dal sito ufficiale e GTFS dati.lombardia.it nella lista operatori Lombardia.");
+        ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility, AddaBus o Trenord: non inventarlo, per loro si apre il sito ufficiale. Trenord usa Mia-Platform (MIA), non Instant System: linee S/R/RE dal sito ufficiale e GTFS dati.lombardia.it nella lista operatori Lombardia, nessun endpoint MIA inventato.");
         ImGui::SeparatorText("Autoguidovie: PDF orari singola palina");
         ImGui::TextWrapped("Scrivi il codice palina (esempio PLT082) e apri il PDF ufficiale Autoguidovie con gli orari attuali di quella fermata. Orari attuali della palina: NON è una prova storica per un anno passato. Nessuno scraping: si apre solo il browser.");
         ImGui::InputText("Codice palina Autoguidovie", s.palina, sizeof(s.palina));
