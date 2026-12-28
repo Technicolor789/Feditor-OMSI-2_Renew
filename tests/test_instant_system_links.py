@@ -48,3 +48,20 @@ def test_star_mobility_and_addabus_official_only():
     d = DOC.read_text(encoding="utf-8")
     assert "starmobility.it/orari-autobus" in d
     assert "addabus.it" in d
+
+
+def test_autoguidovie_palina_pdf():
+    s = SRC.read_text(encoding="utf-8")
+    assert "Autoguidovie: PDF orari singola palina" in s
+    assert "Codice palina Autoguidovie" in s
+    assert "Apri PDF orari palina Autoguidovie" in s
+    assert "PLT082" in s
+    assert "https://tools.autoguidovie.it/OrariPaline/infoOrari.aspx?p=" in s
+    # alphanumeric validation before URL build, no scraping
+    assert "std::isalnum(c)" in s
+    assert "autoguidovie_palina_url" in s
+    assert "Orari attuali della palina: NON è una prova storica" in s
+    assert "Nessuno scraping" in s
+    d = DOC.read_text(encoding="utf-8")
+    assert "tools.autoguidovie.it/OrariPaline/infoOrari.aspx?p=" in d
+    assert "PLT082" in d

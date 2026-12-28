@@ -11,6 +11,9 @@
 //   Pavia) open current network timetables in the browser only: not proof
 //   for a past year, not an automatic GTFS download. STAR Mobility and
 //   AddaBus have no verified Instant System number: official sites only.
+// - Autoguidovie stop-pole PDF: user types a pole code (example PLT082),
+//   validated alphanumeric, browser opens the official current timetable
+//   PDF. No scraping; current pole timetable, not historical proof.
 #include "ui/map_hub.hpp"
 #include "omsi/logger.hpp"
 #include "omsi/tile_guard.hpp"
@@ -40,6 +43,7 @@ struct HistState {
     bool open = false;
     int year = 2005;
     char city[64] = "Viareggio";
+    char palina[16] = "PLT082";
     bool searched = false;
     std::string status;
 };
@@ -87,6 +91,21 @@ void open_url(const std::string& url) {
     (void)url;
 #endif
     omsi::log::info("FEDITOR-RENEW historical source opened in browser: " + url);
+}
+// Autoguidovie pole code: letters/digits only (example PLT082), trimmed
+// and upper-cased. Anything else is rejected before building the URL, so
+// no query injection and no scraping: the browser opens the official PDF.
+bool autoguidovie_palina_url(const char* raw, std::string& url) {
+    std::string code;
+    for (const char* p = raw; p && *p; ++p) {
+        const unsigned char c = static_cast<unsigned char>(*p);
+        if (c == ' ' || c == '\t') continue;
+        if (!std::isalnum(c)) return false;
+        code += static_cast<char>(std::toupper(c));
+    }
+    if (code.size() < 3 || code.size() > 12) return false;
+    url = "https://tools.autoguidovie.it/OrariPaline/infoOrari.aspx?p=" + code;
+    return true;
 }
 bool export_lazzi_sidecar(std::string& where) {
     namespace fs = std::filesystem;
@@ -193,6 +212,14 @@ void draw_historical_create() {
         if (ImGui::SmallButton("AddaBus (sito ufficiale)"))
             open_url("https://addabus.it/");
         ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility o AddaBus: non inventarlo, per loro si apre il sito ufficiale.");
+        ImGui::SeparatorText("Autoguidovie: PDF orari singola palina");
+        ImGui::TextWrapped("Scrivi il codice palina (esempio PLT082) e apri il PDF ufficiale Autoguidovie con gli orari attuali di quella fermata. Orari attuali della palina: NON è una prova storica per un anno passato. Nessuno scraping: si apre solo il browser.");
+        ImGui::InputText("Codice palina Autoguidovie", s.palina, sizeof(s.palina));
+        if (ImGui::Button("Apri PDF orari palina Autoguidovie", ImVec2(-1.f, 30.f))) {
+            std::string url;
+            if (autoguidovie_palina_url(s.palina, url)) open_url(url);
+            else s.status = "Codice palina non valido: usa solo lettere e numeri, esempio PLT082.";
+        }
         ImGui::Separator();
         ImGui::TextWrapped("Mappa reale: strade, case/strutture, fermate OSM (© OpenStreetMap contributors, ODbL). Anti-crash: sopra 1600 tile generazione bloccata, fasi da 100 tile.");
         if (ImGui::Button("Genera mappa reale da una linea (OSM oggi)", ImVec2(-1.f, 32.f))) {

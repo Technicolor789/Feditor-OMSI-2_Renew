@@ -38,3 +38,17 @@ Richiesti da Ovi nella stessa sezione, ora chiamata
 
 Stessi limiti: orari attuali, non prova storica, nessun GTFS
 scaricato automaticamente da questi pulsanti.
+
+## Autoguidovie: PDF orari singola palina (aggiunto 28 dicembre 2026)
+
+Nella stessa sezione **Fonti attuali** c'è il campo
+**Codice palina Autoguidovie** (esempio `PLT082`) e il pulsante
+**Apri PDF orari palina Autoguidovie**. Il codice è validato
+alfanumerico (solo lettere e numeri, 3–12 caratteri, spazi rimossi,
+maiuscole) prima di costruire l'URL ufficiale:
+
+https://tools.autoguidovie.it/OrariPaline/infoOrari.aspx?p=PLT082
+
+Si apre solo il browser sul PDF ufficiale: nessuno scraping.
+Sono orari attuali della singola palina, non una prova storica
+per un anno passato.
