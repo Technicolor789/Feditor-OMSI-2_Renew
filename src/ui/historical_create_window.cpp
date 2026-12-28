@@ -241,9 +241,9 @@ void draw_historical_create() {
             {"STIE", "Milano ovest", "", "https://agenziatpl.it/open-data/gtfs"},
             {"FORTI Autoservizi", "Lodi", "", "https://agenziatpl.it/open-data/gtfs"},
             {"ASF Autolinee (C110/C140)", "Como/Lecco", "https://www.asfautolinee.it/", ""},
-            {"Arriva Bergamo (ex SAL/SAB)", "Bergamo/Lecco", "https://arriva.it/", ""},
-            {"Arriva Brescia", "Brescia", "https://arriva.it/", ""},
-            {"Arriva Cremona", "Cremona", "https://cremona.arriva.it/orari-e-percorsi/", ""},
+            {"Arriva Bergamo (ex SAL/SAB)", "Bergamo/Lecco", "https://bergamo.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
+            {"Arriva Brescia", "Brescia", "https://brescia.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
+            {"Arriva Cremona", "Cremona", "https://cremona.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
             {"Bergamo Trasporti / ATB", "Bergamo urbano", "https://www.atb.bergamo.it/", ""},
             {"Brescia Trasporti / Brescia Mobilita", "Brescia urbano/metro", "https://www.bresciamobilita.it/", ""},
             {"APAM Mantova", "Mantova", "https://www.apam.it/it/orari-completi-linee", ""},
@@ -283,6 +283,7 @@ void draw_historical_create() {
                 ImGui::PopID();
             }
             ImGui::EndChild();
+            ImGui::TextWrapped("GTFS Arriva: catalogo Mobility Database mdb-3746, feed BusOne Community rielaborato, non ufficiale operatore. Siti Arriva Bergamo/Brescia/Cremona sono ufficiali. Nessuna API Origami/Aesys usata.");
             if (s.region == 0)
                 ImGui::TextWrapped("GTFS/Catalogo Agenzia TPL (CC BY 4.0): alcuni feed non ancora disponibili (AGI, STIE, FORTI, STAR Lodi) - lo dice la pagina ufficiale, non si inventa il link diretto.");
             if (s.region == 2)

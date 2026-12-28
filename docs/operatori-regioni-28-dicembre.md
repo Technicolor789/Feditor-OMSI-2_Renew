@@ -102,3 +102,18 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   Bus. Quindi NON usato in Feditor: nessun pulsante API, nessuna
   chiamata automatica, nessuno scraping. Resta sito ufficiale
   Arriva; se Arriva/Aesys pubblicano termini chiari, si rivaluta.
+
+## Arriva Italia: sito ufficiale + GTFS catalogo (2026-12-29)
+
+- Siti orari ufficiali verificati: Bergamo/Lecco
+  https://bergamo.arriva.it/orari-e-percorsi/ , Brescia
+  https://brescia.arriva.it/orari-e-percorsi/ , Cremona
+  https://cremona.arriva.it/orari-e-percorsi/ .
+- GTFS ufficiale diretto Arriva/Agenzia TPL/dati.gov.it: non
+  verificato. Agenzia TPL GTFS copre bacino Milano/Monza/Lodi/Pavia,
+  non Bergamo/Brescia/Cremona.
+- Catalogo Mobility Database https://mobilitydatabase.org/feeds/gtfs/mdb-3746
+  elenca Arriva Italia come **BusOne Community Feed**, periodo
+  2026-08-28/2027-06-08. È rielaborato: attribuzione BusOne e fonte
+  originale, non presentarlo come GTFS ufficiale Arriva.
+- Origami/Aesys Arriva: non usato, vedi nota sopra.

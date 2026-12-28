@@ -14,6 +14,8 @@ from dataclasses import dataclass, asdict
 
 AGENZIA_TPL_GTFS = "https://agenziatpl.it/open-data/gtfs"  # CC BY 4.0, bacino Milano/Monza/Lodi/Pavia
 DATI_GOV_IT_GTFS = "https://www.dati.gov.it/node/192?tags=gtfs"  # catalogo nazionale, scoperta dataset GTFS
+ARRIVA_GTFS_CATALOG = "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"  # Mobility Database: feed Arriva Italia BusOne, Community Feed (non ufficiale operatore)
+ARRIVA_GTFS_NOTE = "GTFS Arriva Italia: nessun download ufficiale operatore/Agenzia TPL/dati.gov.it verificato (controllo 2026-12-29; Agenzia TPL copre bacino Milano/Monza/Lodi/Pavia, non Bergamo/Brescia/Cremona). Catalogo Mobility Database mdb-3746 elenca feed BusOne Community, rielaborato, periodo 2026-08-28/2027-06-08: usarlo solo con attribuzione BusOne e fonte originale, non spacciarlo per ufficiale Arriva. Nessuna API Origami/Aesys usata."
 
 @dataclass
 class Operator:
@@ -65,12 +67,15 @@ LOMBARDIA = [
    site="https://www.asfautolinee.it/", lines_hint="C110 C130 C140",
    notes="Orari PDF ufficiali sul sito. GTFS diretto ufficiale non verificato."),
  Operator("arriva-bergamo", "Arriva Italia Bergamo (ex SAL/SAB)", "Lombardia",
-   "Bergamo, Lecco", site="https://arriva.it/",
-   notes="SAL e SAB confluiti in Arriva Bergamo-Lecco. GTFS diretto non verificato. Swagger Origami/Aesys segnalato da Ovi https://arriva.origami.aesys.com/swagger/index.html con GET /api/Transits/getNextStopTransitsBERGAMO (stopId/platform/from/to/maxTransits): pagina raggiungibile ma nessun termine/documentazione pubblica per terzi trovato (controllo 2026-12-29), sembra integrazione dispositivi come Dolomiti Bus, quindi NON usato in Feditor, nessuna chiamata automatica/scraping."),
+   "Bergamo, Lecco", site="https://bergamo.arriva.it/orari-e-percorsi/",
+   catalog=ARRIVA_GTFS_CATALOG,
+   notes="Orari ufficiali Bergamo/Lecco sul sito Arriva. " + ARRIVA_GTFS_NOTE + " Swagger Origami/Aesys segnalato da Ovi https://arriva.origami.aesys.com/swagger/index.html con GET /api/Transits/getNextStopTransitsBERGAMO (stopId/platform/from/to/maxTransits): pagina raggiungibile ma nessun termine/documentazione pubblica per terzi trovato (controllo 2026-12-29), sembra integrazione dispositivi come Dolomiti Bus, quindi NON usato in Feditor, nessuna chiamata automatica/scraping."),
  Operator("arriva-brescia", "Arriva Italia Brescia", "Lombardia", "Brescia",
-   site="https://arriva.it/", notes="GTFS diretto ufficiale non verificato."),
+   site="https://brescia.arriva.it/orari-e-percorsi/", catalog=ARRIVA_GTFS_CATALOG,
+   notes="Orari ufficiali Brescia sul sito Arriva. " + ARRIVA_GTFS_NOTE),
  Operator("arriva-cremona", "Arriva Italia Cremona", "Lombardia", "Cremona",
-   site="https://cremona.arriva.it/orari-e-percorsi/"),
+   site="https://cremona.arriva.it/orari-e-percorsi/", catalog=ARRIVA_GTFS_CATALOG,
+   notes="Orari ufficiali Cremona sul sito Arriva. " + ARRIVA_GTFS_NOTE),
  Operator("atb-bergamo", "Bergamo Trasporti / ATB Bergamo", "Lombardia",
    "Bergamo urbano", site="https://www.atb.bergamo.it/"),
  Operator("brescia-mobilita", "Brescia Trasporti / Brescia Mobilità", "Lombardia",
