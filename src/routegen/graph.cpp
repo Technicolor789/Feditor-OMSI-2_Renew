@@ -555,11 +555,11 @@ static std::vector<std::int64_t> keep_to_one_ways(const OsmData& d, std::vector<
         return true;
     };
     std::set<std::int64_t> mine(v.begin(), v.end());
-    struct Step {
+    struct Hop {
         std::int64_t to;
         double l;
     };
-    std::unordered_map<std::int64_t, std::vector<Step>> go;
+    std::unordered_map<std::int64_t, std::vector<Hop>> go;
     std::set<std::pair<std::int64_t, std::int64_t>> yes, no; // steps of the line's streets a bus may take, may not
     const auto look = [&](const OWay& w, bool all) { // all: every street's steps, else those of the line's own
         if (!all && std::none_of(w.nodes.begin(), w.nodes.end(), [&](std::int64_t n) { return mine.count(n) > 0; })) return;
@@ -1089,7 +1089,6 @@ static void ramps_aside(Network& net) {
                     const auto it = grid.find({x, y});
                     if (it == grid.end()) continue;
                     for (const auto& s : it->second) {
-                        const auto& f = net.edges[s.e];
                         if (s.e == i) continue;
                         const V2d d = s.b - s.a;
                         const double l = len(d);
@@ -1374,15 +1373,15 @@ Network build_network(const OsmData& d,
             }
         }
     // (an avenue a block wide - 9 de Julio - is several ways side by side: all of it, not the half by the route)
-    auto near_route = [&](V2d p, double corridor) {
+    auto near_route = [&](V2d p, double within) {
         const auto c = cell(p);
-        const int m = static_cast<int>(std::ceil(corridor / cs));
+        const int m = static_cast<int>(std::ceil(within / cs));
         for (int a = -m; a <= m; ++a)
             for (int b = -m; b <= m; ++b) {
                 const auto it = grid.find({c.first + a, c.second + b});
                 if (it == grid.end()) continue;
                 for (const auto& s : it->second)
-                    if (seg_dist(p, s.first, s.second) <= corridor) return true;
+                    if (seg_dist(p, s.first, s.second) <= within) return true;
             }
         return false;
     };
@@ -1581,15 +1580,15 @@ Network build_network(const OsmData& d,
                     auto& c = path[q];
                     bool done = false;
                     for (std::size_t k = 1; k < c.p.size() && !done; ++k) {
-                        const double d = len(c.p[k] - c.p[k - 1]);
-                        if (s + d > cut) {
+                        const double seg = len(c.p[k] - c.p[k - 1]);
+                        if (s + seg > cut) {
                             begun[{c.n[k - 1], c.n[k]}] = more.size() + q;
-                            c.p[k] = c.p[k - 1] + (c.p[k] - c.p[k - 1]) * ((cut - s) / d);
+                            c.p[k] = c.p[k - 1] + (c.p[k] - c.p[k - 1]) * ((cut - s) / seg);
                             c.n[k] = -(++made); // (no node of the map's)
                             c.n.resize(k + 1), c.p.resize(k + 1);
                             done = true;
                         }
-                        s += d;
+                        s += seg;
                     }
                     if (done) {
                         path.resize(q + 1);
@@ -1633,14 +1632,14 @@ Network build_network(const OsmData& d,
                     const auto it = before.find(w->nodes[i]);
                     if (it == before.end() || (it->second < 3 && !on_ring.count(w->nodes[i]))) continue;
                     for (const int step : {-1, 1}) {
-                        const V2d d = heading(w, i, step);
-                        if (len(d) < 0.5) continue;
+                        const V2d heading_dir = heading(w, i, step);
+                        if (len(heading_dir) < 0.5) continue;
                         // (one that leaves along a street - its parking lane, a yard's fence - is no way out of the crossing:
                         // it only stretched it for as long as the two run side by side)
                         bool along = false;
                         if (const auto at = on_way.find(w->nodes[i]); at != on_way.end())
                             for (const auto& [x, j] : at->second)
-                                for (const int s2 : {-1, 1}) along |= dot(d, heading(x, j, s2)) > 0.8;
+                                for (const int s2 : {-1, 1}) along |= dot(heading_dir, heading(x, j, s2)) > 0.8;
                         if (!along) (void)walk(w, i, step, 45, 32, true);
                     }
                 }
@@ -1789,7 +1788,7 @@ Network build_network(const OsmData& d,
             std::reverse(e.osm.begin(), e.osm.end());
             std::reverse(e.pts.begin(), e.pts.end());
             std::swap(e.way_a, e.way_b);
-            for (auto& [k, v] : e.tags) { // (its lanes were told apart by the direction it was drawn in)
+            for (auto& [k, val] : e.tags) { (void)val; // (its lanes were told apart by the direction it was drawn in)
                 if (const auto p = k.find(":forward"); p != std::string::npos) k.replace(p, 8, ":backward");
                 else if (const auto q = k.find(":backward"); q != std::string::npos) k.replace(q, 9, ":forward");
             }
@@ -1883,14 +1882,14 @@ Network build_network(const OsmData& d,
         };
         const auto on = [&](int i, bool b, V2d& q) { // where the street goes on to past that end
             const auto& e = net.edges[static_cast<std::size_t>(i)];
-            const V2d p = b ? e.pts.back() : e.pts.front(), d = norm(p - next_of(i, b));
+            const V2d p = b ? e.pts.back() : e.pts.front(), dir = norm(p - next_of(i, b));
             double best = 0.93;
             bool any = false;
             for (const auto& [j, jb] : ends[b ? e.osm.back() : e.osm.front()]) {
                 const auto& o = net.edges[static_cast<std::size_t>(j)];
                 if ((j == i && jb == b) || circle[static_cast<std::size_t>(j)] || (e.oneway && o.oneway && b == jb)) continue;
                 const V2d n = next_of(j, jb);
-                if (const double c = dot(d, norm(n - p)) + (o.name == e.name ? 0.02 : 0); c > best) best = c, q = n, any = true;
+                if (const double c = dot(dir, norm(n - p)) + (o.name == e.name ? 0.02 : 0); c > best) best = c, q = n, any = true;
             }
             return any;
         };
@@ -1904,14 +1903,14 @@ Network build_network(const OsmData& d,
                     // it turns back at x; where does it turn forward again?
                     for (std::size_t y = x + 1; y + 1 < p.size() && y < x + 8; ++y) {
                         if (cosine(y - 1, y, y + 1) > -0.5) continue;
-                        const V2d on = norm(p[x] - p[x - 1]);
-                        if (dot(on, norm(p[y + 1] - p[y])) < 0.8 || len(p[x] - p[y]) > 80) break;
+                        const V2d dir = norm(p[x] - p[x - 1]);
+                        if (dot(dir, norm(p[y + 1] - p[y])) < 0.8 || len(p[x] - p[y]) > 80) break;
                         // what lies ahead of the last place before the fold stays
                         const V2d from = p[x - 1];
                         std::size_t to = y;
-                        while (to + 1 < p.size() - 1 && dot(on, p[to] - from) < 2) ++to;
-                        const double at = dot(on, p[to] - from);
-                        if (at < 2) break;
+                        while (to + 1 < p.size() - 1 && dot(dir, p[to] - from) < 2) ++to;
+                        const double along = dot(dir, p[to] - from);
+                        if (along < 2) break;
                         log::info("routegen: a street folded over " + std::to_string(static_cast<int>(len(p[x] - p[y]))) + " m straightened out");
                         p.erase(p.begin() + static_cast<std::ptrdiff_t>(x), p.begin() + static_cast<std::ptrdiff_t>(to));
                         again = true;
@@ -2241,19 +2240,19 @@ Network build_network(const OsmData& d,
                             os.push_back({o.pts, o.cls.half_at(-1), o.cls.half_at(1)});
                         }
                         const double hl = e.cls.half_at(side ? 1 : -1), hr = e.cls.half_at(side ? -1 : 1), top = (std::min)(60.0, e.a == e.b ? l * 0.45 : l);
-                        double at = 0, last = 0;
+                        double along_at = 0, last = 0;
                         std::size_t i = 1;
                         for (double k = 0; k <= top; k += 0.5) {
-                            while (i + 1 < p.size() && k - at > len(p[i] - p[i - 1])) at += len(p[i] - p[i - 1]), ++i;
-                            const V2d d = norm(p[i] - p[i - 1]), x = p[i - 1] + d * (k - at);
-                            for (const V2d q : {x - right_of(d) * hl, x + right_of(d) * hr}) {
+                            while (i + 1 < p.size() && k - along_at > len(p[i] - p[i - 1])) along_at += len(p[i] - p[i - 1]), ++i;
+                            const V2d dir = norm(p[i] - p[i - 1]), x = p[i - 1] + dir * (k - along_at);
+                            for (const V2d q : {x - right_of(dir) * hl, x + right_of(dir) * hr}) {
                                 for (const auto& o : os) {
                                     double best = 1e9, run = 0;
                                     bool on = false;
                                     for (std::size_t j = 1; j < o.p.size() && run < 90; ++j) {
                                         // (an avenue's halves and the bus road between them are never quite apart: a kerb's
                                         // width over each other all along is none of the crossing's business)
-                                        const double let = o.beside && dot(norm(o.p[j] - o.p[j - 1]), d) > 0.95 ? 1.2 : 0.0;
+                                        const double let = o.beside && dot(norm(o.p[j] - o.p[j - 1]), dir) > 0.95 ? 1.2 : 0.0;
                                         double t = 0;
                                         const double g = seg_dist(q, o.p[j - 1], o.p[j], &t);
                                         run += len(o.p[j] - o.p[j - 1]);
@@ -2280,11 +2279,11 @@ Network build_network(const OsmData& d,
                                 if (os) std::reverse(op.begin(), op.end());
                                 if (len(op[0] - p[0]) > 3.0 || dot(norm(op[1] - op[0]), norm(p[1] - p[0])) < 0.75) continue;
                                 const double need = o.cls.half() + e.cls.half() + 0.5, top = (std::min)(130.0, l * 0.8);
-                                double at = 0, clear = -1, wide = 0;
+                                double along_at = 0, clear = -1, wide = 0;
                                 std::size_t i = 1;
                                 for (double k = 2; k < top; k += 2) {
-                                    while (i + 1 < p.size() && k - at > len(p[i] - p[i - 1])) at += len(p[i] - p[i - 1]), ++i;
-                                    const V2d x = p[i - 1] + norm(p[i] - p[i - 1]) * (k - at);
+                                    while (i + 1 < p.size() && k - along_at > len(p[i] - p[i - 1])) along_at += len(p[i] - p[i - 1]), ++i;
+                                    const V2d x = p[i - 1] + norm(p[i] - p[i - 1]) * (k - along_at);
                                     double g = 1e9, run = 0;
                                     for (std::size_t j = 1; j < op.size() && run < 220; ++j) g = (std::min)(g, seg_dist(x, op[j - 1], op[j])), run += len(op[j] - op[j - 1]);
                                     if (g >= need) {
@@ -2340,18 +2339,18 @@ Network build_network(const OsmData& d,
             const auto& c = net.clusters[static_cast<std::size_t>(end ? e.b : e.a)];
             if (!c.round || c.mini || e.pts.size() < 2) continue;
             const double cut = end ? l - e.cut_b : e.cut_a;
-            double at = 0;
+            double along_at = 0;
             for (std::size_t i = 1; i < e.pts.size(); ++i) {
                 const V2d q = e.pts[i] - e.pts[i - 1];
                 const double s = len(q);
-                if (at + s < cut && i + 1 < e.pts.size()) {
-                    at += s;
+                if (along_at + s < cut && i + 1 < e.pts.size()) {
+                    along_at += s;
                     continue;
                 }
-                const V2d d = norm(q), x = e.pts[i - 1] + d * (cut - at) - c.c;
-                const double ring = c.ring_r + c.ring_w * 0.5 + 0.3;
-                if (len(x - right_of(d) * e.cls.half_at(-1)) < ring) e.cls.side_l_dm = 0;
-                if (len(x + right_of(d) * e.cls.half_at(1)) < ring) e.cls.side_r_dm = 0;
+                const V2d dir = norm(q), x = e.pts[i - 1] + dir * (cut - along_at) - c.c;
+                const double ring_need = c.ring_r + c.ring_w * 0.5 + 0.3;
+                if (len(x - right_of(dir) * e.cls.half_at(-1)) < ring_need) e.cls.side_l_dm = 0;
+                if (len(x + right_of(dir) * e.cls.half_at(1)) < ring_need) e.cls.side_r_dm = 0;
                 break;
             }
         }
@@ -2530,10 +2529,10 @@ void lay_pieces(Network& n, const std::function<double(V2d)>& height) {
             pc.kind = e.bridge && pc.lift > -0.5 ? 1 : pc.lift > 1.5 || (pc.lift > 0.5 && e.drops(q0, q1)) ? 2 : 0;
             const bool below = std::any_of(e.under.begin(), e.under.end(), [&](const auto& u) { return std::fabs(u.first - mid) < u.second + pc.length * 0.5; });
             if (pc.lift < -1.2 || (pc.lift < -0.5 && below)) {
-                int n = (std::min)(30, static_cast<int>(std::lround(-pc.lift * 2.0))); // (from 41 on it is the roofed kind)
+                int walls = (std::min)(30, static_cast<int>(std::lround(-pc.lift * 2.0))); // (from 41 on it is the roofed kind)
                 for (const auto& [at, half] : e.under)
-                    if (n > 0 && std::fabs(at - mid) < half + pc.length * 0.5) n = -(std::max)(1, n - 3); // (its walls end below the deck)
-                pc.kind = n > 0 ? 10 + n : 40 - n;
+                    if (walls > 0 && std::fabs(at - mid) < half + pc.length * 0.5) walls = -(std::max)(1, walls - 3); // (its walls end below the deck)
+                pc.kind = walls > 0 ? 10 + walls : 40 - walls;
             }
             for (const auto& [at, half] : e.over)
                 if (std::fabs(at - mid) < half + pc.length * 0.5) pc.kind = 1;

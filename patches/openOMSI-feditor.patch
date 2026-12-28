@@ -9366,7 +9366,7 @@ index 2bba0896a..c645f40cc 100644
          // (the slowest first, by what each took the step before: the last ones taken are
 diff --git a/crates/omsi-sim/src/ai_traffic/two_wheels.rs b/crates/omsi-sim/src/ai_traffic/two_wheels.rs
 new file mode 100644
-index 000000000..1de2c0aa9
+index 000000000..0f345e147
 --- /dev/null
 +++ b/crates/omsi-sim/src/ai_traffic/two_wheels.rs
 @@ -0,0 +1,1052 @@
@@ -9955,7 +9955,8 @@ index 000000000..1de2c0aa9
 +        let hw = c.half_width;
 +        // how far to each side: the own lane, the ones beside it the same way
 +        let edge = hw + 0.15;
-+        let (mut lim0, mut lim1) = (-(half - edge), half - edge);
++        let mut lim0;
++        let mut lim1 = half - edge;
 +        let mut mid = f32::MIN;
 +        let (inner, outer) = if kerb > 0.0 { (lane.left, lane.right) } else { (lane.right, lane.left) };
 +        let apart = |l: Option<usize>| {
@@ -10044,7 +10045,6 @@ index 000000000..1de2c0aa9
 +    /// cars.
 +    fn rider_near(&self, i: usize, ts: &TickScene, way: &[(usize, f32)], look: f32, kerb: f32) -> Vec<Near> {
 +        let c = &self.cars[i];
-+        let st = &c.state;
 +        let mut marks: Vec<Mark> = Vec::with_capacity(10);
 +        let mut mark = |d: f32, p: DVec3, h: f32| {
 +            let hr = (h as f64).to_radians();
@@ -10511,7 +10511,7 @@ index a9375c621..ed74e73ee 100644
          // stay on the path: the lane locally, as wide as it is
          let (a, _) = leg.at(net, (walk.s - 2.0).max(0.0));
 diff --git a/crates/omsi-sim/src/rigid/body.rs b/crates/omsi-sim/src/rigid/body.rs
-index cc8a6e7f3..b3e0f582d 100644
+index cc8a6e7f3..26ead9721 100644
 --- a/crates/omsi-sim/src/rigid/body.rs
 +++ b/crates/omsi-sim/src/rigid/body.rs
 @@ -52,7 +52,7 @@ impl RigidBody {
@@ -10553,16 +10553,18 @@ index cc8a6e7f3..b3e0f582d 100644
          self.steer_axles(steer);
          // (substeps of at most ~4 ms whatever the frame: a frame held up by loading - 50 ms -
          // made 12 ms substeps, too long for the stiff tyres, and the body hopped on its
-@@ -515,7 +522,7 @@ impl RigidBody {
+@@ -515,7 +522,8 @@ impl RigidBody {
      /// What the air does to the body this substep (world force, body-frame torque) and where the
      /// tyres stand on the road's unevenness and its surfaces (see `realism`). Without it a bus
      /// rolling downhill without its brakes ran on to any speed, and no gale ever moved one.
 -    fn air_and_road(&mut self, rot: Quat, h: f32) -> (Vec3, Vec3) {
 +    pub(super) fn air_and_road(&mut self, rot: Quat, h: f32) -> (Vec3, Vec3) {
          let inv = rot.inverse();
-         let (mut force, mut torque) = (Vec3::ZERO, Vec3::ZERO);
+-        let (mut force, mut torque) = (Vec3::ZERO, Vec3::ZERO);
++        let mut force;
++        let mut torque = Vec3::ZERO;
          if self.realistic {
-@@ -577,7 +584,7 @@ impl RigidBody {
+@@ -577,7 +585,7 @@ impl RigidBody {
  
      /// What each tyre finds this substep: the hub height it needs (with how steeply that
      /// rises and where), and the faces it cannot climb, which it keeps.
@@ -10571,7 +10573,7 @@ index cc8a6e7f3..b3e0f582d 100644
          let position = self.position;
          // What each tyre finds under and around it: the hub height it needs, how steeply
          // that rises as the wheel rolls on, and the faces it cannot climb. Steps up to
-@@ -612,7 +619,7 @@ impl RigidBody {
+@@ -612,7 +620,7 @@ impl RigidBody {
      }
  
      /// Stop the hubs at the faces the tyres meet (see `step_slice`).
