@@ -22,6 +22,14 @@ rem compile against stale openOMSI code (missing PadSticks, SimDevice, ...).
 rem Now it self-heals: reset ONLY the submodule to its pinned commit and
 rem re-apply the current patch. Local edits inside third_party\openOMSI are
 rem discarded in that case; the rest of Feditor is untouched.
+rem Note: "git submodule update --force" alone is NOT enough for state 3:
+rem it resets tracked files but leaves untracked files the old patch
+rem created (e.g. crates\omsi-sim\src\ai_traffic\curb.rs), so re-applying
+rem the current patch then fails with "already exists in working
+rem directory". The reset --hard + clean -fd below run only inside
+rem third_party\openOMSI and remove those leftovers first. Warning: that
+rem also discards any local edits and untracked files inside the
+rem submodule (never anything outside it).
 set "OPENOMSI_PATCH=%~dp0patches\openOMSI-feditor.patch"
 git -C third_party\openOMSI apply --check "%OPENOMSI_PATCH%" 2>nul
 if not errorlevel 1 goto apply_patch
@@ -29,7 +37,12 @@ git -C third_party\openOMSI apply --check --reverse "%OPENOMSI_PATCH%" 2>nul
 if not errorlevel 1 goto patch_ok
 echo openOMSI submodule is stale ^(older patch or wrong commit^).
 echo Resetting third_party\openOMSI to its pinned commit and re-applying the current patch...
+echo Warning: local edits and untracked files inside third_party\openOMSI will be discarded.
 git submodule update --init --force --recursive -- third_party/openOMSI
+if errorlevel 1 goto patch_fail
+git -C third_party\openOMSI reset --hard HEAD
+if errorlevel 1 goto patch_fail
+git -C third_party\openOMSI clean -fd
 if errorlevel 1 goto patch_fail
 goto apply_patch
 :apply_patch
@@ -38,7 +51,10 @@ if errorlevel 1 goto patch_fail
 goto patch_ok
 :patch_fail
 echo ERROR: could not put third_party\openOMSI at its pinned commit with patches\openOMSI-feditor.patch applied.
-echo Try manually:  git submodule update --init --force --recursive
+echo Try manually:
+echo   git submodule update --init --force --recursive -- third_party/openOMSI
+echo   git -C third_party\openOMSI reset --hard HEAD
+echo   git -C third_party\openOMSI clean -fd
 echo then re-run build.bat. If it still fails, send the full output above.
 exit /b 1
 :patch_ok
