@@ -1,0 +1,41 @@
+# Operatori per regione — 28 dicembre 2026
+
+Idea di Ovi: «fai regione ed ogni regione carichi gli operatori».
+Prima si sceglie la regione, poi il programma carica gli operatori
+di quella regione. Caso che ha fatto nascere la cosa: linea **z509**,
+che mancava: è **STAR Mobility** (Motta Visconti–Milano Famagosta M2,
+PDF ufficiali starmobility.it dal 14/09/2026).
+
+## Cosa c'è
+
+- `tools/operator_registry.py`: registro operatori per regione.
+  Lombardia completa (21 operatori: STAR Mobility, Autoguidovie AGI
+  Milano/Pavia, AddaBus, ATM, Trenord, NET, Air Pullman, Movibus,
+  STAV, STIE, FORTI, ASF, Arriva Bergamo/Brescia/Cremona, ATB
+  Bergamo, Brescia Mobilità, APAM, Linee Lecco, SAL) e Toscana
+  (Autolinee Toscane). CLI: `list --region Lombardia`, `line z509`.
+- Finestra «Linea storica: anno + città»: sezione «Operatori per
+  regione» con selettore regione, ricerca linea (z509 → STAR
+  Mobility), lista scorrevole operatori con pulsanti «Sito ufficiale»
+  e «GTFS/Catalogo» solo dove la fonte è verificata.
+- Catalogo GTFS ufficiale Agenzia TPL
+  (https://agenziatpl.it/open-data/gtfs, CC BY 4.0): feed di Air
+  Pullman, ATM (via Comune di Milano), Movibus, STAR Mobility, STAV,
+  NET. Autoguidovie, STIE, FORTI e STAR Lodi risultano «dati non
+  ancora disponibili» sulla pagina ufficiale: nessun link diretto
+  inventato.
+- Trenord: GTFS diretto ufficiale dati.lombardia.it, CC-BY-4.0.
+
+## Limiti onesti
+
+- Solo siti ufficiali o cataloghi verificati: campo vuoto = fonte
+  non ancora verificata, non si indovina (es. sito Air Pullman/STIE).
+- Nessun numero Instant System inventato: verificati solo 97
+  Autolinee Toscane e 110 Autoguidovie AGI Pavia.
+- Orari attuali e GTFS di oggi NON sono una prova storica per un
+  anno passato: per lo storico servono PDF datati/Wayback o feed
+  archiviati con periodo provato.
+- Altre regioni: registro da popolare con fonti verificate; per ora
+  catalogo Mobility Database, nessun operatore inventato.
+- La ricerca linee core dell'editor non è ancora collegata al
+  registro: questa è la base registro + UI fonti, dichiarata così.

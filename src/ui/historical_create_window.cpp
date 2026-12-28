@@ -44,6 +44,8 @@ struct HistState {
     int year = 2005;
     char city[64] = "Viareggio";
     char palina[16] = "PLT082";
+    int region = 0;  // 0 Lombardia, 1 Toscana, 2 altre regioni
+    char line_search[32] = "z509";
     bool searched = false;
     std::string status;
 };
@@ -198,6 +200,69 @@ void draw_historical_create() {
                 "\npython tools/gtfs_sources.py get at-toscana --year " + std::to_string(s.year) + "\n";
             ImGui::SetClipboardText(cmd.c_str());
             s.status = "Comando GTFS copiato: incollalo nel terminale, nella cartella Feditor.";
+        }
+        ImGui::SeparatorText("Operatori per regione");
+        ImGui::TextWrapped("Prima scegli la regione, poi carica gli operatori di quella regione. Solo siti ufficiali o cataloghi verificati: nessun endpoint inventato. Registro completo: tools/operator_registry.py");
+        const char* regions[] = {"Lombardia", "Toscana", "Altre regioni (catalogo)"};
+        ImGui::Combo("Regione", &s.region, regions, 3);
+        ImGui::InputText("Cerca linea (es. z509)", s.line_search, sizeof(s.line_search));
+        if (lower(s.line_search) == "z509") {
+            ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f),
+                "z509 = STAR Mobility: Motta Visconti - Milano Famagosta M2 (PDF ufficiali STAR, dal 14/09/2026).");
+            if (ImGui::SmallButton("Apri orari STAR Mobility (z509)"))
+                open_url("https://starmobility.it/orari-autobus/");
+        }
+        struct RegOp { const char* name; const char* area; const char* site; const char* gtfs; };
+        static const RegOp lombardia[] = {
+            {"STAR Mobility (z509)", "Milano sud-ovest/Lodi/Pavia", "https://starmobility.it/orari-autobus/", "https://agenziatpl.it/open-data/gtfs"},
+            {"Autoguidovie AGI Milano Sud-Est (Z)", "Milano sud-est", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425", "https://agenziatpl.it/open-data/gtfs"},
+            {"Autoguidovie AGI Pavia (110)", "Pavia", "https://sim.110.prod.instant-system.com/it", "https://agenziatpl.it/open-data/gtfs"},
+            {"AddaBus", "Lodi/Adda", "https://addabus.it/", ""},
+            {"ATM Milano", "Milano urbano", "", "https://agenziatpl.it/open-data/gtfs"},
+            {"Trenord", "Ferrovie Lombardia", "", "https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip"},
+            {"NET Nord Est Trasporti", "Milano nord-est/Monza", "https://www.nordesttrasporti.it/", "https://agenziatpl.it/open-data/gtfs"},
+            {"Air Pullman (CAL)", "Milano nord-ovest", "", "https://agenziatpl.it/open-data/gtfs"},
+            {"Movibus (Z6xx)", "Milano ovest", "https://movibus.it/orari-autobus/", "https://agenziatpl.it/open-data/gtfs"},
+            {"STAV Autolinee (z55x)", "Milano sud-ovest/Vigevano", "https://stavautolinee.it/orari-corse/", "https://agenziatpl.it/open-data/gtfs"},
+            {"STIE", "Milano ovest", "", "https://agenziatpl.it/open-data/gtfs"},
+            {"FORTI Autoservizi", "Lodi", "", "https://agenziatpl.it/open-data/gtfs"},
+            {"ASF Autolinee (C110/C140)", "Como/Lecco", "https://www.asfautolinee.it/", ""},
+            {"Arriva Bergamo (ex SAL/SAB)", "Bergamo/Lecco", "https://arriva.it/", ""},
+            {"Arriva Brescia", "Brescia", "https://arriva.it/", ""},
+            {"Arriva Cremona", "Cremona", "https://cremona.arriva.it/orari-e-percorsi/", ""},
+            {"Bergamo Trasporti / ATB", "Bergamo urbano", "https://www.atb.bergamo.it/", ""},
+            {"Brescia Trasporti / Brescia Mobilita", "Brescia urbano/metro", "https://www.bresciamobilita.it/", ""},
+            {"APAM Mantova", "Mantova", "https://www.apam.it/it/orari-completi-linee", ""},
+            {"Linee Lecco / Lecco Trasporti", "Lecco", "https://www.leccotrasporti.it/", ""},
+            {"SAL Autoservizi (ora Arriva)", "Bergamo-Lecco", "https://www.sal-autoservizi.it/", ""},
+        };
+        static const RegOp toscana[] = {
+            {"Autolinee Toscane (97)", "Regionale Toscana", "https://sim.97.prod.instant-system.com/it", "https://regionetoscana.smartregion.toscana.it/mobility/artifacts/gtfs"},
+        };
+        const RegOp* reg_ops = s.region == 0 ? lombardia : toscana;
+        const int reg_count = s.region == 0 ? static_cast<int>(sizeof(lombardia) / sizeof(lombardia[0]))
+                                            : static_cast<int>(sizeof(toscana) / sizeof(toscana[0]));
+        if (s.region == 2) {
+            ImGui::TextWrapped("Registro altre regioni da popolare con fonti verificate: per ora usa il catalogo Mobility Database, nessun operatore inventato.");
+            if (ImGui::SmallButton("Catalogo Mobility Database##regioni"))
+                open_url("https://mobilitydatabase.org/");
+        } else {
+            ImGui::BeginChild("operatori_regione", ImVec2(0.f, 220.f), true);
+            for (int i = 0; i < reg_count; ++i) {
+                ImGui::PushID(i);
+                ImGui::BulletText("%s - %s", reg_ops[i].name, reg_ops[i].area);
+                if (reg_ops[i].site[0]) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Sito ufficiale")) open_url(reg_ops[i].site);
+                }
+                if (reg_ops[i].gtfs[0]) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("GTFS/Catalogo")) open_url(reg_ops[i].gtfs);
+                }
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+            ImGui::TextWrapped("GTFS/Catalogo Agenzia TPL (CC BY 4.0): alcuni feed non ancora disponibili (AGI, STIE, FORTI, STAR Lodi) - lo dice la pagina ufficiale, non si inventa il link diretto.");
         }
         ImGui::SeparatorText("Fonti attuali (Instant System e siti ufficiali)");
         ImGui::TextWrapped("Queste fonti mostrano orari attuali della rete: utile per controllare linee e fermate di oggi, ma NON è una prova storica per un anno passato e NON è un GTFS scaricabile automaticamente. Per l'anno storico servono PDF datati/Wayback o feed archiviati con periodo provato.");

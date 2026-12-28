@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Registro operatori per regione (Feditor Renew).
+
+Regola Ovi 2026-12-28: prima scegli la regione, poi il programma carica
+gli operatori di quella regione. Solo siti ufficiali o cataloghi
+verificati: nessun endpoint inventato, nessun numero Instant System
+inventato. Campo vuoto = fonte non ancora verificata, non si indovina.
+Orari attuali != prova storica: per un anno passato servono PDF datati
+o feed archiviati con periodo provato.
+"""
+from __future__ import annotations
+import argparse, json
+from dataclasses import dataclass, asdict
+
+AGENZIA_TPL_GTFS = "https://agenziatpl.it/open-data/gtfs"  # CC BY 4.0, bacino Milano/Monza/Lodi/Pavia
+
+@dataclass
+class Operator:
+    id: str; name: str; region: str; area: str
+    site: str = ""        # sito ufficiale orari (verificato)
+    gtfs: str = ""        # download GTFS diretto ufficiale (verificato)
+    catalog: str = ""     # pagina catalogo ufficiale che elenca il feed
+    lines_hint: str = ""  # esempi linea noti, per la ricerca linea
+    notes: str = ""
+
+LOMBARDIA = [
+ Operator("star-mobility", "STAR Mobility", "Lombardia",
+   "Milano sud-ovest, Lodi, Pavia", site="https://starmobility.it/orari-autobus/",
+   catalog=AGENZIA_TPL_GTFS, lines_hint="z509 Motta Visconti-Milano Famagosta M2",
+   notes="z509 è STAR Mobility (PDF ufficiali starmobility.it, dal 14/09/2026). GTFS area Milano nel catalogo Agenzia TPL. Nessun numero Instant System verificato."),
+ Operator("autoguidovie-milano", "Autoguidovie AGI Milano Sud-Est", "Lombardia",
+   "Milano sud-est (linee Z)", site="https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425",
+   catalog=AGENZIA_TPL_GTFS, lines_hint="z401 z405 z407",
+   notes="GTFS Agenzia TPL: dati non ancora disponibili (2026-12-10). Nessun numero Instant System verificato per Milano/Z."),
+ Operator("autoguidovie-pavia", "Autoguidovie AGI Pavia", "Lombardia",
+   "Pavia", site="https://sim.110.prod.instant-system.com/it",
+   catalog=AGENZIA_TPL_GTFS, notes="Instant System 110 = rete AGI Pavia. GTFS Agenzia TPL non ancora disponibile."),
+ Operator("addabus", "AddaBus", "Lombardia", "Lodi / Adda",
+   site="https://addabus.it/", notes="Nessun numero Instant System verificato: sito ufficiale."),
+ Operator("atm-milano", "ATM Milano", "Lombardia", "Milano urbano",
+   catalog=AGENZIA_TPL_GTFS,
+   notes="GTFS ATM via Agenzia Mobilità Ambiente e Territorio Comune di Milano, linkato dal catalogo Agenzia TPL."),
+ Operator("trenord", "Trenord", "Lombardia", "Ferrovie regionali Lombardia",
+   gtfs="https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip",
+   notes="GTFS ufficiale dati.lombardia.it, CC-BY-4.0."),
+ Operator("net", "NET Nord Est Trasporti", "Lombardia", "Milano nord-est, Monza e Brianza",
+   site="https://www.nordesttrasporti.it/", catalog=AGENZIA_TPL_GTFS,
+   notes="GTFS Monza e Brianza nel catalogo Agenzia TPL."),
+ Operator("air-pullman", "Air Pullman (CAL)", "Lombardia", "Milano nord-ovest",
+   catalog=AGENZIA_TPL_GTFS, notes="GTFS area Milano nel catalogo Agenzia TPL. Sito da verificare: non inventato."),
+ Operator("movibus", "Movibus", "Lombardia", "Milano ovest (linee Z6xx)",
+   site="https://movibus.it/orari-autobus/", catalog=AGENZIA_TPL_GTFS, lines_hint="Z601 Z602 Z620",
+   notes="GTFS area Milano nel catalogo Agenzia TPL."),
+ Operator("stav", "STAV Autolinee", "Lombardia", "Milano sud-ovest, Vigevano (linee z55x)",
+   site="https://stavautolinee.it/orari-corse/", catalog=AGENZIA_TPL_GTFS, lines_hint="z551 z553 z560",
+   notes="GTFS area Milano nel catalogo Agenzia TPL."),
+ Operator("stie", "STIE", "Lombardia", "Milano ovest", catalog=AGENZIA_TPL_GTFS,
+   notes="GTFS Agenzia TPL: dati non ancora disponibili. Sito da verificare."),
+ Operator("forti-lodi", "FORTI Autoservizi", "Lombardia", "Lodi",
+   catalog=AGENZIA_TPL_GTFS, notes="GTFS Agenzia TPL area Lodi: non ancora disponibile."),
+ Operator("asf-autolinee", "ASF Autolinee", "Lombardia", "Como, Lecco",
+   site="https://www.asfautolinee.it/", lines_hint="C110 C130 C140",
+   notes="Orari PDF ufficiali sul sito. GTFS diretto ufficiale non verificato."),
+ Operator("arriva-bergamo", "Arriva Italia Bergamo (ex SAL/SAB)", "Lombardia",
+   "Bergamo, Lecco", site="https://arriva.it/",
+   notes="SAL e SAB confluiti in Arriva Bergamo-Lecco. GTFS diretto non verificato."),
+ Operator("arriva-brescia", "Arriva Italia Brescia", "Lombardia", "Brescia",
+   site="https://arriva.it/", notes="GTFS diretto ufficiale non verificato."),
+ Operator("arriva-cremona", "Arriva Italia Cremona", "Lombardia", "Cremona",
+   site="https://cremona.arriva.it/orari-e-percorsi/"),
+ Operator("atb-bergamo", "Bergamo Trasporti / ATB Bergamo", "Lombardia",
+   "Bergamo urbano", site="https://www.atb.bergamo.it/"),
+ Operator("brescia-mobilita", "Brescia Trasporti / Brescia Mobilità", "Lombardia",
+   "Brescia urbano e metro", site="https://www.bresciamobilita.it/"),
+ Operator("apam-mantova", "APAM Mantova", "Lombardia", "Mantova urbano e interurbano",
+   site="https://www.apam.it/it/orari-completi-linee"),
+ Operator("linee-lecco", "Linee Lecco / Lecco Trasporti", "Lombardia", "Lecco",
+   site="https://www.leccotrasporti.it/"),
+ Operator("sal", "SAL Autoservizi (ora Arriva)", "Lombardia", "Bergamo-Lecco",
+   site="https://www.sal-autoservizi.it/", notes="Verificare confluenza Arriva prima dell'uso storico."),
+]
+
+TOSCANA = [
+ Operator("autolinee-toscane", "Autolinee Toscane", "Toscana", "Regionale Toscana",
+   site="https://sim.97.prod.instant-system.com/it",
+   gtfs="https://regionetoscana.smartregion.toscana.it/mobility/artifacts/gtfs",
+   notes="Instant System 97. GTFS regionale CC-BY-4.0 (vedi gtfs_sources.py)."),
+]
+
+REGIONS = {"Lombardia": LOMBARDIA, "Toscana": TOSCANA}
+# Altre regioni: registro da popolare con fonti verificate; nel frattempo
+# si usa il catalogo Mobility Database (gtfs_sources.py catalog).
+
+def operators_for_region(region: str) -> list[Operator]:
+    for name, ops in REGIONS.items():
+        if name.lower() == region.strip().lower():
+            return ops
+    return []
+
+def find_line(line: str) -> list[Operator]:
+    q = line.strip().lower()
+    return [op for ops in REGIONS.values() for op in ops
+            if q and q in op.lines_hint.lower()]
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Operatori per regione Feditor Renew")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("list"); p.add_argument("--region", default="Lombardia")
+    p = sub.add_parser("line"); p.add_argument("line")
+    sub.add_parser("regions")
+    a = ap.parse_args(argv)
+    if a.cmd == "regions":
+        print(json.dumps(sorted(REGIONS), ensure_ascii=False))
+    elif a.cmd == "list":
+        print(json.dumps([asdict(o) for o in operators_for_region(a.region)],
+                         indent=1, ensure_ascii=False))
+    else:
+        print(json.dumps([asdict(o) for o in find_line(a.line)],
+                         indent=1, ensure_ascii=False))
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
