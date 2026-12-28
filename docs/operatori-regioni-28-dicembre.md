@@ -24,14 +24,17 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   NET. Autoguidovie, STIE, FORTI e STAR Lodi risultano «dati non
   ancora disponibili» sulla pagina ufficiale: nessun link diretto
   inventato.
-- Trenord: GTFS diretto ufficiale dati.lombardia.it, CC-BY-4.0.
+- Trenord: sito ufficiale trenord.it + GTFS diretto ufficiale
+  dati.lombardia.it, CC-BY-4.0. Nessun numero Instant System
+  Trenord verificato (controllo 2026-12-28): non inventarlo.
 
 ## Limiti onesti
 
 - Solo siti ufficiali o cataloghi verificati: campo vuoto = fonte
   non ancora verificata, non si indovina (es. sito Air Pullman/STIE).
 - Nessun numero Instant System inventato: verificati solo 97
-  Autolinee Toscane e 110 Autoguidovie AGI Pavia.
+  Autolinee Toscane e 110 Autoguidovie AGI Pavia; per Trenord,
+  STAR Mobility, AddaBus e AGI Milano/Z nessun numero verificato.
 - Orari attuali e GTFS di oggi NON sono una prova storica per un
   anno passato: per lo storico servono PDF datati/Wayback o feed
   archiviati con periodo provato.

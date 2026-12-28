@@ -34,6 +34,12 @@ def test_no_invented_endpoints():
     assert "AddaBus (Instant System)" not in SRC
     agi = next(o for o in opreg.LOMBARDIA if o.id == "autoguidovie-milano")
     assert "instant-system" not in agi.site
+    trenord = next(o for o in opreg.LOMBARDIA if o.id == "trenord")
+    assert trenord.site == "https://www.trenord.it/"
+    assert "instant-system" not in trenord.site
+    assert "dati.lombardia.it" in trenord.gtfs
+    assert "Nessun numero Instant System Trenord verificato" in trenord.notes
+    assert "Trenord (Instant System)" not in SRC
 
 
 def test_region_ui():

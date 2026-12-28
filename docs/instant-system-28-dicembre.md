@@ -52,3 +52,21 @@ https://tools.autoguidovie.it/OrariPaline/infoOrari.aspx?p=PLT082
 Si apre solo il browser sul PDF ufficiale: nessuno scraping.
 Sono orari attuali della singola palina, non una prova storica
 per un anno passato.
+
+## Trenord (controllato 28 dicembre 2026)
+
+Ovi ricordava Trenord su Instant System ma non il numero. Controllo
+fatto senza inventare: ricerche `site:instant-system.com Trenord`,
+`site:instant-system.com/disclaimers Trenord` e
+`"Trenord" "Instant System" app` senza risultati pertinenti; l'app
+ufficiale Trenord risulta di Trenord Srl (piattaforma Mia-Platform),
+non Instant System. Quindi **nessun numero Instant System Trenord
+verificato** e nessun pulsante `sim.<numero>` per Trenord.
+
+In Feditor, Trenord resta in **Operatori per regione → Lombardia**
+con sito ufficiale https://www.trenord.it/ e GTFS ufficiale
+dati.lombardia.it (CC-BY-4.0, già in `tools/gtfs_sources.py`), più
+pulsante **Trenord orari (sito ufficiale)** in Fonti attuali.
+Orari attuali, non prova storica. Se Ovi ritrova il link Instant
+System esatto con le linee Trenord, si verifica da quel link e solo
+allora si aggiunge il numero.

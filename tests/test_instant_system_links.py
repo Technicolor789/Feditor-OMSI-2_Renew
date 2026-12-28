@@ -26,7 +26,7 @@ def test_honest_limits():
     assert "NON è una prova storica" in s
     assert "NON è un GTFS scaricabile automaticamente" in s
     assert "110 è la rete AGI di Pavia" in s
-    assert "Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility o AddaBus" in s
+    assert "Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility, AddaBus o Trenord" in s
 
 
 def test_doc_present():
@@ -65,3 +65,15 @@ def test_autoguidovie_palina_pdf():
     d = DOC.read_text(encoding="utf-8")
     assert "tools.autoguidovie.it/OrariPaline/infoOrari.aspx?p=" in d
     assert "PLT082" in d
+
+
+def test_trenord_official_only_no_invented_instant_number():
+    s = SRC.read_text(encoding="utf-8")
+    assert "Trenord orari (sito ufficiale)" in s
+    assert "https://www.trenord.it/" in s
+    assert "Trenord (Instant System)" not in s
+    assert "Trenord (sito ufficiale + GTFS)" in s
+    assert "dati.lombardia.it/download/3z4k-mxz9" in s
+    d = DOC.read_text(encoding="utf-8")
+    assert "nessun numero Instant System Trenord" in d
+    assert "trenord.it" in d

@@ -10,7 +10,8 @@
 // - Instant System buttons (97 Autolinee Toscane, 110 Autoguidovie AGI
 //   Pavia) open current network timetables in the browser only: not proof
 //   for a past year, not an automatic GTFS download. STAR Mobility and
-//   AddaBus have no verified Instant System number: official sites only.
+//   AddaBus and Trenord have no verified Instant System number: official
+//   sites only (Trenord: trenord.it + GTFS dati.lombardia.it).
 // - Autoguidovie stop-pole PDF: user types a pole code (example PLT082),
 //   validated alphanumeric, browser opens the official current timetable
 //   PDF. No scraping; current pole timetable, not historical proof.
@@ -224,7 +225,7 @@ void draw_historical_create() {
             {"Autoguidovie AGI Pavia (110)", "Pavia", "https://sim.110.prod.instant-system.com/it", "https://agenziatpl.it/open-data/gtfs"},
             {"AddaBus", "Lodi/Adda", "https://addabus.it/", ""},
             {"ATM Milano", "Milano urbano", "", "https://agenziatpl.it/open-data/gtfs"},
-            {"Trenord", "Ferrovie Lombardia", "", "https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip"},
+            {"Trenord (sito ufficiale + GTFS)", "Ferrovie Lombardia", "https://www.trenord.it/", "https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip"},
             {"NET Nord Est Trasporti", "Milano nord-est/Monza", "https://www.nordesttrasporti.it/", "https://agenziatpl.it/open-data/gtfs"},
             {"Air Pullman (CAL)", "Milano nord-ovest", "", "https://agenziatpl.it/open-data/gtfs"},
             {"Movibus (Z6xx)", "Milano ovest", "https://movibus.it/orari-autobus/", "https://agenziatpl.it/open-data/gtfs"},
@@ -281,7 +282,10 @@ void draw_historical_create() {
         ImGui::SameLine();
         if (ImGui::SmallButton("AddaBus (sito ufficiale)"))
             open_url("https://addabus.it/");
-        ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility o AddaBus: non inventarlo, per loro si apre il sito ufficiale.");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Trenord orari (sito ufficiale)"))
+            open_url("https://www.trenord.it/");
+        ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility, AddaBus o Trenord: non inventarlo, per loro si apre il sito ufficiale. Trenord: linee S/R/RE dal sito ufficiale e GTFS dati.lombardia.it nella lista operatori Lombardia.");
         ImGui::SeparatorText("Autoguidovie: PDF orari singola palina");
         ImGui::TextWrapped("Scrivi il codice palina (esempio PLT082) e apri il PDF ufficiale Autoguidovie con gli orari attuali di quella fermata. Orari attuali della palina: NON è una prova storica per un anno passato. Nessuno scraping: si apre solo il browser.");
         ImGui::InputText("Codice palina Autoguidovie", s.palina, sizeof(s.palina));
