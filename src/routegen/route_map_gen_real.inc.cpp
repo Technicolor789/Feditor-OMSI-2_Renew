@@ -140,8 +140,8 @@ void Gen::add_zebras(map::MapTileData& t) {
         }
         const double in = table ? 0.7 : 0.0; // (its lines start that much further out)
         if (british)
-            for (int k = 8; k >= 2 && !strokes; k -= 2) {
-                const double reach = 3.2 + in + 2 * k;
+            for (int k_strokes = 8; k_strokes >= 2 && !strokes; k_strokes -= 2) {
+                const double reach = 3.2 + in + 2 * k_strokes;
                 if (at - reach < 1 || at + reach > e.length - 1) continue;
                 const Spot m0 = spot(e, at);
                 bool even = true;
@@ -150,7 +150,7 @@ void Gen::add_zebras(map::MapTileData& t) {
                     const Spot s1 = spot(e, at + q);
                     even = even && s1.kind == 0 && std::fabs(cross(m0.d, s1.p - m0.p)) < 0.2 && std::fabs(s1.z - m0.z - up * q) < 0.06;
                 }
-                if (even) strokes = k;
+                if (even) strokes = k_strokes;
             }
         const std::string stem = (british ? (z.lights ? "senda_gb" : "cebra_gb") + std::to_string(strokes) + (table ? "e" : "") + (e.oneway ? "u_" : left_hand ? "_" : "d_") : std::string("cebra_")) + std::to_string(dm);
         {

@@ -212,7 +212,7 @@ void Gen::add_marks(map::MapTileData& t) {
     }
     // a word or a number written over a lane, long for who comes along it
     // the speed limits: a sign where one that is not the street's before it begins; in Britain painted in its ring too
-    const bool plates = [&] {
+    const bool na_plates = [&] {
         double la = 0, lo = 0;
         fr.to_latlon({0, 0}, la, lo);
         return lo < -50 && la > 24.5; // (the United States, Canada)
@@ -234,11 +234,11 @@ void Gen::add_marks(map::MapTileData& t) {
                     begins = begins || (q.says && q.says != lim.says);
                 }
             if (begins) {
-                const std::string stem = (plates ? "senal_maxima_" : "senal_limite_") + std::to_string(lim.says);
+                const std::string stem = (na_plates ? "senal_maxima_" : "senal_limite_") + std::to_string(lim.says);
                 {
                     std::lock_guard<std::mutex> lk(g_marks_mu);
                     std::error_code ec;
-                    if (!fs::exists(sco_dir / (stem + ".sco"), ec) && !write_limit_sco(sco_dir, stem, lim.says, plates)) continue;
+                    if (!fs::exists(sco_dir / (stem + ".sco"), ec) && !write_limit_sco(sco_dir, stem, lim.says, na_plates)) continue;
                 }
                 stand(e, back ? e.length - 9 : 9, back, stem.c_str());
             }

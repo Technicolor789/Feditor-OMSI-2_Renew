@@ -120,7 +120,7 @@ void Gen::hide_walls() {
         }
         return false;
     };
-    std::atomic<int> walls{0}, gone{0}, part{0}, tris{0}, tris_gone{0};
+    std::atomic<int> walls{0}, gone{0}, part_walls{0}, tris{0}, tris_gone{0};
     parallel(n, workers(), job, [&](int i) {
         const Box& b = box[static_cast<std::size_t>(i)];
         Lot& l = *all[static_cast<std::size_t>(i)];
@@ -183,12 +183,12 @@ void Gen::hide_walls() {
             } else if (cover > 0) {
                 from[w] = static_cast<float>(cover);
                 const int under = static_cast<int>((cover + 0.02) / (l.h.height / floors));
-                part += under > 0, tris_gone += (std::min)(under, floors) * 2 + 2;
+                part_walls += under > 0, tris_gone += (std::min)(under, floors) * 2 + 2;
             }
         }
         l.h.hidden = std::move(from);
     });
-    log::info("routegen: houses: " + std::to_string(gone.load()) + " of " + std::to_string(walls.load()) + " walls nobody sees left out, " + std::to_string(part.load()) +
+    log::info("routegen: houses: " + std::to_string(gone.load()) + " of " + std::to_string(walls.load()) + " walls nobody sees left out, " + std::to_string(part_walls.load()) +
               " only above their neighbour; " + std::to_string(tris_gone.load()) + " of " + std::to_string(tris.load()) + " wall triangles less" + (opt.keep_roofs ? "" : ", no roofs") + "; " +
               std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count()) + " ms");
 }

@@ -248,18 +248,18 @@ void Gen::mouth_case(int ci, MouthCase& m) {
     }
     // as build_crossing makes it, without what changes nothing in its shape
     auto& p = m.p;
-    int rank = 0, walks = 0;
+    int rank = 0, walks_n = 0;
     for (const int ei : c.edges) {
         const auto& e = net.edges[static_cast<std::size_t>(ei)];
         if (!e.pieces.empty()) rank = (std::max)(rank, e.cls.rank);
-        walks += e.cls.side_dm() >= 10 ? 1 : 0;
+        walks_n += e.cls.side_dm() >= 10 ? 1 : 0;
     }
     p.tex_road = lib_dir / "texture" / "f4_asfalto.bmp", p.tex_side = lib_dir / "texture" / "f4_vereda.bmp", p.tex_kerb = lib_dir / "texture" / "f4_cordon.bmp";
     p.corner_radius = rank >= 2 ? 7.f : 5.f;
     if (const auto it = corner_r.find(m.key); it != corner_r.end()) p.corner_radius = it->second;
     p.pedestrians = true;
     if (rank < 2 && arms.size() <= 4) p.refuges = p.turn_islands = false;
-    p.sidewalks = rank < 3 && walks >= 2;
+    p.sidewalks = rank < 3 && walks_n >= 2;
     p.crossings = p.sidewalks && arms.size() >= 3;
     p.quiet = true;
     if (c.round) {
@@ -501,17 +501,17 @@ void Gen::open_mouths(const std::function<void()>& make) {
         return v;
     };
     const auto t0 = std::chrono::steady_clock::now();
-    const auto told = [&](const std::string& what, int done) { // (it takes a while: the window and the log say how far it is)
+    const auto report_progress = [&](const std::string& what, int done) { // (it takes a while: the window and the log say how far it is)
         job.set(std::string(tr_lit("Acomodando los cruces")) + " " + std::to_string(done) + " %");
         log::info("routegen: mouths: " + what + ", " + std::to_string(static_cast<int>(std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count())) + " s");
     };
-    told("looking at " + std::to_string(net.clusters.size()) + " crossings", 0);
+    report_progress("looking at " + std::to_string(net.clusters.size()) + " crossings", 0);
     auto all = look(nullptr);
     if (job.cancelled()) return;
     int bad = 0;
     double sum = 0;
     for (const auto& m : all) bad += m.score > kBad, sum += m.score;
-    told(std::to_string(bad) + " with flaws", 25);
+    report_progress(std::to_string(bad) + " with flaws", 25);
     // Several mapped crossings made one that came out badly, with a good stretch of street between two of them: two again,
     // where both together are better than the one was. (An avenue's two halves are nearer each other than that.)
     int parted = 0;
@@ -565,7 +565,7 @@ void Gen::open_mouths(const std::function<void()>& make) {
                 if (m.ok && parts[i].count(m.key)) all.push_back(m), m.ok = false;
         }
         if (undo) make();
-        told(std::to_string(tries.size()) + " tried as two, " + std::to_string(parted) + " taken apart", 30);
+        report_progress(std::to_string(tries.size()) + " tried as two, " + std::to_string(parted) + " taken apart", 30);
     }
     if (job.cancelled()) return;
     std::map<std::int64_t, double> was, was_over;
@@ -589,12 +589,12 @@ void Gen::open_mouths(const std::function<void()>& make) {
         const auto rounds_was = corner_r;
         std::map<std::pair<std::int64_t, std::int64_t>, std::pair<std::size_t, std::size_t>> at_end; // a mouth -> its crossing here, its leg
         {   // (kept: those, and the neighbours that would have to give way to them)
-            std::set<std::pair<std::int64_t, std::int64_t>> asked;
+            std::set<std::pair<std::int64_t, std::int64_t>> asked_set;
             for (const auto& m : all)
                 if (flawed(m))
                     for (const auto& l : m.legs)
-                        if (!l.ends && l.most > l.own) asked.insert(l.other);
-            std::erase_if(all, [&](const MouthCase& m) { return !flawed(m) && std::none_of(m.legs.begin(), m.legs.end(), [&](const auto& l) { return asked.count(l.key) > 0; }); });
+                        if (!l.ends && l.most > l.own) asked_set.insert(l.other);
+            std::erase_if(all, [&](const MouthCase& m) { return !flawed(m) && std::none_of(m.legs.begin(), m.legs.end(), [&](const auto& l) { return asked_set.count(l.key) > 0; }); });
             for (std::size_t i = 0; i < all.size(); ++i)
                 for (std::size_t k = 0; k < all[i].legs.size(); ++k) at_end[all[i].legs[k].key] = {i, k};
         }
@@ -726,7 +726,7 @@ void Gen::open_mouths(const std::function<void()>& make) {
                 if (helps) best[i] = {w->out, w->round, w->score};
             }
             count += static_cast<int>(ways.size());
-            told("pass " + std::to_string(pass + 1) + " round " + std::to_string(turn + 1) + " of " + std::to_string(kRounds) + ", " + std::to_string(open) + " crossings, " + std::to_string(count) + " made", pass ? 90 : 30 + 50 * (turn + 1) / kRounds);
+            report_progress("pass " + std::to_string(pass + 1) + " round " + std::to_string(turn + 1) + " of " + std::to_string(kRounds) + ", " + std::to_string(open) + " crossings, " + std::to_string(count) + " made", pass ? 90 : 30 + 50 * (turn + 1) / kRounds);
         }
         if (job.cancelled()) return;
         std::set<std::int64_t> touched;
@@ -756,7 +756,7 @@ void Gen::open_mouths(const std::function<void()>& make) {
         // laid again; what came out worse than it was (two that wanted the same short street) goes back
         for (int round = 0; round < 4 && !touched.empty() && !job.cancelled(); ++round) {
             make();
-            told("laid again", pass ? 95 : 85);
+            report_progress("laid again", pass ? 95 : 85);
             std::set<std::int64_t> ask = touched;
             for (const auto& e : net.edges)
                 for (const bool b : {false, true}) {

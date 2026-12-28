@@ -280,7 +280,7 @@ void Gen::paint_ground(map::MapTileData& t) {
     std::vector<std::uint8_t> k(cells, kUnknown);
     // open: a park, a field, a wood, the country; leaves: 1 under a tree; set: a house or water, whatever the photo has there
     std::vector<char> open(cells, 0), set(cells, 0);
-    std::vector<float> light(cells, 0.f), light2(cells, 0.f), leaves(cells, 0.f), straw(cells, 0.f), told(cells, 0.f);
+    std::vector<float> light(cells, 0.f), light2(cells, 0.f), leaves(cells, 0.f), straw(cells, 0.f), photo_told(cells, 0.f);
     std::vector<Rgb> tone(cells);
     if (photo)
         for (int j = 0; j < N; ++j) {
@@ -427,7 +427,7 @@ void Gen::paint_ground(map::MapTileData& t) {
         k.swap(m);
     }
     // How much of each kind there is round a point: 0..1, soft over some 2 m, its edge a little uneven as no spade cuts it.
-    const auto share = [&](unsigned what) { // bits of the kinds
+    const auto share_of = [&](unsigned what) { // bits of the kinds
         std::vector<float> a(k.size()), h(k.size());
         for (std::size_t i = 0; i < k.size(); ++i) a[i] = (what >> k[i]) & 1u ? 1.f : 0.f;
         for (int pass = 0; pass < 2; ++pass) {
@@ -442,10 +442,10 @@ void Gen::paint_ground(map::MapTileData& t) {
         return a;
     };
     std::array<std::vector<float>, kLayers> w;
-    w[kLayEarth] = share(1u << kEarthy), w[kLayPiso] = share(1u << kPaving), w[kLayBed] = share(1u << kBed), w[kLayPark] = share(1u << kCars);
-    w[kLayDry] = share((1u << kGrass) | (1u << kDry));
-    const auto brick = share(1u << kBrick);
-    w[kLayLeaves] = share(1u << kLeafy), w[kLayStones] = share(1u << kStone), w[kLaySand] = share(1u << kSand);
+    w[kLayEarth] = share_of(1u << kEarthy), w[kLayPiso] = share_of(1u << kPaving), w[kLayBed] = share_of(1u << kBed), w[kLayPark] = share_of(1u << kCars);
+    w[kLayDry] = share_of((1u << kGrass) | (1u << kDry));
+    const auto brick = share_of(1u << kBrick);
+    w[kLayLeaves] = share_of(1u << kLeafy), w[kLayStones] = share_of(1u << kStone), w[kLaySand] = share_of(1u << kSand);
     w[kLayWet].assign(cells, 0.f);
     if (layers[kLayWet] >= 1) // dark as far as the last wave came
         for (int j = 0; j < N; ++j)
@@ -463,14 +463,14 @@ void Gen::paint_ground(map::MapTileData& t) {
     if (photo) { // the grass itself: more or less yellow from place to place, as it is seen; a little earth under the trees
         for (std::size_t i = 0; i < cells; ++i) {
             if (leaves[i] > 0 || light[i] < 35.f || (k[i] != kGrass && k[i] != kDry)) continue;
-            told[i] = 1;
+            photo_told[i] = 1;
             straw[i] = (std::clamp)((tone[i].r / (std::max)(tone[i].g, 1.f) - 0.80f) * 3.f, 0.f, 0.85f);
         }
-        straw = photo_detail::mean_of(straw, N, 4), told = photo_detail::mean_of(told, N, 4), leaves = photo_detail::mean_of(leaves, N, 2);
+        straw = photo_detail::mean_of(straw, N, 4), photo_told = photo_detail::mean_of(photo_told, N, 4), leaves = photo_detail::mean_of(leaves, N, 2);
         for (std::size_t i = 0; i < cells; ++i) {
             const float grass = w[kLayDry][i], shade = open[i] ? 0.25f * leaves[i] : 0.f;
             w[kLayBed][i] += grass * shade;
-            w[kLayDry][i] = grass * (1 - shade) * (told[i] > 0.02f ? straw[i] / told[i] : 0.25f);
+            w[kLayDry][i] = grass * (1 - shade) * (photo_told[i] > 0.02f ? straw[i] / photo_told[i] : 0.25f);
         }
     } else std::fill(w[kLayDry].begin(), w[kLayDry].end(), 0.f);
     const auto between = [](const std::vector<float>& a, int n, int x, int y, int px) { // point x, y of px a side in a coarser one of n

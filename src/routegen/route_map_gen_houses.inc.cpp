@@ -255,11 +255,11 @@ void Gen::dress_houses() {
             bool crowded = true;
             for (std::size_t k = 0; k < p.size(); ++k) {
                 const V2d a = p[k], b = p[(k + 1) % p.size()], out = right_of(norm(b - a));
-                const double l = len(b - a);
+                const double seg_len = len(b - a);
                 double open = 0.4;
                 while (open < 16 && !other((a + b) * 0.5 + out * open) && !in_ring(p, (a + b) * 0.5 + out * open)) open += 0.4;
-                crowded &= open < 15.5 || l < 2.5;
-                if (const double worth = open * 4 + (std::min)(l, 12.0); open >= 7 && l >= 2.5 && worth > best) best = worth, at = k;
+                crowded &= open < 15.5 || seg_len < 2.5;
+                if (const double worth = open * 4 + (std::min)(seg_len, 12.0); open >= 7 && seg_len >= 2.5 && worth > best) best = worth, at = k;
             }
             if (at < p.size() && !crowded) s[at] = Wall::front;
         }

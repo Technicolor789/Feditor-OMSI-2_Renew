@@ -39,7 +39,7 @@ void Gen::clip_water() {
         std::size_t n = a.p.size();
         for (const auto& h : a.holes) n += h.size();
         if (n < 160 && len(a.hi - a.lo) < 3000) continue;
-        int part = 0;
+        int part_no = 0;
         for (const auto& k : all) {
             const V2d o = fr.tile_origin(k.first, k.second), lo = o - V2d{40, 40}, hi = o + V2d{span + 40, span + 40};
             if (a.hi.x < lo.x || a.hi.y < lo.y || a.lo.x > hi.x || a.lo.y > hi.y) continue;
@@ -48,7 +48,7 @@ void Gen::clip_water() {
             if (q.p.size() < 3) continue;
             for (const auto& h : a.holes)
                 if (auto c = clip_to(h, lo, hi); c.size() >= 3) q.holes.push_back(std::move(c));
-            q.kind = 1, q.tags = a.tags, q.id = a.id * 4096 - part++;
+            q.kind = 1, q.tags = a.tags, q.id = a.id * 4096 - part_no++;
             bounds_of(q.p, q.lo, q.hi);
             cut.push_back(std::move(q));
         }
@@ -530,7 +530,7 @@ void Gen::sink_water() {
             }
     // how far the waterline is from the shore, along the ground's own lines
     double miss = 0, worst = 0;
-    std::size_t asked = 0;
+    std::size_t shore_asked = 0;
     for (std::size_t i = 0; i < shore.size(); i += 5) {
         const V2d p = shore[i].p, in = shore[i].in;
         double lv = 0;
@@ -551,11 +551,11 @@ void Gen::sink_water() {
                 break;
             }
         }
-        miss += e, worst = (std::max)(worst, e), ++asked;
+        miss += e, worst = (std::max)(worst, e), ++shore_asked;
     }
     char b[240];
-    std::snprintf(b, sizeof(b), "routegen: water on %zu tiles, %zu points of the ground sunk; the waterline %.2f m off the shore (mean of %zu places, worst %.1f)", water.size(), n, asked ? miss / static_cast<double>(asked) : 0.0,
-                  asked, worst);
+    std::snprintf(b, sizeof(b), "routegen: water on %zu tiles, %zu points of the ground sunk; the waterline %.2f m off the shore (mean of %zu places, worst %.1f)", water.size(), n, shore_asked ? miss / static_cast<double>(shore_asked) : 0.0,
+                  shore_asked, worst);
     log::info(b);
 }
 
