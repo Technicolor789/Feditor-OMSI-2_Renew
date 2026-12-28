@@ -24,6 +24,18 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   NET. Autoguidovie, STIE, FORTI e STAR Lodi risultano «dati non
   ancora disponibili» sulla pagina ufficiale: nessun link diretto
   inventato.
+- Catalogo nazionale dati.gov.it GTFS
+  (https://www.dati.gov.it/node/192?tags=gtfs): fonte di scoperta
+  per dataset GTFS ufficiali di altre regioni. Controllo
+  2026-12-29: la pagina tag GTFS elenca per esempio TPL Lecce
+  (Regione Puglia), GTFS Milano AMAT (Comune di Milano) e tabelle
+  Orario Ferroviario Regionale Lombardia/Trenord (Regione
+  Lombardia). Nessun dataset Autoguidovie/AGI trovato su
+  dati.gov.it (ricerca `site:dati.gov.it Autoguidovie GTFS` senza
+  risultati): dati.gov.it NON è la fonte AGI e nessun endpoint AGI
+  viene inventato da lì. Per AGI restano sito ufficiale Milano
+  Sud-Est/Pavia 110, PDF palina/Real Time tools.autoguidovie.it e
+  catalogo Agenzia TPL (feed AGI non ancora disponibile).
 - Trenord: sito ufficiale trenord.it + GTFS diretto ufficiale
   dati.lombardia.it, CC-BY-4.0. Nessun numero Instant System
   Trenord verificato (controllo 2026-12-28): non inventarlo.
@@ -47,7 +59,8 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   anno passato: per lo storico servono PDF datati/Wayback o feed
   archiviati con periodo provato.
 - Altre regioni: registro da popolare con fonti verificate; per ora
-  catalogo Mobility Database, nessun operatore inventato.
+  catalogo nazionale dati.gov.it GTFS + Mobility Database, nessun
+  operatore inventato.
 - La ricerca linee core dell'editor non è ancora collegata al
   registro: questa è la base registro + UI fonti, dichiarata così.
 

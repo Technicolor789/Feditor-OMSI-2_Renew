@@ -200,6 +200,10 @@ void draw_historical_create() {
         ImGui::SameLine();
         if (ImGui::SmallButton("Archivio Transitland Toscana"))
             open_url("https://www.transit.land/data/feeds/f-s-lineeregionali");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Catalogo nazionale dati.gov.it GTFS"))
+            open_url("https://www.dati.gov.it/node/192?tags=gtfs");
+        ImGui::TextWrapped("dati.gov.it e' il catalogo nazionale per scoprire dataset GTFS ufficiali (es. Lecce, Milano AMAT, Trenord Lombardia). Controllo 2026-12-29: nessun dataset Autoguidovie/AGI li' dentro, quindi non e' la fonte AGI: per AGI restano sito ufficiale, palina/Real Time e Agenzia TPL.");
         if (ImGui::Button("Copia comando GTFS per questa città/anno", ImVec2(-1.f, 30.f))) {
             const std::string cmd = "python tools/gtfs_sources.py list --city " + std::string(s.city) +
                 "\npython tools/gtfs_sources.py get at-toscana --year " + std::to_string(s.year) + "\n";
@@ -253,7 +257,10 @@ void draw_historical_create() {
         const int reg_count = s.region == 0 ? static_cast<int>(sizeof(lombardia) / sizeof(lombardia[0]))
                                             : static_cast<int>(sizeof(toscana) / sizeof(toscana[0]));
         if (s.region == 2) {
-            ImGui::TextWrapped("Registro altre regioni da popolare con fonti verificate: per ora usa il catalogo Mobility Database, nessun operatore inventato.");
+            ImGui::TextWrapped("Registro altre regioni da popolare con fonti verificate: per ora usa il catalogo nazionale dati.gov.it GTFS e Mobility Database, nessun operatore inventato.");
+            if (ImGui::SmallButton("Catalogo nazionale dati.gov.it GTFS##regioni"))
+                open_url("https://www.dati.gov.it/node/192?tags=gtfs");
+            ImGui::SameLine();
             if (ImGui::SmallButton("Catalogo Mobility Database##regioni"))
                 open_url("https://mobilitydatabase.org/");
         } else {

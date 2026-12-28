@@ -13,6 +13,7 @@ import argparse, json
 from dataclasses import dataclass, asdict
 
 AGENZIA_TPL_GTFS = "https://agenziatpl.it/open-data/gtfs"  # CC BY 4.0, bacino Milano/Monza/Lodi/Pavia
+DATI_GOV_IT_GTFS = "https://www.dati.gov.it/node/192?tags=gtfs"  # catalogo nazionale, scoperta dataset GTFS
 
 @dataclass
 class Operator:
@@ -31,7 +32,7 @@ LOMBARDIA = [
  Operator("autoguidovie-milano", "Autoguidovie AGI Milano Sud-Est", "Lombardia",
    "Milano sud-est (linee Z)", site="https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425",
    catalog=AGENZIA_TPL_GTFS, lines_hint="z401 z405 z407",
-   notes="GTFS Agenzia TPL: dati non ancora disponibili (2026-12-10). Nessun numero Instant System verificato per Milano/Z."),
+   notes="GTFS Agenzia TPL: dati non ancora disponibili (2026-12-10). Controllo dati.gov.it 2026-12-29: nessun dataset Autoguidovie/AGI trovato nel catalogo nazionale GTFS, quindi dati.gov.it non e' la fonte AGI. Nessun numero Instant System verificato per Milano/Z."),
  Operator("autoguidovie-pavia", "Autoguidovie AGI Pavia", "Lombardia",
    "Pavia", site="https://sim.110.prod.instant-system.com/it",
    catalog=AGENZIA_TPL_GTFS, notes="Instant System 110 = rete AGI Pavia. GTFS Agenzia TPL non ancora disponibile."),
@@ -111,7 +112,8 @@ LINE_DATASETS = {
     },
 }
 # Altre regioni: registro da popolare con fonti verificate; nel frattempo
-# si usa il catalogo Mobility Database (gtfs_sources.py catalog).
+# si usano il catalogo nazionale dati.gov.it (DATI_GOV_IT_GTFS, scoperta
+# dataset ufficiali per regione) e Mobility Database (gtfs_sources.py catalog).
 
 def operators_for_region(region: str) -> list[Operator]:
     for name, ops in REGIONS.items():
