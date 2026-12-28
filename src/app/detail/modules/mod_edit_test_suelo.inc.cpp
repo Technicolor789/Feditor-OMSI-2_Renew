@@ -843,8 +843,8 @@
             float farthest = 0.f;
             for (const auto& g : cfg.global.tiles) {
                 const auto [x, y] = tile_rel(g.grid_x, g.grid_y);
-                const float half = tile_size_at(g.grid_x, g.grid_y) * 0.5f, d_home = std::hypot(x + half - T.home_x, y + half - T.home_y);
-                if (d_home > farthest) farthest = d_home, T.far_x = x + half, T.far_y = y + half;
+                const float half = tile_size_at(g.grid_x, g.grid_y) * 0.5f, d_far = std::hypot(x + half - T.home_x, y + half - T.home_y);
+                if (d_far > farthest) farthest = d_far, T.far_x = x + half, T.far_y = y + half;
             }
             T.home_gone = 0;
             T.held = 0;

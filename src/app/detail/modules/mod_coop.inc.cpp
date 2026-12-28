@@ -1182,13 +1182,13 @@
                 const double now_t = glfwGetTime();
             const bool due = (bus_drive_active && !drive_was && now_t - last_hint_t > 120.0) ||
                              (bus_drive_active && now_t - last_hint_t > 1200.0);
-            if (due && !st.hints_ignore && !(st.hint_visible && st.hint_id == 2)) {
+            if (due && !stp.hints_ignore && !(stp.hint_visible && stp.hint_id == 2)) {
                 last_hint_t = now_t;
-                st.hint_id = 2;
-                st.hint_visible = true;
-                st.hint_play_sound = true;
-                st.hint_anim = 0.f;
-                st.hint_text = omsi::ui::i18n::tr_lit(
+                stp.hint_id = 2;
+                stp.hint_visible = true;
+                stp.hint_play_sound = true;
+                stp.hint_anim = 0.f;
+                stp.hint_text = omsi::ui::i18n::tr_lit(
                     "Manejando: P pausa · Shift+F7 pausa y pasa al editor (otra vez Shift+F7 vuelve al bus donde estabas) · "
                     "F7 con el bus detenido: bajarte a pie y volver a subir · Esc: editor sin pausar. En línea no hay pausa.");
             }

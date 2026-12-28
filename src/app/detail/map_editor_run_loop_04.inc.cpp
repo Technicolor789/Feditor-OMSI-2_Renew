@@ -13,19 +13,19 @@
                 const bool junc_tex_pick = junc.active && junc.tex_pick_kind != 0 && ddx * ddx + ddy * ddy < 36.f &&
                                            !imgui_overlay.wants_capture_mouse();
                 if (junc_tex_pick) {
-                    const float aspect_jt = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                    const float aspect_jt = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                     float wvp_jt[16]{};
                     camera.build_world_view_proj(aspect_jt, wvp_jt);
-                    junc_tex_pick_click(mx, my, fw, fh, wvp_jt);
+                    junc_tex_pick_click(mx, my, fw, frame_h, wvp_jt);
                 } else if (attach_pick) {
-                    const float aspect_sc = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                    const float aspect_sc = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                     float wvp_sc[16]{};
                     camera.build_world_view_proj(aspect_sc, wvp_sc);
                     // Prefer release position (more natural after aiming).
                     const float px = mx;
                     const float py = my;
                     if (edit_mode == EditMode::AttachPickParent) {
-                        const int best = pick_object_index(px, py, fw, fh, wvp_sc);
+                        const int best = pick_object_index(px, py, fw, frame_h, wvp_sc);
                         int child_i = selected_object;
                         if (picking_varparent && varparent_pick_child_id != 0) {
                             child_i = -1;
@@ -75,7 +75,7 @@
                                                  : omsi::ui::i18n::tr_lit("Attach obj: click el padre (Esc cancela)"));
                         }
                     } else { // AttachPickSpline
-                        const int spl = pick_spline_index(px, py, fw, fh, wvp_sc);
+                        const int spl = pick_spline_index(px, py, fw, frame_h, wvp_sc);
                         if (spl < 0) {
                             panel.set_status(omsi::ui::i18n::tr_lit("Attach spline: click una spline visible (Esc cancela)"));
                         } else {
@@ -91,7 +91,7 @@
                                 if (selected_object >= 0 &&
                                     static_cast<std::size_t>(selected_object) < edit_objects.size()) {
                                     auto& o = edit_objects[static_cast<std::size_t>(selected_object)];
-                                    if (const auto hit = camera.hit_ground_xy(px, py, fw, fh))
+                                    if (const auto hit = camera.hit_ground_xy(px, py, fw, frame_h))
                                         apply_spline_attach_follow_xy(o, hit->x, hit->y);
                                     edit_mode = EditMode::Grab;
                                     grabbing = true;
@@ -147,10 +147,10 @@
                                          std::to_string(group_sel_spl.size()) +
                                          omsi::ui::i18n::tr_lit(" spl (seguí pintando o Pick simple)"));
                     } else {
-                        const float aspect_m = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                        const float aspect_m = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                         float wvp_m[16]{};
                         camera.build_world_view_proj(aspect_m, wvp_m);
-                        finish_marquee_select(fw, fh, wvp_m);
+                        finish_marquee_select(fw, frame_h, wvp_m);
                     }
                 } else if (marquee.phase == MarqueePhase::Placing && ddx * ddx + ddy * ddy < 36.f) {
                     const int place_total =
@@ -249,12 +249,12 @@
                     log::info("editor marquee/paste placed (selection kept)");
                 } else if ((marquee.phase == MarqueePhase::None || (marquee.phase == MarqueePhase::Select && !marquee.dragging)) && ddx * ddx + ddy * ddy < 36.f) {
                     const float aspect_sc =
-                        (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                        (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                     float wvp_sc[16]{};
                     camera.build_world_view_proj(aspect_sc, wvp_sc);
                     if (edit_mode == EditMode::PickSplineGrad) {
                         const int mk = pick_spline_end_marker(static_cast<float>(lmb_down_x),
-                                                              static_cast<float>(lmb_down_y), fw, fh, wvp_sc);
+                                                              static_cast<float>(lmb_down_y), fw, frame_h, wvp_sc);
                         if (mk >= 0) {
                             const auto& marker = end_markers[static_cast<std::size_t>(mk)];
                             int sidx = -1;
@@ -289,7 +289,7 @@
                     } else if (edit_mode == EditMode::CompleteSpline && selected_spline >= 0 &&
                                static_cast<std::size_t>(selected_spline) < edit_splines.size()) {
                         const int mk = pick_spline_end_marker(static_cast<float>(lmb_down_x),
-                                                              static_cast<float>(lmb_down_y), fw, fh, wvp_sc);
+                                                              static_cast<float>(lmb_down_y), fw, frame_h, wvp_sc);
                         if (mk >= 0) {
                             float tx = 0.f, ty = 0.f, tz = 0.f, th = 0.f;
                             if (marker_pose(end_markers[static_cast<std::size_t>(mk)], tx, ty, tz, th)) {
@@ -335,7 +335,7 @@
                         }
                         edit_mode = EditMode::None;
                     } else if (edit_mode == EditMode::Mesh) {
-                        const float aspect_m = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                        const float aspect_m = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                         float wvp_m[16]{};
                         camera.build_world_view_proj(aspect_m, wvp_m);
                         const bool ctrl_m = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -348,22 +348,22 @@
                             if (mesh_xform.active)
                                 mesh_xform_confirm();
                             else if (mesh_trace.on)
-                                mesh_trace_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw, fh, wvp_m);
+                                mesh_trace_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw, frame_h, wvp_m);
                             else if (mesh_edit.tex_pick_kind != 0)
                                 mesh_tex_pick_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw,
-                                                    fh, wvp_m);
+                                                    frame_h, wvp_m);
                             else if (mesh_edit.loopcut_on)
                                 mesh_loopcut_apply();
                             else if (mesh_edit.knife_on)
-                                mesh_knife_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw, fh);
+                                mesh_knife_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw, frame_h);
                             else if (!mesh_edit.circle_sel) {
                                 // Alt+click: loop select (Blender); Shift+Alt extends
                                 const bool alt_m = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
                                 if (!(alt_m && mesh_loop_select_click(static_cast<float>(lmb_down_x),
-                                                                      static_cast<float>(lmb_down_y), fw, fh, wvp_m,
+                                                                      static_cast<float>(lmb_down_y), fw, frame_h, wvp_m,
                                                                       shift_m)))
                                     handle_mesh_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw,
-                                                      fh, wvp_m, shift_m, ctrl_m);
+                                                      frame_h, wvp_m, shift_m, ctrl_m);
                             }
                         }
                     } else if (sco_path_edit.active &&
@@ -604,13 +604,13 @@
                             if (!group_rotate_active && (!group_sel_obj.empty() || !group_sel_spl.empty())) {
                                 if (ddx * ddx + ddy * ddy < 36.f) {
                                     const float aspect_d =
-                                        (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                                        (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                                     float wvp_d[16]{};
                                     camera.build_world_view_proj(aspect_d, wvp_d);
                                     const int spl_d = pick_spline_index(static_cast<float>(lmb_down_x),
-                                                                        static_cast<float>(lmb_down_y), fw, fh, wvp_d);
+                                                                        static_cast<float>(lmb_down_y), fw, frame_h, wvp_d);
                                     const int obj_d = pick_object_index(static_cast<float>(lmb_down_x),
-                                                                        static_cast<float>(lmb_down_y), fw, fh, wvp_d);
+                                                                        static_cast<float>(lmb_down_y), fw, frame_h, wvp_d);
                                     if (spl_d < 0 && obj_d < 0) deselect_group = true;
                                 }
                             }
@@ -650,7 +650,7 @@
                                 if (!group_rotate_active) {
                                     camera.ground_z = camera.target_z;
                                     if (const auto hit = camera.hit_ground_xy(static_cast<float>(lmb_down_x),
-                                                                              static_cast<float>(lmb_down_y), fw, fh))
+                                                                              static_cast<float>(lmb_down_y), fw, frame_h))
                                         apply_yaw_at(hit->x, hit->y);
                                 }
                                 edit_mode = EditMode::None;
@@ -685,13 +685,13 @@
                                 (!group_sel_obj.empty() || !group_sel_spl.empty())) {
                                 if (ddx * ddx + ddy * ddy < 36.f) {
                                     const float aspect_d =
-                                        (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                                        (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                                     float wvp_d[16]{};
                                     camera.build_world_view_proj(aspect_d, wvp_d);
                                     const int spl_d = pick_spline_index(static_cast<float>(lmb_down_x),
-                                                                        static_cast<float>(lmb_down_y), fw, fh, wvp_d);
+                                                                        static_cast<float>(lmb_down_y), fw, frame_h, wvp_d);
                                     const int obj_d = pick_object_index(static_cast<float>(lmb_down_x),
-                                                                        static_cast<float>(lmb_down_y), fw, fh, wvp_d);
+                                                                        static_cast<float>(lmb_down_y), fw, frame_h, wvp_d);
                                     if (spl_d < 0 && obj_d < 0) deselect_group = true;
                                 }
                             }
@@ -1017,7 +1017,7 @@
                         }
                     } else {
                         const float aspect =
-                            (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                            (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                         float wvp_pick[16]{};
                         camera.build_world_view_proj(aspect, wvp_pick);
                         const bool ctrl_held = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -1031,22 +1031,22 @@
                                 if (mesh_xform.active)
                                     mesh_xform_confirm();
                                 else if (mesh_trace.on)
-                                    mesh_trace_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw, fh, wvp_pick);
+                                    mesh_trace_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw, frame_h, wvp_pick);
                                 else if (mesh_edit.tex_pick_kind != 0)
                                     mesh_tex_pick_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y),
-                                                        fw, fh, wvp_pick);
+                                                        fw, frame_h, wvp_pick);
                                 else if (mesh_edit.loopcut_on)
                                     mesh_loopcut_apply();
                                 else if (mesh_edit.knife_on)
                                     mesh_knife_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y), fw,
-                                                     fh);
+                                                     frame_h);
                                 else if (!mesh_edit.circle_sel) {
                                     const bool alt_m = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
                                     if (!(alt_m && mesh_loop_select_click(static_cast<float>(lmb_down_x),
-                                                                          static_cast<float>(lmb_down_y), fw, fh,
+                                                                          static_cast<float>(lmb_down_y), fw, frame_h,
                                                                           wvp_pick, shift_held)))
                                         handle_mesh_click(static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y),
-                                                          fw, fh, wvp_pick, shift_held, ctrl_held);
+                                                          fw, frame_h, wvp_pick, shift_held, ctrl_held);
                                 }
                             }
                         } else {
@@ -1054,7 +1054,7 @@
                         if (sco_path_edit.active && edit_mode == EditMode::None) {
                             // Native .sco path editor: the clickable visual is the rail.
                             const int rail = pick_path_rail(static_cast<float>(lmb_down_x),
-                                                            static_cast<float>(lmb_down_y), fw, fh, wvp_pick,
+                                                            static_cast<float>(lmb_down_y), fw, frame_h, wvp_pick,
                                                             true);
                             if (rail >= 0) {
                                 const auto& pr = path_rails[static_cast<std::size_t>(rail)];
@@ -1085,7 +1085,7 @@
                                  (ev.tool == ui::EditorTool::StationLinks && g_omsi_sl_mode <= 1));
                             if (stop_pick) {
                                 const int bi2 = pick_object_index(static_cast<float>(lmb_down_x),
-                                                                  static_cast<float>(lmb_down_y), fw, fh, wvp_pick);
+                                                                  static_cast<float>(lmb_down_y), fw, frame_h, wvp_pick);
                                 if (bi2 >= 0 && static_cast<std::size_t>(bi2) < edit_objects.size()) {
                                     const auto& bo = edit_objects[static_cast<std::size_t>(bi2)];
                                     const auto bm = sco::load_sco(bo.sco_path);
@@ -1134,7 +1134,7 @@
                                 (g_omsi_tt_mode == 0 ||
                                  (g_omsi_sl_mode == 2 && panel.current_tool() == ui::EditorTool::StationLinks))) {
                                 const int rail_tt = pick_path_rail(static_cast<float>(lmb_down_x),
-                                                                   static_cast<float>(lmb_down_y), fw, fh, wvp_pick,
+                                                                   static_cast<float>(lmb_down_y), fw, frame_h, wvp_pick,
                                                                    true);
                                 if (rail_tt >= 0) {
                                     const auto& pr = path_rails[static_cast<std::size_t>(rail_tt)];
@@ -1273,7 +1273,7 @@
                             float wvp_af[16]{};
                             camera.build_world_view_proj(aspect, wvp_af);
                             auto pick = pick_path_endpoint_near_mouse(static_cast<float>(lmb_down_x),
-                                                                            static_cast<float>(lmb_down_y), fw, fh,
+                                                                            static_cast<float>(lmb_down_y), fw, frame_h,
                                                                             wvp_af);
                             // The path editor: the active .sco's endpoints come from its LIVE paths (the rails / GPU
                             // pick still show where an edited path was when it was loaded - AA joined to the old end)
@@ -1304,7 +1304,7 @@
                                             DirectX::XMStoreFloat3(&w_in, xform_point(awm, lp.x, lp.y, lp.z));
                                             const float d = screen_dist2(w_in.x, w_in.y, w_in.z,
                                                                          static_cast<float>(lmb_down_x),
-                                                                         static_cast<float>(lmb_down_y), fw, fh, wvp_af);
+                                                                         static_cast<float>(lmb_down_y), fw, frame_h, wvp_af);
                                             if (d < bd) {
                                                 bd = d;
                                                 pick.valid = true;
@@ -1328,7 +1328,7 @@
                                 autofill_path_a.from_object) {
                                 camera.ground_z = camera.target_z;
                                 if (const auto gh = camera.hit_ground_xy(static_cast<float>(lmb_down_x),
-                                                                         static_cast<float>(lmb_down_y), fw, fh)) {
+                                                                         static_cast<float>(lmb_down_y), fw, frame_h)) {
                                     pick.valid = true;
                                     pick.from_object = false;
                                     pick.owner_id = 0;
@@ -1384,7 +1384,7 @@
                         if (!autofill_click_consumed && autofill_spline_ends && selected_spline >= 0 &&
                             ev.tool == ui::EditorTool::Spline) {
                             const int mk = pick_spline_end_marker(static_cast<float>(lmb_down_x),
-                                                                  static_cast<float>(lmb_down_y), fw, fh, wvp_pick);
+                                                                  static_cast<float>(lmb_down_y), fw, frame_h, wvp_pick);
                             if (mk >= 0) {
                                 float tx = 0.f, ty = 0.f, tz = 0.f, th = 0.f;
                                 if (marker_pose(end_markers[static_cast<std::size_t>(mk)], tx, ty, tz, th)) {
@@ -1408,7 +1408,7 @@
                         } else if (ev.tool == ui::EditorTool::TrafficRules) {
                             // Only path rails are interactive in Traffic Rules (OMSI).
                             const int rail = pick_path_rail(static_cast<float>(lmb_down_x),
-                                                            static_cast<float>(lmb_down_y), fw, fh, wvp_pick,
+                                                            static_cast<float>(lmb_down_y), fw, frame_h, wvp_pick,
                                                             show_path_rails);
                             if (rail >= 0) {
                                 selected_spline = -1;
@@ -1434,7 +1434,7 @@
                                 // Mantener selected_spline=-1 y chain_sel del nodo
                             } else {
                             const int best = pick_spline_index(static_cast<float>(lmb_down_x),
-                                                               static_cast<float>(lmb_down_y), fw, fh, wvp_pick);
+                                                               static_cast<float>(lmb_down_y), fw, frame_h, wvp_pick);
                             selected_path_rail = -1;
                             panel.hide_path_rule();
                             if (add_to_group && best >= 0) {
@@ -1525,7 +1525,7 @@
                                     if (!ep_cand.empty()) {
                                         if (const auto hitc = renderer.pick_chunk(
                                                 static_cast<float>(lmb_down_x), static_cast<float>(lmb_down_y),
-                                                static_cast<std::uint32_t>(fw), static_cast<std::uint32_t>(fh),
+                                                static_cast<std::uint32_t>(fw), static_cast<std::uint32_t>(frame_h),
                                                 wvp_pick, false, ep_cand.data(), ep_cand.size(), &ep_t)) {
                                             for (std::size_t i = 0; i < entry_chunks.size(); ++i) {
                                                 if (entry_chunks[i].chunk == *hitc) {
@@ -1538,7 +1538,7 @@
                                 }
                                 if (best_ep < 0) {
                                     if (const auto hit = camera.hit_ground_xy(static_cast<float>(lmb_down_x),
-                                                                              static_cast<float>(lmb_down_y), fw, fh)) {
+                                                                              static_cast<float>(lmb_down_y), fw, frame_h)) {
                                         float best_d2 = 36.f;
                                         for (std::size_t i = 0; i < entry_chunks.size(); ++i) {
                                             const auto& e = entry_chunks[i];
@@ -1570,7 +1570,7 @@
                             const int best = (!sel_click || sco_path_edit.active || edit_mode == EditMode::Mesh)
                                                  ? -1
                                                  : pick_object_index(static_cast<float>(lmb_down_x),
-                                                                     static_cast<float>(lmb_down_y), fw, fh, wvp_pick);
+                                                                     static_cast<float>(lmb_down_y), fw, frame_h, wvp_pick);
                             // A forest instance / GroundCover (grass) may be the thing under the cursor: those are
                             // not edit_objects, so the click handler of the BeamNG module already selected them and
                             // this branch must not clear / overwrite that selection.
