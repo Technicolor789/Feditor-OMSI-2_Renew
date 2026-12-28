@@ -27,7 +27,7 @@ LOMBARDIA = [
  Operator("star-mobility", "STAR Mobility", "Lombardia",
    "Milano sud-ovest, Lodi, Pavia", site="https://starmobility.it/orari-autobus/",
    catalog=AGENZIA_TPL_GTFS, lines_hint="z509 Motta Visconti-Milano Famagosta M2",
-   notes="z509 è STAR Mobility (PDF ufficiali starmobility.it, dal 14/09/2026). GTFS area Milano nel catalogo Agenzia TPL. Nessun numero Instant System verificato."),
+   notes="z509 è STAR Mobility (PDF ufficiali starmobility.it, dal 14/09/2026). Dataset estratto: tools/z509_star_dataset.json. GTFS area Milano nel catalogo Agenzia TPL. Nessun numero Instant System verificato."),
  Operator("autoguidovie-milano", "Autoguidovie AGI Milano Sud-Est", "Lombardia",
    "Milano sud-est (linee Z)", site="https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425",
    catalog=AGENZIA_TPL_GTFS, lines_hint="z401 z405 z407",
@@ -88,6 +88,26 @@ TOSCANA = [
 ]
 
 REGIONS = {"Lombardia": LOMBARDIA, "Toscana": TOSCANA}
+
+# Dataset linee estratti da PDF ufficiali forniti da Ovi: solo dati
+# estratti con fonti/periodo, PDF originali NON ripubblicati nel repo.
+LINE_DATASETS = {
+    "z509": {
+        "operator_id": "star-mobility",
+        "dataset": "tools/z509_star_dataset.json",
+        "valid_from": "2026-09-14",
+        "main_stops": ["Trivolzio-Paese", "Bereguardo", "Motta Visconti",
+                       "Casorate Primo", "Vernate", "Noviglio Santa Corinna",
+                       "Binasco Autostazione", "Milano Famagosta M2"],
+        "sources": [
+            "https://starmobility.it/star/pdfmaior.php?line=z509&p=1",
+            "https://starmobility.it/orari-autobus/",
+        ],
+        "candidate_sources_unverified": [
+            "https://www.alltransua.com/database/route/14450",
+        ],
+    },
+}
 # Altre regioni: registro da popolare con fonti verificate; nel frattempo
 # si usa il catalogo Mobility Database (gtfs_sources.py catalog).
 

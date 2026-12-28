@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import json
 import operator_registry as opreg
 SRC = (ROOT / "src/ui/historical_create_window.cpp").read_text(encoding="utf-8")
 
@@ -47,3 +48,16 @@ def test_doc_limits():
     d = (ROOT / "docs/operatori-regioni-28-dicembre.md").read_text(encoding="utf-8")
     assert "z509" in d and "STAR Mobility" in d
     assert "NON sono una prova storica" in d
+
+
+def test_z509_dataset_extracted_not_republished():
+    d = json.loads((ROOT / "tools/z509_star_dataset.json").read_text(encoding="utf-8"))
+    assert d["line"] == "z509" and d["operator"] == "STAR Mobility"
+    assert d["service"]["valid_from"] == "2026-09-14"
+    assert d["service"]["andata_courses"] == 38
+    assert d["service"]["ritorno_courses"] == 36
+    assert "Milano Famagosta (M2 Area Interscambio)" in d["main_stops_andata"]
+    assert all(not s.get("republished", False) for s in d["sources"])
+    assert opreg.LINE_DATASETS["z509"]["dataset"] == "tools/z509_star_dataset.json"
+    assert "Fermate principali: Trivolzio-Paese" in SRC
+    assert "AllTransUA route 14450: fonte candidata da verificare" in SRC

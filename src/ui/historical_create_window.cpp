@@ -209,8 +209,13 @@ void draw_historical_create() {
         if (lower(s.line_search) == "z509") {
             ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f),
                 "z509 = STAR Mobility: Motta Visconti - Milano Famagosta M2 (PDF ufficiali STAR, dal 14/09/2026).");
+            ImGui::TextWrapped("Fermate principali: Trivolzio-Paese, Bereguardo, Motta Visconti, Casorate Primo, Vernate, Noviglio Santa Corinna, Binasco Autostazione, Milano Famagosta M2.");
+            ImGui::TextWrapped("Dataset estratto dai PDF di Ovi: tools/z509_star_dataset.json (andata 38 corse, ritorno 36, Lun-Ven e Sab). PDF originali non ripubblicati. AllTransUA route 14450: fonte candidata da verificare, non usata come prova.");
             if (ImGui::SmallButton("Apri orari STAR Mobility (z509)"))
                 open_url("https://starmobility.it/orari-autobus/");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("AllTransUA 14450 (da verificare)"))
+                open_url("https://www.alltransua.com/database/route/14450");
         }
         struct RegOp { const char* name; const char* area; const char* site; const char* gtfs; };
         static const RegOp lombardia[] = {

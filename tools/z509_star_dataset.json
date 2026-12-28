@@ -1,0 +1,70 @@
+{
+ "line": "z509",
+ "operator": "STAR Mobility",
+ "region": "Lombardia",
+ "title": "Motta Visconti - Milano Famagosta M2",
+ "extracted_on": "2026-12-28",
+ "sources": [
+  {
+   "kind": "official_pdf_provided_by_user",
+   "file_name": "Linea_Z509.pdf",
+   "valid_from": "2026-09-14",
+   "printed_on": "2026-12-28",
+   "url": "https://starmobility.it/star/pdfmaior.php?line=z509&p=1",
+   "republished": false
+  },
+  {
+   "kind": "official_pdf_provided_by_user",
+   "file_name": "linea-z509-ritorno-fer-20220912140422.pdf",
+   "direction": "ritorno feriale",
+   "note": "Contenuto senza data di validita stampata; nota: giorni scolastici lunedi-venerdi. Nome file con data 2022-09-12, non usata come prova periodo.",
+   "republished": false
+  },
+  {
+   "kind": "candidate_unverified",
+   "url": "https://www.alltransua.com/database/route/14450",
+   "status": "Pagina non leggibile in verifica testuale 2026-12-28; non usata come fonte dati."
+  }
+ ],
+ "main_stops_andata": [
+  "Trivolzio-Paese",
+  "Trivolzio-Cimitero",
+  "Bereguardo-V.Partigiani",
+  "Bereguardo-V.Patrioti",
+  "Bereguardo-Zelata",
+  "Motta Visconti-Via del Cavo",
+  "Motta Visconti-Grattacielo (dir. Milano)",
+  "Motta Visconti-V.Cavour (Bell'Italia)",
+  "Casorate Primo-Ospedale",
+  "Casorate Primo-P.za Contardi",
+  "Vernate-Moncucco",
+  "Vernate-Bellaria Nuova S.P. 33",
+  "Vernate-Fraz. Merlate-S.P. 33",
+  "Vernate-bv. Coazzano S.P. 33 (rotatoria)",
+  "Noviglio-Fraz. Santa Corinna",
+  "Binasco-Autostazione",
+  "Milano Famagosta (M2 Area Interscambio)"
+ ],
+ "variants": [
+  "deviazioni Vernate-Paese/Cascina Mogna/Pasturago/Via Sitia Yomo",
+  "corse da/per Trivolzio via Bereguardo",
+  "corse brevi da Binasco Autostazione"
+ ],
+ "service": {
+  "valid_from": "2026-09-14",
+  "days": [
+   "LUN-VEN",
+   "SAB"
+  ],
+  "andata_courses": 38,
+  "ritorno_courses": 36,
+  "examples": {
+   "andata_first_motta_via_del_cavo": "05:35",
+   "andata_last_motta_via_del_cavo": "18:50",
+   "ritorno_first_famagosta": "06:25",
+   "ritorno_last_famagosta": "19:30"
+  },
+  "old_return_school_weekday_courses": 29
+ },
+ "limits": "Orari attuali dal 14/09/2026: NON prova storica per anni passati. Fermate principali estratte, non GTFS completo."
+}

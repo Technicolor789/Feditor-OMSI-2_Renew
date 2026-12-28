@@ -39,3 +39,17 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   catalogo Mobility Database, nessun operatore inventato.
 - La ricerca linee core dell'editor non è ancora collegata al
   registro: questa è la base registro + UI fonti, dichiarata così.
+
+## z509 dataset dai PDF di Ovi
+
+- `Linea_Z509.pdf`: orari validi dal **14 settembre 2026**, stampato
+  28-12-2026; andata 38 corse, ritorno 36, Lun-Ven e Sab.
+- Fermate principali: Trivolzio, Bereguardo, Motta Visconti,
+  Casorate Primo, Vernate, Noviglio Santa Corinna, Binasco,
+  Milano Famagosta M2.
+- PDF ritorno feriale più vecchio: contenuto senza data validità,
+  nota scolastici lunedì-venerdì; nome file non usato come prova.
+- Estratto in `tools/z509_star_dataset.json`; PDF originali NON
+  ripubblicati su GitHub.
+- AllTransUA route 14450: pagina non leggibile in verifica testuale,
+  registrata solo come candidata da verificare, non fonte dati.
