@@ -25,11 +25,32 @@ original formats. While the editor is open you can spawn a bus from your install
 No ads, no accounts, no paid edition. You need Windows 10 or 11 and your own copy of OMSI 2. The only official download
 is the [Releases](https://github.com/FelixAyram/Feditor-OMSI-2/releases) page.
 
-**On this page:** [New in 1.39](#new-in-139) · [What you can do](#what-you-can-do) · [Install](#download-and-install) ·
+**On this page:** [New in 1.40](#new-in-140) · [What you can do](#what-you-can-do) · [Install](#download-and-install) ·
 [Requirements](#system-requirements) · [Controls](#controls) · [Performance](#performance-reaching-60-fps) · [FAQ](#faq) ·
 [Build](#building-from-source)
 
 ---
+
+## New in 1.40
+
+- **Narrow streets:** in areas like Recoleta, one-way streets mapped with a single lane no longer come out 3 metres wide. Generate the map again to see it.
+- **Houses over the street:** a building whose outline goes right across the carriageway is left out.
+- **Kerb ramps:** grey plates with relief, yellow wings and a tactile strip, level with the road. Used by the sidewalk-to-sidewalk crossing and at the corners of new maps.
+- **Markings, signs, railings and islands:** type a text (SLOW, 20, anything) or pick an arrow, a triangle or a hatched area, and it is painted over whatever is below. There are also speed limit, keep-left and destination signs, islands with bollards and railings.
+- **The speed limit of each street:** the generator uses the real limit from OpenStreetMap, with a sign where it changes (also painted in the UK). Traffic keeps to it and the minimap shows it, in mph where that applies.
+- **Speed humps and drainage dips:** the sidewalk-to-sidewalk tool also draws long or short humps, rubber bumps, studs and dips for water.
+- **Crossing from sidewalk to sidewalk:** click two sidewalks and the crossing follows whatever is below: different streets, junctions or objects. The kerb looks lowered at both ends, and no street file is changed. Width, slope, tactile paving and type can be adjusted.
+- **More British details:** speed cushions, raised crossings, guard rails at corners with lights, signs, painted “SLOW” and speed limits, and keep-left bollards on islands.
+- **Dropped kerbs at corners:** new junctions have lowered kerbs and tactile paving where people cross.
+- **Traffic from another map:** pick a map you have installed, London for example, and your line uses its cars and the buses of its depots. It can also be changed in a map that is already made.
+- **British style:** maps in the UK paint their junctions, zebras and stops the way they are there: a double broken line and a triangle where you give way, zigzags and amber globes at zebra crossings, and the yellow "BUS STOP" box. You can also pick it by hand in the line generator and in the crossing creator.
+- **Whole lines:** a line that turns round in the middle of a street is no longer cut off there.
+- **Depot by hand:** in the preview, the "Bus depot" button lets you mark the street it is in. More clicks draw the way it takes to where the line begins. The way back is worked out for you.
+- **Lines without a way back:** when the agency publishes the way back as a route without a number, as with line A in La Spezia, it is now found. Circular lines show where they go instead of the terminal they left.
+- **After parking**, the driver gets out and walks to the pavement, sometimes with a passenger. Until now people only got out of double-parked cars.
+- **Parked cars:** somebody comes from the pavement, walks round the car, gets in and drives off. In a tight spot it shuffles forwards and back.
+- **Double-parked cars** sometimes wait for somebody on the pavement, who gets in as a passenger.
+- It happens near the camera, with people and traffic on. You do not see the doors open, because OMSI's cars are made of a single piece.
 
 ## New in 1.39
 
@@ -709,6 +730,8 @@ Ideas, suggestions, a feature you are missing, or just to say hi — I read ever
 If Feditor is useful to you, a star on GitHub helps more of the OMSI community find it.
 
 ## License
+
+**Name, logo and credit** are reserved to the author, and the author asks you to get in touch before reusing the code or its logic: see `NOTICE.md` and `AGENTS.md`.
 
 Feditor is **free software** under the **GNU Affero General Public License v3.0** (see `LICENSE`). It
 uses openOMSI (AGPL-3.0) as a submodule; third-party components and their licenses are listed in

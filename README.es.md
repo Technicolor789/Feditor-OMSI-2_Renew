@@ -25,11 +25,32 @@ vehículos de [openOMSI](https://github.com/openOMSI-org/openOMSI): movés una c
 Sin publicidad, sin cuentas y sin versión paga. Necesitás Windows 10 u 11 y tu propio OMSI 2. La única descarga oficial
 está en [Releases](https://github.com/FelixAyram/Feditor-OMSI-2/releases).
 
-**En esta página:** [Novedades de la 1.39](#novedades-de-la-139) · [Qué podés hacer](#qué-podés-hacer) ·
+**En esta página:** [Novedades de la 1.40](#novedades-de-la-140) · [Qué podés hacer](#qué-podés-hacer) ·
 [Instalar](#descargar-e-instalar) · [Requisitos](#requisitos-del-sistema) · [Controles](#controles) ·
 [Rendimiento](#rendimiento-cómo-llegar-a-60-fps) · [Preguntas](#preguntas-frecuentes) · [Compilar](#compilar-desde-el-código)
 
 ---
+
+## Novedades de la 1.40
+
+- **Calles finas:** en barrios como Recoleta, las calles de un sentido que el mapa marca con un solo carril ya no salen de 3 metros. Hay que generar el mapa de nuevo.
+- **Casas sobre la calle:** se descarta un edificio cuyo contorno cruza la calzada.
+- **Rampas en las veredas:** placas grises con relieve, alas amarillas y franja podotáctil, con el cordón al ras de la calle. Van en la senda de vereda a vereda y en las esquinas de los mapas nuevos.
+- **Marcas, carteles, rejas e isletas:** escribís un texto (SLOW, 20, lo que quieras) o elegís una flecha, un triángulo o una zona rayada, y queda pintado sobre lo que haya abajo. También hay carteles de límite, de paso y de destinos, isletas con balizas y rejas.
+- **Límite de velocidad de cada calle:** el generador pone el límite real según OpenStreetMap, con cartel donde cambia (y pintado en el Reino Unido). El tráfico lo respeta y el minimapa lo muestra, en mph donde corresponde.
+- **Lomos y pasos de agua:** con la misma herramienta de vereda a vereda dibujás lomos largos o cortos, reductores de goma, tachas y badenes para el agua.
+- **Senda de vereda a vereda:** marcás dos veredas y la senda se adapta a lo que haya abajo: calles distintas, cruces u objetos. El cordón se ve bajado en las dos puntas, sin cambiar los archivos de la calle. Podés ajustar ancho, bajada, baldosa táctil y tipo.
+- **Más detalles británicos:** lomos partidos, sendas elevadas, rejas en las esquinas con semáforo, carteles, «SLOW» y el límite pintados, y balizas en las isletas.
+- **Bajadas en las esquinas:** los cruces nuevos traen el cordón bajado y baldosa táctil donde se cruza.
+- **Tránsito de otro mapa:** elegís un mapa que tengas instalado, por ejemplo London, y tu línea usa sus autos y los buses de sus depósitos. También se puede cambiar en un mapa ya hecho.
+- **Estilo británico:** los mapas del Reino Unido pintan sus cruces, cebras y paradas como allá: doble línea cortada y triángulo donde se cede el paso, zigzag y globos ámbar en las cebras, y el recuadro amarillo «BUS STOP». También se elige a mano en el generador de líneas y en el creador de cruces.
+- **Líneas enteras:** una línea que da la vuelta en medio de una calle ya no queda cortada en ese punto.
+- **Depósito a mano:** en la vista previa, el botón «Depósito» te deja marcar la calle donde está. Con más clics dibujás por dónde va hasta donde empieza la línea. La vuelta se calcula sola.
+- **Líneas sin vuelta:** si la empresa publica la vuelta en una ruta sin número, como la A de La Spezia, ahora se encuentra. Las líneas circulares muestran adónde van y no la terminal de la que salieron.
+- **Al estacionar**, el chofer baja y se va caminando a la vereda, a veces con un acompañante. Antes sólo bajaba gente en doble fila.
+- **Autos estacionados:** alguien viene de la vereda, da la vuelta al auto, sube y sale manejando. Si está apretado, maniobra hacia adelante y atrás.
+- **Autos en doble fila:** a veces esperan a alguien de la vereda, que sube como acompañante.
+- Pasa cerca de la cámara, con la gente y el tráfico encendidos. Las puertas no se ven abrir, porque los autos de OMSI son de una sola pieza.
 
 ## Novedades de la 1.39
 
@@ -710,6 +731,8 @@ Ideas, sugerencias, una función que te falta o simplemente para saludar — leo
 Si Feditor te sirve, una estrella en GitHub ayuda a que más gente de la comunidad de OMSI lo encuentre.
 
 ## Licencia
+
+**El nombre, el logo y el crédito** quedan reservados al autor, que además pide que le avises antes de reutilizar el código o su lógica: ver `NOTICE.md` y `AGENTS.md`.
 
 Feditor es **software libre** bajo la **GNU Affero General Public License v3.0** (ver `LICENSE`). Usa openOMSI
 (AGPL-3.0) como submódulo; los componentes de terceros y sus licencias están en `NOTICE.md`.
