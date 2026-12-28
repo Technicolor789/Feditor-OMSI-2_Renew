@@ -95,9 +95,9 @@ void open_url(const std::string& url) {
 #endif
     omsi::log::info("FEDITOR-RENEW historical source opened in browser: " + url);
 }
-// Autoguidovie pole code: letters/digits only (example PLT082), trimmed
-// and upper-cased. Anything else is rejected before building the URL, so
-// no query injection and no scraping: the browser opens the official PDF.
+// Autoguidovie pole code: exactly 3 letters + 3 digits (examples
+// PLT081/PLT082), trimmed and upper-cased. Anything else is rejected
+// before building the URL, so no query injection and no scraping.
 bool autoguidovie_palina_url(const char* raw, std::string& url) {
     std::string code;
     for (const char* p = raw; p && *p; ++p) {
@@ -106,7 +106,11 @@ bool autoguidovie_palina_url(const char* raw, std::string& url) {
         if (!std::isalnum(c)) return false;
         code += static_cast<char>(std::toupper(c));
     }
-    if (code.size() < 3 || code.size() > 12) return false;
+    if (code.size() != 6) return false;
+    for (int i = 0; i < 3; ++i)
+        if (!std::isalpha(static_cast<unsigned char>(code[i]))) return false;
+    for (int i = 3; i < 6; ++i)
+        if (!std::isdigit(static_cast<unsigned char>(code[i]))) return false;
     url = "https://tools.autoguidovie.it/OrariPaline/infoOrari.aspx?p=" + code;
     return true;
 }
@@ -287,13 +291,16 @@ void draw_historical_create() {
             open_url("https://www.trenord.it/");
         ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility, AddaBus o Trenord: non inventarlo, per loro si apre il sito ufficiale. Trenord usa Mia-Platform (MIA), non Instant System: linee S/R/RE dal sito ufficiale e GTFS dati.lombardia.it nella lista operatori Lombardia, nessun endpoint MIA inventato.");
         ImGui::SeparatorText("Autoguidovie: PDF orari singola palina");
-        ImGui::TextWrapped("Scrivi il codice palina (esempio PLT082) e apri il PDF ufficiale Autoguidovie con gli orari attuali di quella fermata. Orari attuali della palina: NON è una prova storica per un anno passato. Nessuno scraping: si apre solo il browser.");
+        ImGui::TextWrapped("Scrivi il codice palina: 3 lettere + 3 numeri (esempi PLT081, PLT082) e apri il PDF ufficiale Autoguidovie con gli orari attuali di quella fermata. Orari attuali della palina: NON è una prova storica per un anno passato. Nessuno scraping: si apre solo il browser.");
         ImGui::InputText("Codice palina Autoguidovie", s.palina, sizeof(s.palina));
         if (ImGui::Button("Apri PDF orari palina Autoguidovie", ImVec2(-1.f, 30.f))) {
             std::string url;
             if (autoguidovie_palina_url(s.palina, url)) open_url(url);
-            else s.status = "Codice palina non valido: usa solo lettere e numeri, esempio PLT082.";
+            else s.status = "Codice palina non valido: servono 3 lettere + 3 numeri, esempi PLT081 o PLT082.";
         }
+        if (ImGui::Button("Recupera codice palina (Real Time Autoguidovie)", ImVec2(-1.f, 30.f)))
+            open_url("https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE");
+        ImGui::TextWrapped("Non conosci il codice? Apri Real Time (nessuna sessione privata nel link: il sito ne crea una nuova), scegli NON CONOSCO IL CODICE FERMATA, cerca localita/fermata oppure FERMATE VICINO ALLA MIA POSIZIONE, apri la fermata e leggi il codice 3 lettere + 3 numeri da scrivere qui sopra.");
         ImGui::Separator();
         ImGui::TextWrapped("Mappa reale: strade, case/strutture, fermate OSM (© OpenStreetMap contributors, ODbL). Anti-crash: sopra 1600 tile generazione bloccata, fasi da 100 tile.");
         if (ImGui::Button("Genera mappa reale da una linea (OSM oggi)", ImVec2(-1.f, 32.f))) {
