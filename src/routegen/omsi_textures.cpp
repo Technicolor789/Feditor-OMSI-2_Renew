@@ -244,8 +244,8 @@ Kept make_list(const fs::path& root, const std::function<bool()>& stop) {
     // The same picture lies in many add-ons: one of each name and size.
     std::set<std::pair<std::string, std::uint64_t>> have;
     std::error_code ec;
-    std::erase_if(k.all, [&](const GameTexture& t) { return !fs::exists(root / fs::u8path(t.path), ec); });
-    for (const auto& t : k.all) have.insert({lower(utf8(fs::u8path(t.path).filename())), t.bytes});
+    std::erase_if(k.all, [&](const GameTexture& t) { return !fs::exists(root / fs::path(std::u8string(t.path.begin(), t.path.end())), ec); });
+    for (const auto& t : k.all) have.insert({lower(utf8(fs::path(std::u8string(t.path.begin(), t.path.end())).filename())), t.bytes});
     GameTextures todo;
     bool cut = false;
     for (const char* top : kTops) {
@@ -283,7 +283,7 @@ Kept make_list(const fs::path& root, const std::function<bool()>& stop) {
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
             for (std::size_t j; (j = next++) < todo.size() && !over(120);) {
                 try {
-                    measure(root / fs::u8path(todo[j].path), todo[j]);
+                    measure(root / fs::path(std::u8string(todo[j].path.begin(), todo[j].path.end())), todo[j]);
                 } catch (const std::exception&) {
                     todo[j].kind = GameTexture::none;
                 }

@@ -567,7 +567,7 @@ bool write_look(int look, const fs::path& dir, const fs::path& from, int source,
                 const Rgb want = q.r < 0 ? Rgb{150, 96, 76} : Rgb{static_cast<float>(q.r), static_cast<float>(q.g), static_cast<float>(q.b)};
                 if (const GameTexture* g = nearest_game_texture(*theirs, GameTexture::roof, want, taken, 90.f)) {
                     taken.push_back(g);
-                    jobs.back().game = omsi_root / fs::u8path(g->path);
+                    jobs.back().game = omsi_root / fs::path(std::u8string(g->path.begin(), g->path.end()));
                     jobs.back().times = (std::clamp)(static_cast<int>(std::lround(q.height_m / (std::max)(0.5f, g->metres))), 1, 8);
                 }
             }

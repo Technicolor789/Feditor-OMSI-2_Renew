@@ -5,6 +5,7 @@
 
 #include "omsi/map_geo_tools.hpp"
 #include "omsi/path_utf8.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/utf8_win32.hpp"
 #include "routegen/osm_data.hpp"
 #include "routegen/own_line.hpp"
@@ -748,7 +749,7 @@ void draw_where() {
         s.hits.clear(), s.city_said.clear();
         double la = 0, lo = 0;
         char rest = 0;
-        if (std::sscanf(s.city, " %lf , %lf %c", &la, &lo, &rest) == 2 && std::fabs(la) < 84 && std::fabs(lo) <= 180) {
+        if (safe_crt::scan_lat_lon(s.city, la, lo, rest) == 2 && std::fabs(la) < 84 && std::fabs(lo) <= 180) {
             if (s.line.cc.empty()) s.line.cc = s.home;
             go_to(la, lo, 1800);
             send();

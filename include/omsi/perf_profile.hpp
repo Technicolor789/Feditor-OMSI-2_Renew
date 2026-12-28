@@ -8,6 +8,8 @@
 //   - every run: the 3D scene is drawn at a lower resolution on OpenGL (render scale 0.75 from 900 px high;
 //     FEDITOR_RENDER_SCALE overrides) and the sun shadow map is at most 1024 px.
 #include <cstdlib>
+
+#include "omsi/safe_crt.hpp"
 #include <string>
 
 #ifdef _WIN32
@@ -49,7 +51,7 @@ inline double total_ram_gb() {
 
 inline bool laptop() {
     static const bool on = [] {
-        if (const char* e = std::getenv("FEDITOR_PERF"); e && *e) {
+        if (const std::string e = safe_crt::env("FEDITOR_PERF"); !e.empty()) {
             const char c = static_cast<char>(e[0] | 0x20);
             if (c == 'l') return true;  // laptop / low
             if (c == 'n') return false; // normal

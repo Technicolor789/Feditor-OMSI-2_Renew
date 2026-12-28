@@ -409,7 +409,7 @@ private:
             bus_plain(it, root, pm);
             simple_ = !pm.empty();
         }
-        const bool log = std::getenv("FEDITOR_BUSPREV_LOG") != nullptr;
+        const bool log = safe_crt::env_set("FEDITOR_BUSPREV_LOG");
         const int m = static_cast<int>(pm.size());
         for (int k = 0; k < m; ++k) {
             const auto& b = pm[static_cast<std::size_t>(k)];

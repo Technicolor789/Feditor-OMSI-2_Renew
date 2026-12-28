@@ -678,7 +678,7 @@ void catalog_browser_draw_modal(EditorSidePanelImGuiState& st, const MapEditorIm
         char lab[96]{};
         if (n > 0) std::snprintf(lab, sizeof(lab), spline ? i18n::tr_lit("Agregar %d splines") : i18n::tr_lit("Agregar %d objetos"), n);
         else std::snprintf(lab, sizeof(lab), "%s", i18n::tr_lit("Agregar"));
-        std::strncat(lab, "###cb_add", sizeof(lab) - std::strlen(lab) - 1);
+        safe_crt::append_cstr(lab, sizeof(lab), "###cb_add");
         ImGui::BeginDisabled(n == 0 && !file_sel);
         if (primary_button(lab)) {
             if (n > 0) add_ticked();

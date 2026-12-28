@@ -577,12 +577,12 @@ inline void open_by_hand() {
 inline void draw(const MapEditorImGuiArgs& args) {
     if (!args.panel || !args.editor_ui_settings || args.beamng_mode) return;
     static const bool s_test = [] {
-        const char* e = std::getenv("FEDITOR_TEST_NEWS");
-        return e && *e && *e != '0';
+        const std::string e = safe_crt::env("FEDITOR_TEST_NEWS");
+        return !e.empty() && e[0] != '0';
     }();
     static const bool s_automated = [] {
         for (const char* k : {"OMSI_UI_SCRIPT", "OMSI_PERF_DRIVE", "OMSI_SHOT_CAM", "OMSI_BENCH_FLY", "OMSI_TEST_SPAWN_BUS"})
-            if (const char* e = std::getenv(k); e && *e) return true;
+            if (!safe_crt::env(k).empty()) return true;
         return false;
     }();
     AskFrame& f = g_ask_frame;
@@ -601,7 +601,7 @@ inline void draw(const MapEditorImGuiArgs& args) {
     }
     // the first time in the editor: the tour is offered once, after everything else that asks for something
     auto& gfx = args.panel->imgui_state().gfx;
-    static const bool s_tour_test = std::getenv("FEDITOR_TEST_TOUR") != nullptr;
+    static const bool s_tour_test = safe_crt::env_set("FEDITOR_TEST_TOUR");
     if (!gfx.tutorial_seen && (!s_automated || s_tour_test) && !pending && !g.open && !g.tour_open && g.guide == Try::None && !update_up && !testing &&
         ImGui::GetTime() - s_since > 3.0 && !asks::something_open()) {
         gfx.tutorial_seen = true;

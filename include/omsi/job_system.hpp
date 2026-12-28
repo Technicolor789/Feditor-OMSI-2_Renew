@@ -30,6 +30,7 @@
 #endif
 
 #include "omsi/logger.hpp"
+#include "omsi/safe_crt.hpp"
 
 namespace omsi {
 
@@ -64,11 +65,11 @@ public:
         unsigned resolved = worker_count;
         bool env_override = false;
         if (resolved == 0) {
-            if (const char* e = std::getenv("OMSI_THREAD_COUNT")) {
-                resolved = static_cast<unsigned>((std::max)(1, std::atoi(e)));
+            if (const std::string e = safe_crt::env("OMSI_THREAD_COUNT"); safe_crt::env_set("OMSI_THREAD_COUNT")) {
+                resolved = static_cast<unsigned>((std::max)(1, std::atoi(e.c_str())));
                 env_override = true;
-            } else if (const char* e2 = std::getenv("EDITOR_THREAD_COUNT")) {
-                resolved = static_cast<unsigned>((std::max)(1, std::atoi(e2)));
+            } else if (const std::string e2 = safe_crt::env("EDITOR_THREAD_COUNT"); safe_crt::env_set("EDITOR_THREAD_COUNT")) {
+                resolved = static_cast<unsigned>((std::max)(1, std::atoi(e2.c_str())));
                 env_override = true;
             } else {
                 resolved = affinity_bits;
@@ -79,8 +80,8 @@ public:
         // An explicit worker-count override is respected; set OMSI_LEAVE_UI_CORE=0 to
         // opt back into full CPU saturation for offline/batch operations.
         const bool leave_ui = [] {
-            const char* e = std::getenv("OMSI_LEAVE_UI_CORE");
-            return !e || !e[0] || e[0] != '0';
+            const std::string e = safe_crt::env("OMSI_LEAVE_UI_CORE");
+            return e.empty() || e[0] != '0';
         }();
         if (!env_override && worker_count == 0 && leave_ui) {
             if (resolved > 2) --resolved;
@@ -122,8 +123,8 @@ public:
         // lost whole scheduler quanta (15-80 ms stutters, often inside PeekMessage) to equal-priority
         // workers. OMSI_WORKER_PRIO=normal restores the old behaviour for batch tools.
         {
-            const char* e = std::getenv("OMSI_WORKER_PRIO");
-            const bool keep_normal = e && (e[0] == 'n' || e[0] == 'N');
+            const std::string e = safe_crt::env("OMSI_WORKER_PRIO");
+            const bool keep_normal = !e.empty() && (e[0] == 'n' || e[0] == 'N');
             if (!keep_normal)
                 for (auto& w : workers_) SetThreadPriority(w.native_handle(), THREAD_PRIORITY_BELOW_NORMAL);
         }

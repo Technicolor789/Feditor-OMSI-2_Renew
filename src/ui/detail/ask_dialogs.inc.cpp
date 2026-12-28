@@ -215,12 +215,12 @@ inline void draw(const MapEditorImGuiArgs& args) {
     // Tests and measurements are not asked, unless FEDITOR_TEST_ASK: 1 = the graphics question, star = the other one,
     // bench = the speed test straight away (BENCH_ lines in the log).
     static const int s_test = [] {
-        const char* e = std::getenv("FEDITOR_TEST_ASK");
-        return !e || !*e || *e == '0' ? 0 : std::strcmp(e, "star") == 0 ? 2 : std::strcmp(e, "bench") == 0 ? 3 : 1;
+        const std::string e = safe_crt::env("FEDITOR_TEST_ASK");
+        return e.empty() || e[0] == '0' ? 0 : e == "star" ? 2 : e == "bench" ? 3 : 1;
     }();
     static const bool s_automated = [] {
         for (const char* k : {"OMSI_UI_SCRIPT", "OMSI_PERF_DRIVE", "OMSI_SHOT_CAM", "OMSI_BENCH_FLY", "OMSI_TEST_SPAWN_BUS"})
-            if (const char* e = std::getenv(k); e && *e) return true;
+            if (!safe_crt::env(k).empty()) return true;
         return false;
     }();
     if (f.map.empty() || (s_automated && s_test == 0)) return;

@@ -20,6 +20,8 @@
 #include <thread>
 #include <utility>
 
+#include "omsi/safe_crt.hpp"
+
 namespace omsi {
 
 class MainThreadWatchdog {
@@ -204,7 +206,7 @@ private:
     }
     // Keep one previous log; start fresh once the file passed 32 MB.
     static std::FILE* open_rotated(const char* path) noexcept {
-        if (std::FILE* f = std::fopen(path, "rb")) {
+        if (std::FILE* f = safe_crt::fopen(path, "rb")) {
             std::fseek(f, 0, SEEK_END);
             const long size = std::ftell(f);
             std::fclose(f);
@@ -215,7 +217,7 @@ private:
                 std::rename(path, prev);
             }
         }
-        return std::fopen(path, "ab");
+        return safe_crt::fopen(path, "ab");
     }
     // OMSI_PERF_PHASES=1: wall time per phase (self time between Scope changes), dumped every 5 s to
     // the hang log as PHASES lines (ms per frame, top 14). Main thread only, no locks.
@@ -223,7 +225,7 @@ private:
         const char* name = nullptr;
         std::int64_t ns = 0;
     };
-    bool prof_on_ = std::getenv("OMSI_PERF_PHASES") != nullptr;
+    bool prof_on_ = safe_crt::env_set("OMSI_PERF_PHASES");
     ProfEntry prof_[96]{};
     int prof_frames_ = 0;
     const char* mark_name_ = nullptr;

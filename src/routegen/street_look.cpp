@@ -108,7 +108,7 @@ fs::path folder(const std::string& id) {
 StreetTile tile_at(const fs::path& dir, const std::string& name) {
     StreetTile t;
     std::error_code ec;
-    const fs::path f = dir.empty() ? fs::path{} : dir / fs::u8path(name + ".jpg");
+    const fs::path f = dir.empty() ? fs::path{} : dir / fs::path(std::u8string((name + ".jpg").begin(), (name + ".jpg").end()));
     if (f.empty() || !fs::is_regular_file(f, ec)) return t;
     t.file = f, t.metres = 3.2f;
     for (const Known& k : kTiles)
@@ -198,7 +198,7 @@ std::shared_ptr<const StreetStyle> street_style(const std::string& cc, double la
             const GameTexture* g = nearest_game_texture(*all, k, want, taken, most);
             if (!g) g = nearest_game_texture(*all, k, want, {}, most); // (rather the same one twice)
             if (!g) return;
-            t = StreetTile{omsi_root / fs::u8path(g->path), g->metres, true, false};
+            t = StreetTile{omsi_root / fs::path(std::u8string(g->path.begin(), g->path.end())), g->metres, true, false};
             taken.push_back(g), ++game;
         };
         for (int i = 0; i < kTones; ++i) from_game(s->road[i], i, i == 4 ? GameTexture::concrete : GameTexture::asphalt, usual.road[i]);
@@ -244,7 +244,7 @@ std::shared_ptr<const StreetStyle> kept_style(const fs::path& dir) {
         StreetTile t;
         std::error_code ec;
         if (at[0] == '$') {
-            t.file = s->root / fs::u8path(at.substr(1)), t.game = true;
+            t.file = s->root / fs::path(std::u8string(at.begin() + 1, at.end())), t.game = true;
             if (at.find("..") != std::string::npos || !fs::is_regular_file(t.file, ec)) continue; // (only what lies in the game's folder)
         } else if (const auto cut = at.find('/'); at[0] == '@' && cut != std::string::npos && at.find("..") == std::string::npos) {
             t = tile_at(folder(at.substr(1, cut - 1)), at.substr(cut + 1));
