@@ -45,7 +45,7 @@ struct HistState {
     int year = 2005;
     char city[64] = "Viareggio";
     char palina[16] = "PLT082";
-    int region = 0;  // 0 Lombardia, 1 Toscana, 2 altre regioni
+    int region = 0;  // 0 Lombardia, 1 Toscana, 2 Veneto, 3 altre regioni
     char line_search[32] = "z509";
     bool searched = false;
     std::string status;
@@ -212,8 +212,8 @@ void draw_historical_create() {
         }
         ImGui::SeparatorText("Operatori per regione");
         ImGui::TextWrapped("Prima scegli la regione, poi carica gli operatori di quella regione. Solo siti ufficiali o cataloghi verificati: nessun endpoint inventato. Registro completo: tools/operator_registry.py");
-        const char* regions[] = {"Lombardia", "Toscana", "Altre regioni (catalogo)"};
-        ImGui::Combo("Regione", &s.region, regions, 3);
+        const char* regions[] = {"Lombardia", "Toscana", "Veneto", "Altre regioni (catalogo)"};
+        ImGui::Combo("Regione", &s.region, regions, 4);
         ImGui::InputText("Cerca linea (es. z509)", s.line_search, sizeof(s.line_search));
         if (lower(s.line_search) == "z509") {
             ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f),
@@ -253,10 +253,14 @@ void draw_historical_create() {
         static const RegOp toscana[] = {
             {"Autolinee Toscane (97)", "Regionale Toscana", "https://sim.97.prod.instant-system.com/it", "https://regionetoscana.smartregion.toscana.it/mobility/artifacts/gtfs"},
         };
-        const RegOp* reg_ops = s.region == 0 ? lombardia : toscana;
+        static const RegOp veneto[] = {
+            {"Dolomiti Bus (orari ufficiali)", "Belluno/Cortina/Feltre/Cadore", "https://dolomitibus.it/it/l/orario-dolomiti/index", ""},
+        };
+        const RegOp* reg_ops = s.region == 0 ? lombardia : (s.region == 1 ? toscana : veneto);
         const int reg_count = s.region == 0 ? static_cast<int>(sizeof(lombardia) / sizeof(lombardia[0]))
-                                            : static_cast<int>(sizeof(toscana) / sizeof(toscana[0]));
-        if (s.region == 2) {
+                              : s.region == 1 ? static_cast<int>(sizeof(toscana) / sizeof(toscana[0]))
+                                              : static_cast<int>(sizeof(veneto) / sizeof(veneto[0]));
+        if (s.region == 3) {
             ImGui::TextWrapped("Registro altre regioni da popolare con fonti verificate: per ora usa il catalogo nazionale dati.gov.it GTFS e Mobility Database, nessun operatore inventato.");
             if (ImGui::SmallButton("Catalogo nazionale dati.gov.it GTFS##regioni"))
                 open_url("https://www.dati.gov.it/node/192?tags=gtfs");
@@ -279,7 +283,10 @@ void draw_historical_create() {
                 ImGui::PopID();
             }
             ImGui::EndChild();
-            ImGui::TextWrapped("GTFS/Catalogo Agenzia TPL (CC BY 4.0): alcuni feed non ancora disponibili (AGI, STIE, FORTI, STAR Lodi) - lo dice la pagina ufficiale, non si inventa il link diretto.");
+            if (s.region == 0)
+                ImGui::TextWrapped("GTFS/Catalogo Agenzia TPL (CC BY 4.0): alcuni feed non ancora disponibili (AGI, STIE, FORTI, STAR Lodi) - lo dice la pagina ufficiale, non si inventa il link diretto.");
+            if (s.region == 2)
+                ImGui::TextWrapped("Dolomiti Bus: orari ufficiali dolomitibus.it. Piattaforma Origami/Aesys (dolomitibus.origami.aesys.com) = microservizio API per dispositivi Dolomitibus, non download GTFS pubblico documentato: non usato come GTFS. Feed community BusOne escluso, GTFS ufficiale diretto non verificato.");
         }
         ImGui::SeparatorText("Fonti attuali (Instant System e siti ufficiali)");
         ImGui::TextWrapped("Queste fonti mostrano orari attuali della rete: utile per controllare linee e fermate di oggi, ma NON è una prova storica per un anno passato e NON è un GTFS scaricabile automaticamente. Per l'anno storico servono PDF datati/Wayback o feed archiviati con periodo provato.");
@@ -296,6 +303,9 @@ void draw_historical_create() {
         ImGui::SameLine();
         if (ImGui::SmallButton("Trenord orari (sito ufficiale)"))
             open_url("https://www.trenord.it/");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Dolomiti Bus orari (sito ufficiale)"))
+            open_url("https://dolomitibus.it/it/l/orario-dolomiti/index");
         ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility, AddaBus o Trenord: non inventarlo, per loro si apre il sito ufficiale. Trenord usa Mia-Platform (MIA), non Instant System: linee S/R/RE dal sito ufficiale e GTFS dati.lombardia.it nella lista operatori Lombardia, nessun endpoint MIA inventato.");
         ImGui::SeparatorText("Autoguidovie: PDF orari singola palina");
         ImGui::TextWrapped("Scrivi il codice palina: 3 lettere + 3 numeri (esempi PLT081, PLT082) e apri il PDF ufficiale Autoguidovie con gli orari attuali di quella fermata. Orari attuali della palina: NON è una prova storica per un anno passato. Nessuno scraping: si apre solo il browser.");

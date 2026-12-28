@@ -26,7 +26,7 @@ def test_z509_is_star_mobility():
 
 
 def test_no_invented_endpoints():
-    for op in opreg.LOMBARDIA + opreg.TOSCANA:
+    for op in opreg.LOMBARDIA + opreg.TOSCANA + opreg.VENETO:
         for url in (op.site, op.gtfs, op.catalog):
             assert not url or url.startswith("https://"), (op.id, url)
     # nessun Instant System inventato per STAR/AddaBus/AGI Milano

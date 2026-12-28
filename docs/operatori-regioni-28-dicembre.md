@@ -13,7 +13,7 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   Milano/Pavia, AddaBus, ATM, Trenord, NET, Air Pullman, Movibus,
   STAV, STIE, FORTI, ASF, Arriva Bergamo/Brescia/Cremona, ATB
   Bergamo, Brescia Mobilità, APAM, Linee Lecco, SAL) e Toscana
-  (Autolinee Toscane). CLI: `list --region Lombardia`, `line z509`.
+  (Autolinee Toscane), Veneto (Dolomiti Bus). CLI: `list --region Lombardia`, `line z509`.
 - Finestra «Linea storica: anno + città»: sezione «Operatori per
   regione» con selettore regione, ricerca linea (z509 → STAR
   Mobility), lista scorrevole operatori con pulsanti «Sito ufficiale»
@@ -47,6 +47,19 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   (Milano Forlanini): NON documentato ufficialmente, note legali
   Trenord vietano deep linking/riuso senza autorizzazione, quindi
   NON usato in Feditor; restano sito ufficiale e GTFS E015/dati.lombardia.
+
+- Dolomiti Bus (Veneto, provincia di Belluno/Cortina/Feltre):
+  pulsante orari ufficiali
+  https://dolomitibus.it/it/l/orario-dolomiti/index , unico
+  riferimento consigliato dall'azienda. Host segnalato da Ovi
+  https://dolomitibus.origami.aesys.com/ : la pagina si presenta
+  come microservizio API REST Origami/Aesys che rende disponibile
+  GTFS da un feed pubblico ai dispositivi Dolomitibus. È
+  integrazione dispositivi, NON un download GTFS pubblico
+  documentato per terzi: non usato come GTFS in Feditor, nessun
+  endpoint Origami inventato/chiamato. GTFS Dolomiti Bus su
+  Mobility Database/BusOne = feed community, non ufficiale,
+  escluso. GTFS diretto ufficiale non verificato (2026-12-29).
 
 ## Limiti onesti
 

@@ -90,7 +90,15 @@ TOSCANA = [
    notes="Instant System 97. GTFS regionale CC-BY-4.0 (vedi gtfs_sources.py)."),
 ]
 
-REGIONS = {"Lombardia": LOMBARDIA, "Toscana": TOSCANA}
+VENETO = [
+ Operator("dolomiti-bus", "Dolomiti Bus", "Veneto",
+   "Provincia di Belluno, Cortina d'Ampezzo, Feltre",
+   site="https://dolomitibus.it/it/l/orario-dolomiti/index",
+   lines_hint="Belluno Feltre Cortina Cadore Skibus",
+   notes="Orari ufficiali dolomitibus.it (unico riferimento consigliato dall'azienda). Piattaforma Origami/Aesys segnalata da Ovi: https://dolomitibus.origami.aesys.com/ si presenta come microservizio API REST che rende disponibile GTFS da feed pubblico ai dispositivi Dolomitibus: e' integrazione dispositivi, non un download GTFS pubblico documentato per terzi, quindi NON usato come GTFS in Feditor. Feed BusOne/Mobility Database = community, non ufficiale: escluso. GTFS diretto ufficiale non verificato (controllo 2026-12-29)."),
+]
+
+REGIONS = {"Lombardia": LOMBARDIA, "Toscana": TOSCANA, "Veneto": VENETO}
 
 # Dataset linee estratti da PDF ufficiali forniti da Ovi: solo dati
 # estratti con fonti/periodo, PDF originali NON ripubblicati nel repo.
