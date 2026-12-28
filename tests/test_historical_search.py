@@ -7,6 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import historical_search as hs  # noqa: E402
+import timetable_extract as te  # noqa: E402
+import map_plan as mp  # noqa: E402
 
 
 class TestQueries(unittest.TestCase):
@@ -29,11 +31,14 @@ class TestQueries(unittest.TestCase):
 
 class TestWayback(unittest.TestCase):
     def test_cdx_url_filters_year_and_pdf(self):
-        url = hs.wayback_cdx_url("cttnord.it", 2005)
+        url = hs.wayback_cdx_url("cttnord.it", 2005, city="Viareggio")
         self.assertIn("web.archive.org/cdx/search/cdx", url)
-        self.assertIn("from=2005", url)
-        self.assertIn("to=2005", url)
+        # Snapshot window, not snapshot year only: 2005 booklets may be
+        # snapshotted in 2006 (Lazzi lesson).
+        self.assertIn("from=2004", url)
+        self.assertIn("to=2007", url)
         self.assertIn("application%2Fpdf", url)
+        self.assertIn("Viareggio", url)
 
     def test_snapshot_url(self):
         self.assertEqual(
@@ -75,3 +80,56 @@ class TestRealViareggio2005(unittest.TestCase):
             self.assertEqual(hs.classify(source, 2005), "green")
             self.assertEqual(s["verdict"], "green")
             self.assertTrue(s["stops"])
+
+
+class TestToscanaRegistry(unittest.TestCase):
+    def test_toscana_cities_have_predecessor_operators(self):
+        for city in hs.TOSCANA_CITIES:
+            self.assertTrue(hs.operators_for(city), city)
+        names = [o["name"] for o in hs.operators_for("Firenze")]
+        self.assertTrue(any("ATAF" in n for n in names))
+        self.assertTrue(any("Lazzi" in n for n in names))
+        self.assertIn("filetype:pdf Firenze site:ataf.net",
+                      hs.generate_queries("Firenze", 2005))
+        self.assertTrue(hs.operators_for("  città di castello ") == [])
+
+    def test_progress_is_plain_italian_ux(self):
+        r = hs.search("Lucca", 2005)
+        self.assertTrue(any("Cerco operatori di Lucca" in x for x in r["progress"]))
+        self.assertTrue(any("mai inventate" in x for x in r["progress"]))
+
+
+class TestTimetableExtract(unittest.TestCase):
+    TEXT = ("AUTOLINEA CASOLI-CAMAIORE-VIAREGGIO in vigore dal 14/11/2005 "
+            "al 30/6/2005\nLazzi\nCasoli 06:14\nCamaiore 06:50\n"
+            "Viareggio D'Azeglio 07:21\n")
+
+    def test_printed_period_anomaly_kept_and_green(self):
+        r = te.extract(self.TEXT, 2005)
+        self.assertEqual(r["verdict"], "green")
+        self.assertEqual(r["service_from"], "20051114")
+        self.assertEqual(r["service_to"], "20050630")  # as printed
+        self.assertIn("not corrected", r["anomaly"])
+        self.assertEqual(r["operator_printed"], "Lazzi")
+        self.assertIn("Camaiore", r["stops"])
+
+    def test_wrong_year_never_relabelled(self):
+        self.assertNotEqual(te.extract(self.TEXT, 2021)["verdict"], "green")
+
+    def test_filename_year_only_is_yellow(self):
+        text = "AUTOLINEA ALFA-BETA\nAlfa 06:00\nBeta 06:30\n"
+        r = te.extract(text, 2021, filename="LIBRETTO_ESTIVO_2021.pdf")
+        self.assertEqual(r["verdict"], "yellow")
+        self.assertEqual(r["service_from"], "")
+
+
+class TestRealMapPlan(unittest.TestCase):
+    def test_tiles_layers_licences(self):
+        r = mp.plan(43.87, 10.25, 1500)  # Viareggio area, planning only
+        self.assertEqual(r["omsi_tiles"]["total"], 100)
+        names = [x["name"] for x in r["layers"]]
+        self.assertEqual(names[:3], ["roads", "buildings", "stops"])
+        self.assertIn("ODbL", r["licences"]["osm"])
+        self.assertIn("CC BY", r["licences"]["aerial_regione_toscana"])
+        self.assertIn("never baked", r["licences"]["google_bing_aerial"])
+        self.assertIn("labelled exactly that", r["honest_note"])

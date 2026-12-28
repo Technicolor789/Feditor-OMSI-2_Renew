@@ -25,11 +25,42 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import unicodedata
 from dataclasses import dataclass, field
 
 # Registry of known operators per city: domains verified by hand.
 # Extend from the community; keep provenance notes honest.
+def _op(name, domains, note):
+    return {"name": name, "domains": domains, "note": note}
+
+# Toscana: current single operator from 2021-11-01 is Autolinee Toscane;
+# historical years live under predecessor operators/consortia below.
+# Domains are archive search targets, not proof a city/year line exists.
+_AT = _op("Autolinee Toscane", ["at-bus.it"],
+          "single Tuscany operator from 2021-11-01; current/recent years")
+_CTT = _op("CTT Nord", ["cttnord.it", "lucca.cttnord.it", "pisa.cttnord.it",
+                        "livorno.cttnord.it", "massa-carrara.cttnord.it"],
+           "north Tuscany consortium until 2021-11-01")
+_LAZZI = _op("Lazzi", ["lazzi.it", "lazzibus.it"],
+             "historic operator; Wayback lazzi.it holds 2005 Viareggio PDFs")
+_SITA = _op("SITA / sitabus", ["sitabus.it"],
+            "hosts PDFs of several operators, not only historic SITA")
+
 OPERATORS_BY_CITY: dict[str, list[dict]] = {
+    "firenze": [_AT, _op("ATAF / ATAF&Li-nea", ["ataf.net"], "Florence urban until 2021"),
+                _LAZZI, _SITA,
+                _op("Autolinee Chianti Valdarno", ["acvbus.it"], "Chianti/Valdarno"),
+                _op("Autolinee Mugello Valdisieve", ["amvbus.it"], "Mugello/Valdisieve")],
+    "prato": [_AT, _op("CAP Autolinee", ["capautolinee.it"], "Prato until 2021"), _CTT, _LAZZI],
+    "pistoia": [_AT, _op("BluBus / COPIT", ["blubus.it"], "Pistoia until 2021"), _CTT, _LAZZI],
+    "pisa": [_AT, _CTT, _op("CPT Consorzio Pisano Trasporti", ["pisa.cttnord.it"], "Pisa until 2021"), _LAZZI],
+    "livorno": [_AT, _CTT, _op("ATL Livorno", ["livorno.cttnord.it"], "Livorno/Elba until 2021")],
+    "lucca": [_AT, _CTT, _op("Vaibus / CLAP", ["lucca.cttnord.it"], "Lucca/Versilia until 2021"), _LAZZI],
+    "massa": [_AT, _CTT], "carrara": [_AT, _CTT],
+    "siena": [_AT, _op("Siena Mobilità / Tiemme", ["sienamobilita.it", "tiemmespa.it"], "Siena/south Tuscany until 2021"), _SITA],
+    "arezzo": [_AT, _op("Etruria Mobilità / Tiemme", ["etruriamobilita.it", "tiemmespa.it"], "Arezzo until 2021"), _LAZZI],
+    "grosseto": [_AT, _op("Tiemme / RAMA", ["tiemmespa.it"], "Grosseto/Maremma until 2021")],
+    "empoli": [_AT, _op("PiùBus", ["piubus.it"], "Empoli area until 2021"), _SITA],
     "viareggio": [
         {"name": "CTT Nord", "domains": ["cttnord.it", "lucca.cttnord.it",
                                          "pisa.cttnord.it"],
@@ -66,8 +97,16 @@ class Source:
     verdict: str = field(default="red")  # green | yellow | red
 
 
+def normalize_city(city: str) -> str:
+    text = unicodedata.normalize("NFKD", city.strip().lower())
+    return "".join(c for c in text if not unicodedata.combining(c))
+
 def operators_for(city: str) -> list[dict]:
-    return OPERATORS_BY_CITY.get(city.strip().lower(), [])
+    return OPERATORS_BY_CITY.get(normalize_city(city), [])
+
+TOSCANA_CITIES = ["Firenze", "Prato", "Pistoia", "Pisa", "Livorno", "Lucca",
+                  "Viareggio", "Massa", "Carrara", "Siena", "Arezzo",
+                  "Grosseto", "Empoli"]
 
 
 def generate_queries(city: str, year: int, line: str = "") -> list[str]:
@@ -89,17 +128,21 @@ def generate_queries(city: str, year: int, line: str = "") -> list[str]:
     return queries
 
 
-def wayback_cdx_url(domain: str, year: int, pdf_only: bool = True) -> str:
-    """Wayback CDX API URL listing snapshots of a domain in one year."""
-    params = {
-        "url": f"{domain}/*",
-        "from": str(year),
-        "to": str(year),
-        "output": "json",
-        "collapse": "urlkey",
-    }
+def wayback_cdx_url(domain: str, year: int, pdf_only: bool = True,
+                    city: str = "") -> str:
+    """CDX URL: snapshot window year-1..year+2, optional city in original URL.
+
+    A 2005 booklet may be snapshotted in 2006 (Lazzi Viareggio), so the
+    snapshot year alone must not gate the search; the printed service
+    period inside the document decides the traffic light.
+    """
+    params = [("url", f"{domain}/*"), ("from", str(year - 1)),
+              ("to", str(year + 2)), ("output", "json"),
+              ("collapse", "digest")]
     if pdf_only:
-        params["filter"] = "mimetype:application/pdf"
+        params.append(("filter", "mimetype:application/pdf"))
+    if city:
+        params.append(("filter", f"original:.*(?i){city}.*"))
     return "https://web.archive.org/cdx/search/cdx?" + urllib.parse.urlencode(params)
 
 
@@ -107,9 +150,9 @@ def wayback_snapshot_url(timestamp: str, original_url: str) -> str:
     return f"https://web.archive.org/web/{timestamp}/{original_url}"
 
 
-def fetch_wayback_pdfs(domain: str, year: int, timeout: float = 20.0) -> list[Source]:
+def fetch_wayback_pdfs(domain: str, year: int, timeout: float = 20.0, city: str = "") -> list[Source]:
     """Really query the CDX API. Gentle: caller rate-limits between domains."""
-    url = wayback_cdx_url(domain, year)
+    url = wayback_cdx_url(domain, year, city=city)
     req = urllib.request.Request(url, headers={"User-Agent": "Feditor-historical-search/0.1"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         rows = json.loads(resp.read().decode("utf-8", "replace") or "[]")
@@ -160,7 +203,11 @@ def search(city: str, year: int, line: str = "", fetch: bool = False) -> dict:
         "line": line,
         "operators": ops,
         "queries": generate_queries(city, year, line),
-        "wayback_cdx": {d: wayback_cdx_url(d, year) for d in domains},
+        "wayback_cdx": {d: wayback_cdx_url(d, year, city=city) for d in domains},
+        "progress": [f"Cerco operatori di {city}… trovati: " + (", ".join(o["name"] for o in ops) or "nessuno nel registro, uso query generiche"),
+                     f"Cerco PDF orari {year} su Wayback e archivi operatori…",
+                     "Leggo periodo stampato, linea e fermate…",
+                     "Pronto: linee verdi/gialle da scegliere, rosse mai inventate."],
         "sources": [],
         "honest_note": (
             "Automatic search, not magic: if no dated source for "
@@ -171,12 +218,16 @@ def search(city: str, year: int, line: str = "", fetch: bool = False) -> dict:
     if fetch:
         for d in domains:
             try:
-                found = fetch_wayback_pdfs(d, year)
+                found = fetch_wayback_pdfs(d, year, city=city)
             except Exception as exc:  # network/archive hiccup: report, don't fake
                 result["sources"].append(
                     {"domain": d, "error": f"{type(exc).__name__}: {exc}"})
                 continue
+            seen = {x.get("url") for x in result["sources"]}
             for s in found:
+                if s.url in seen:
+                    continue
+                seen.add(s.url)
                 s.verdict = classify(s, year)
                 result["sources"].append(vars(s))
             time.sleep(1.0)  # gentle rate limit for archive.org
