@@ -10,8 +10,38 @@ if not exist third_party\openOMSI\Cargo.toml (
     echo Fetching the openOMSI submodule...
     git submodule update --init --recursive || exit /b 1
 )
-rem Feditor's changes on top of the pinned openOMSI commit (patches\README.md); skipped when already applied
-git -C third_party\openOMSI apply --check "%~dp0patches\openOMSI-feditor.patch" 2>nul && git -C third_party\openOMSI apply "%~dp0patches\openOMSI-feditor.patch"
+rem Feditor's changes on top of the pinned openOMSI commit (patches\README.md).
+rem Three states are possible in third_party\openOMSI:
+rem   1. clean pinned commit        -> the patch applies, apply it;
+rem   2. current patch already in   -> reverse-check succeeds, nothing to do;
+rem   3. an OLDER patch is applied (e.g. after pulling a Feditor update that
+rem      grew the patch while the submodule pin stayed the same) or the
+rem      submodule sits on the wrong commit -> neither check succeeds.
+rem State 3 used to be skipped silently, leaving ffi\omsi_vehicle_ffi to
+rem compile against stale openOMSI code (missing PadSticks, SimDevice, ...).
+rem Now it self-heals: reset ONLY the submodule to its pinned commit and
+rem re-apply the current patch. Local edits inside third_party\openOMSI are
+rem discarded in that case; the rest of Feditor is untouched.
+set "OPENOMSI_PATCH=%~dp0patches\openOMSI-feditor.patch"
+git -C third_party\openOMSI apply --check "%OPENOMSI_PATCH%" 2>nul
+if not errorlevel 1 goto apply_patch
+git -C third_party\openOMSI apply --check --reverse "%OPENOMSI_PATCH%" 2>nul
+if not errorlevel 1 goto patch_ok
+echo openOMSI submodule is stale ^(older patch or wrong commit^).
+echo Resetting third_party\openOMSI to its pinned commit and re-applying the current patch...
+git submodule update --init --force --recursive -- third_party/openOMSI
+if errorlevel 1 goto patch_fail
+goto apply_patch
+:apply_patch
+git -C third_party\openOMSI apply "%OPENOMSI_PATCH%"
+if errorlevel 1 goto patch_fail
+goto patch_ok
+:patch_fail
+echo ERROR: could not put third_party\openOMSI at its pinned commit with patches\openOMSI-feditor.patch applied.
+echo Try manually:  git submodule update --init --force --recursive
+echo then re-run build.bat. If it still fails, send the full output above.
+exit /b 1
+:patch_ok
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ^
     -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows || exit /b 1
 cmake --build build --config Release --target omsi_f4_viewer -- /m || exit /b 1
