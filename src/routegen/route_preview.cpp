@@ -28,7 +28,7 @@ using ui::i18n::tr_lit;
 namespace {
 
 constexpr const wchar_t* kUa = L"User-Agent: Feditor (OMSI map editor)\r\n";
-constexpr std::size_t kPer = 16; // tiles per query
+constexpr std::size_t kPer = 8; // tiles per query (16 timed out / 504 on the mirrors at 676 tiles)
 
 double ms_since(std::chrono::steady_clock::time_point t) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); }
 
@@ -180,7 +180,11 @@ void fetch(Session& s, Got& g) {
                                    err, &s.job, g.b.route ? 2 : 1);
     if (s.job.cancelled()) return;
     if (!t.empty() && parse_osm_json(t, g.d)) {
-        if (!file.empty()) std::ofstream(file, std::ios::binary) << t;
+        if (!file.empty()) { // (whole or nothing: a half cache file poisons later runs)
+            auto part = file; part += ".part";
+            { std::ofstream out(part, std::ios::binary); out.write(t.data(), static_cast<std::streamsize>(t.size())); }
+            std::error_code ec2; fs::rename(part, file, ec2); if (ec2) fs::remove(part, ec2);
+        }
         g.ok = true;
         return;
     }
@@ -198,7 +202,11 @@ void fetch(Session& s, Got& g) {
         else if (const std::string us = u; true) {
             const auto r = http::http_get(std::wstring(us.begin(), us.end()), kUa);
             if (r.status == 200) bt.assign(r.body.begin(), r.body.end());
-            if (!bt.empty() && !bf.empty()) std::ofstream(bf, std::ios::binary) << bt;
+            if (!bt.empty() && !bf.empty()) {
+                auto part = bf; part += ".part";
+                { std::ofstream out(part, std::ios::binary); out.write(bt.data(), static_cast<std::streamsize>(bt.size())); }
+                std::error_code ec2; fs::rename(part, bf, ec2); if (ec2) fs::remove(part, ec2);
+            }
         }
         if (s.job.cancelled()) return;
         if (bt.empty() || !parse_osm_json(bt, g.d)) return;
@@ -211,9 +219,9 @@ void fetch(Session& s, Got& g) {
     g.ok = true;
 }
 
-// Up to three downloads at a time (what the public servers put up with), each on a thread of its own.
+// Up to two downloads at a time (what the public servers put up with), each on a thread of its own.
 void start_fetching(const SessionPtr& s) { // (s->mu held)
-    while (s->fetching < 3 && !s->queue.empty()) {
+    while (s->fetching < 2 && !s->queue.empty()) {
         Got g;
         g.b = std::move(s->queue.front());
         s->queue.pop_front();

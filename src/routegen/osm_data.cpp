@@ -414,6 +414,43 @@ std::string servers_rest() {
     return b;
 }
 
+namespace {
+// At most two Overpass requests in flight in the whole program, whatever window/thread asks:
+// the public mirrors answer 504/429 (or drop the connection) when hammered, and then everybody waits longer.
+std::mutex g_gate_mu;
+std::condition_variable g_gate_cv;
+int g_gate_in = 0;
+struct Gate {
+    bool held = false;
+    ~Gate() {
+        if (!held) return;
+        { std::lock_guard<std::mutex> lk(g_gate_mu); --g_gate_in; }
+        g_gate_cv.notify_one();
+    }
+    bool take(const Job* job) {
+        std::unique_lock<std::mutex> lk(g_gate_mu);
+        while (g_gate_in >= 2) {
+            if (job && job->cancelled()) return false;
+            g_gate_cv.wait_for(lk, std::chrono::milliseconds(200));
+        }
+        ++g_gate_in;
+        held = true;
+        return true;
+    }
+};
+// Cache replies are written whole or not at all: a half-written file used to poison later runs.
+void write_cache_atomic(const fs::path& file, const std::string& t) {
+    if (file.empty()) return;
+    std::error_code ec;
+    fs::create_directories(file.parent_path(), ec);
+    auto part = file;
+    part += "." + std::to_string(GetCurrentProcessId()) + ".part";
+    { std::ofstream out(part, std::ios::binary); out.write(t.data(), static_cast<std::streamsize>(t.size())); if (!out) { fs::remove(part, ec); return; } }
+    fs::rename(part, file, ec);
+    if (ec) fs::remove(part, ec);
+}
+} // namespace
+
 // The same question to a second server when the first is slow: the first good answer counts. Not known for a week: asked again,
 // and the old one serves when nobody answers.
 std::string overpass_quick(const std::string& query, std::string& err) {
@@ -429,7 +466,7 @@ std::string overpass_quick(const std::string& query, std::string& err) {
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(75);
     std::unique_lock<std::mutex> lk(r->mu);
     while (r->text.empty() && std::chrono::steady_clock::now() < until) {
-        if (begun < 3) {
+        if (begun < 2) {
             ++begun;
             std::thread([r, query] {
                 std::string e, t = overpass(query, e, nullptr, 2);
@@ -440,7 +477,7 @@ std::string overpass_quick(const std::string& query, std::string& err) {
                 r->cv.notify_all();
             }).detach();
         }
-        if (begun < 3) r->cv.wait_for(lk, std::chrono::seconds(5), [&] { return !r->text.empty() || r->ended == begun; });
+        if (begun < 2) r->cv.wait_for(lk, std::chrono::seconds(5), [&] { return !r->text.empty() || r->ended == begun; });
         else {
             r->cv.wait_until(lk, until, [&] { return !r->text.empty() || r->ended == begun; });
             break;
@@ -469,7 +506,7 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
     static int s_good = 0; // (the one that answered last goes first)
     using clk = std::chrono::steady_clock;
     const std::string body = "data=" + url_escape(query);
-    int wait = 1500;
+    int wait = 4000; // (grows x2 per round, capped, with jitter: mirrors recover, hammering does not help)
     for (int round = 0; round < rounds; ++round) {
         if (const auto rest = servers_rest(); !rest.empty()) { // (all of them asked for time: nobody is asked)
             err = rest;
@@ -479,20 +516,34 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
         for (int k = 0; k < kServers; ++k) {
             if (job && job->cancelled()) return {};
             int h = -1;
-            {
-                std::lock_guard<std::mutex> lk(s_mu);
-                read_rests();
-                const long long now = std::time(nullptr);
-                double best = 1e18;
-                for (int i = 0; i < kServers; ++i) {
-                    if (tried[i] || g_until[i] > now) continue;
-                    const double rest = std::chrono::duration<double>(s_rest[i] - clk::now()).count();
-                    const double cost = (std::max)(0.0, rest) * 10.0 + s_busy[i] * 4.0 + (i == s_good ? 0 : 1) + ((i - s_good + kServers) % kServers) * 0.1;
-                    if (cost < best) best = cost, h = i;
+            for (;;) { // (a resting server is left alone for real: wait for the first rest to end, do not ask anyway)
+                double wait_s = 0;
+                {
+                    std::lock_guard<std::mutex> lk(s_mu);
+                    read_rests();
+                    const long long now = std::time(nullptr);
+                    double best = 1e18, earliest = 1e18;
+                    for (int i = 0; i < kServers; ++i) {
+                        if (tried[i] || g_until[i] > now) continue;
+                        const double rest = std::chrono::duration<double>(s_rest[i] - clk::now()).count();
+                        if (rest > 0) { earliest = (std::min)(earliest, rest); continue; }
+                        const double cost = s_busy[i] * 4.0 + (i == s_good ? 0 : 1) + ((i - s_good + kServers) % kServers) * 0.1;
+                        if (cost < best) best = cost, h = i;
+                    }
+                    if (h < 0 && earliest < 1e17) wait_s = earliest;
+                    if (h >= 0) tried[h] = true, ++s_busy[h];
                 }
-                if (h < 0) break; // (the rest asked for time)
-                tried[h] = true;
-                ++s_busy[h];
+                if (h >= 0 || wait_s <= 0) break;
+                log::info("FEDITOR-RENEW Overpass: tutti i server liberi stanno riposando, aspetto " +
+                          std::to_string(static_cast<int>(wait_s) + 1) + " s senza chiedere niente");
+                if (!pause(static_cast<int>(wait_s * 1000) + 250, job)) return {};
+            }
+            if (h < 0) break; // (the rest asked for time)
+            Gate gate;
+            if (!gate.take(job)) {
+                std::lock_guard<std::mutex> lk(s_mu);
+                --s_busy[h];
+                return {};
             }
             const auto resp = http::http_post(widen(kHosts[h]), body,
                                               std::wstring(L"Content-Type: application/x-www-form-urlencoded\r\n") + kUa);
@@ -508,7 +559,10 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
             {
                 std::lock_guard<std::mutex> lk(s_mu);
                 --s_busy[h];
-                s_rest[h] = clk::now() + std::chrono::seconds(resp.status == 429 ? 25 : 60);
+                const int rest_s = resp.status == 429 ? (std::max)(60, resp.retry_after)
+                                   : resp.status == 504 || resp.status == 502 || resp.status == 503 ? 90
+                                   : resp.status == 0 ? 45 : 60;
+                s_rest[h] = clk::now() + std::chrono::seconds(rest_s);
                 if (const long long asked = rest_asked(resp.retry_after, t); asked > 0) {
                     read_rests();
                     g_until[h] = (std::max)(g_until[h], static_cast<long long>(std::time(nullptr)) + asked);
@@ -518,10 +572,16 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
             }
             err = std::string(tr_lit("Los servidores de OpenStreetMap no responden")) + " (" +
                   (resp.status ? std::to_string(resp.status) : resp.error) + ")";
-            log::info(std::string("overpass ") + kHosts[h] + " -> " + std::to_string(resp.status) + " " + resp.error + " " + why_not(t));
+            log::info(std::string("overpass ") + kHosts[h] + " -> " + std::to_string(resp.status) + " " + resp.error + " " + why_not(t) +
+                      " | FEDITOR-RENEW: server lento/occupato, lo lascio riposare e provo un altro mirror");
         }
-        if (round + 1 < rounds && !pause(wait, job)) return {};
-        wait *= 2;
+        if (round + 1 < rounds) {
+            const int jitter = static_cast<int>(std::hash<std::string>{}(query + std::to_string(round)) % 1000);
+            log::info("FEDITOR-RENEW Overpass: nessun server ha risposto, aspetto " + std::to_string((wait + jitter) / 1000) +
+                      " s senza martellare i mirror, poi riprovo (giro " + std::to_string(round + 2) + "/" + std::to_string(rounds) + ")");
+            if (!pause(wait + jitter, job)) return {};
+        }
+        wait = (std::min)(wait * 2, 60000);
     }
     if (const auto rest = servers_rest(); !rest.empty()) err = rest;
     return {};
@@ -574,7 +634,7 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
     std::error_code ec;
     if (!cache.empty()) fs::create_directories(cache, ec);
     // a handful of boxes per query: one per tile was too many requests, all in one timed out on long lines
-    constexpr std::size_t kPer = 6;
+    constexpr std::size_t kPer = 3; // (small queries: 6 boxes timed out / 504 on the mirrors)
     const std::size_t total = (boxes.size() + kPer - 1) / kPer;
     std::mutex mu;
     int finished = 0;
@@ -650,7 +710,7 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
                 if (job.snapshot().stage == said && before != said) job.set(before);
             }
             if (!t.empty() && parse_osm_json(t, d)) {
-                if (!file.empty()) std::ofstream(file, std::ios::binary) << t;
+                write_cache_atomic(file, t);
             } else if (t.clear(), d = {}, read_kept(named("v9")), t.empty() ? read_kept(named("v8")) : void(); !t.empty()) {
                 err.clear(); // (nobody answers: as it was fetched before, without the beaches, or the kerbs and islands)
             } else {
@@ -675,7 +735,7 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
                             else if (resp.retry_after > 10) break; // (it is left alone too)
                             else if (!pause(2000 * (k + 1), &job)) return false;
                         }
-                        if (!bt.empty() && !bf.empty()) std::ofstream(bf, std::ios::binary) << bt;
+                        if (!bt.empty()) write_cache_atomic(bf, bt);
                     }
                     if (bt.empty() || !parse_osm_json(bt, d)) {
                         std::lock_guard<std::mutex> lk(mu);
@@ -692,11 +752,11 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
         if (progress) progress(++finished, static_cast<int>(total));
         return true;
     };
-    // (three at a time: what the public servers put up with from one visitor)
+    // (two at a time: what the public servers put up with from one visitor)
     std::atomic<std::size_t> next{0};
     std::atomic<bool> good{true};
     std::vector<std::thread> th;
-    for (std::size_t t = 0; t < (std::min)(total, static_cast<std::size_t>(3)); ++t)
+    for (std::size_t t = 0; t < (std::min)(total, static_cast<std::size_t>(2)); ++t)
         th.emplace_back([&] {
             for (std::size_t g; good && (g = next++) < total;) {
                 try {
