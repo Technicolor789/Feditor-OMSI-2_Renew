@@ -9,7 +9,8 @@
 // - Honest labels: geometry from OSM today, timetable year as proven.
 // - Instant System buttons (97 Autolinee Toscane, 110 Autoguidovie AGI
 //   Pavia) open current network timetables in the browser only: not proof
-//   for a past year, not an automatic GTFS download.
+//   for a past year, not an automatic GTFS download. STAR Mobility and
+//   AddaBus have no verified Instant System number: official sites only.
 #include "ui/map_hub.hpp"
 #include "omsi/logger.hpp"
 #include "omsi/tile_guard.hpp"
@@ -179,14 +180,19 @@ void draw_historical_create() {
             ImGui::SetClipboardText(cmd.c_str());
             s.status = "Comando GTFS copiato: incollalo nel terminale, nella cartella Feditor.";
         }
-        ImGui::SeparatorText("Instant System (orari attuali)");
-        ImGui::TextWrapped("Instant System mostra orari attuali della rete: utile per controllare linee e fermate di oggi, ma NON è una prova storica per un anno passato e NON è un GTFS scaricabile automaticamente. Per l'anno storico servono PDF datati/Wayback o feed archiviati con periodo provato.");
+        ImGui::SeparatorText("Fonti attuali (Instant System e siti ufficiali)");
+        ImGui::TextWrapped("Queste fonti mostrano orari attuali della rete: utile per controllare linee e fermate di oggi, ma NON è una prova storica per un anno passato e NON è un GTFS scaricabile automaticamente. Per l'anno storico servono PDF datati/Wayback o feed archiviati con periodo provato.");
         if (ImGui::SmallButton("97 Autolinee Toscane (Instant System)"))
             open_url("https://sim.97.prod.instant-system.com/it");
         ImGui::SameLine();
         if (ImGui::SmallButton("110 Autoguidovie AGI Pavia (Instant System)"))
             open_url("https://sim.110.prod.instant-system.com/it");
-        ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero AGI Milano/linee Z verificato: non inventarlo.");
+        if (ImGui::SmallButton("STAR Mobility orari (sito ufficiale)"))
+            open_url("https://starmobility.it/orari-autobus/");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("AddaBus (sito ufficiale)"))
+            open_url("https://addabus.it/");
+        ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility o AddaBus: non inventarlo, per loro si apre il sito ufficiale.");
         ImGui::Separator();
         ImGui::TextWrapped("Mappa reale: strade, case/strutture, fermate OSM (© OpenStreetMap contributors, ODbL). Anti-crash: sopra 1600 tile generazione bloccata, fasi da 100 tile.");
         if (ImGui::Button("Genera mappa reale da una linea (OSM oggi)", ImVec2(-1.f, 32.f))) {

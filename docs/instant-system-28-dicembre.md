@@ -19,3 +19,22 @@ Nella finestra **Linea storica: anno + città**, sezione
 - **Non** sono un GTFS scaricabile automaticamente: nessun endpoint
   pubblico documentato usato; Feditor apre solo il browser su click.
 - Nessun numero AGI Milano/linee Z verificato: non inventarlo.
+
+## STAR Mobility e AddaBus (aggiunti 28 dicembre 2026)
+
+Richiesti da Ovi nella stessa sezione, ora chiamata
+**Fonti attuali (Instant System e siti ufficiali)**.
+
+- **STAR Mobility** (Lodi, Milano Sud-Ovest, Pioltello, Cremona,
+  Cernusco, Vigevano, Casalpusterlengo): nessun numero Instant System
+  verificabile (`site:prod.instant-system.com "Star Mobility"` senza
+  risultati; app My STAR Mobility di Mercurio TPL, Bus Sapiens di TEQ).
+  Pulsante al sito ufficiale orari:
+  https://starmobility.it/orari-autobus/
+- **AddaBus** (Vimercate, Bussero, Bergamo/Lecco): nessun numero
+  Instant System verificabile (ricerche senza risultati pertinenti;
+  gruppo Autoguidovie, app Autoguidovie). Pulsante al sito ufficiale:
+  https://addabus.it/
+
+Stessi limiti: orari attuali, non prova storica, nessun GTFS
+scaricato automaticamente da questi pulsanti.
