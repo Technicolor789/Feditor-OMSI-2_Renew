@@ -1,4 +1,5 @@
 #include "omsi/route_map_gen.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "omsi/cfg_document.hpp"
 #include "omsi/editor_map_workspace.hpp"

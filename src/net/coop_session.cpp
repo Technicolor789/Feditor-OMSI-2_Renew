@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <winsock2.h>
+#include "omsi/safe_crt.hpp"
 #include "ui/i18n.hpp"
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -545,7 +546,7 @@ struct Session::Impl {
     // ---------------- UPnP ----------------
     static bool is_private_v4(const std::string& ip) {
         unsigned a = 0, b = 0;
-        if (std::sscanf(ip.c_str(), "%u.%u", &a, &b) != 2) return false;
+        if (omsi::safe_crt::scan(ip.c_str(), "%u.%u", &a, &b) != 2) return false;
         return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 100 && b >= 64 && b <= 127) ||
                a == 127;
     }

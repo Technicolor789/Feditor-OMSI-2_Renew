@@ -1,4 +1,5 @@
 #include "omsi/script/osc_vm.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "omsi/cfg_document.hpp"
 #include "omsi/logger.hpp"
@@ -609,7 +610,7 @@ void OscVM::run_frame(float timegap_sec) {
 
 void OscVM::fire_trigger(const std::string& trigger_name) {
     const auto it = trigger_blocks_.find("trigger:" + lower(trigger_name));
-    if (std::getenv("OMSI_TRACE_TRIGGERS"))
+    if (omsi::safe_crt::env_cached("OMSI_TRACE_TRIGGERS"))
         omsi::log::info("OSC trigger '" + trigger_name + "' blocks=" +
                         std::to_string(it == trigger_blocks_.end() ? 0 : it->second.size()));
     if (it == trigger_blocks_.end() || it->second.empty()) return;

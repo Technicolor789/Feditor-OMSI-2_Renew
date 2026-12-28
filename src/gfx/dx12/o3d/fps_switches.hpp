@@ -5,6 +5,7 @@
 // (FPS_AB). Read by the recording threads; only changed on the frame's own thread, before it hands anything out.
 
 #include "omsi/logger.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -24,11 +25,11 @@ public:
     static constexpr int kSlots = 8; // (at least the frames in flight)
     FpsSwitches() {
         for (int k = 0; k < kFpsSwitchCount; ++k) {
-            const char* const e = std::getenv(info(k).env);
+            const char* const e = omsi::safe_crt::env_cached(info(k).env);
             const bool set = e && *e && *e != '0';
             base_[k] = now_[k] = info(k).off_by_env ? !set : set;
         }
-        const char* const e = std::getenv("FEDITOR_FPS_AB");
+        const char* const e = omsi::safe_crt::env_cached("FEDITOR_FPS_AB");
         ab_ = e && *e && *e != '0';
     }
     [[nodiscard]] bool on(FpsSwitch k) const { return now_[k]; }

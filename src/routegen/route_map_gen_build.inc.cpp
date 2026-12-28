@@ -2782,12 +2782,12 @@ bool Gen::run() {
             });
         return false;
     };
-    if (const char* v = std::getenv("OMSI_CROSS_DUMP"); v && *v) {
+    if (const char* v = omsi::safe_crt::env_cached("OMSI_CROSS_DUMP"); v && *v) {
         case_dir = v;
     }
-    cross_only = std::getenv("OMSI_CROSS_ONLY") != nullptr;
+    cross_only = omsi::safe_crt::env_cached("OMSI_CROSS_ONLY") != nullptr;
     const std::string stem = file_stem(opt.folder, 32);
-    map_dir = opt.omsi_root / "maps" / fs::u8path(opt.folder);
+    map_dir = opt.omsi_root / "maps" / omsi::safe_crt::u8_path(opt.folder);
     lib_dir = opt.omsi_root / "Splines" / ("feditor_" + stem);
     sco_dir = opt.omsi_root / "Sceneryobjects" / ("feditor_" + stem);
     const fs::path cache = opt.cache_dir.empty() ? opt.omsi_root / ".feditor" / "osm" : opt.cache_dir;
@@ -3016,7 +3016,7 @@ bool Gen::run() {
     if (job.cancelled()) return false;
     trees.clear();
     load_zebras();
-    if (!cross_only && !std::getenv("OMSI_NO_SHARE")) share_crossings();
+    if (!cross_only && !omsi::safe_crt::env_cached("OMSI_NO_SHARE")) share_crossings();
     write_library(); // (taking crossings apart may have left streets of a kind not written yet)
     load_areas();
     index_roads();

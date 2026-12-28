@@ -1,4 +1,5 @@
 #include "omsi/perf_profile.hpp"
+#include "omsi/safe_crt.hpp"
 #include <atomic>
 #include <cctype>
 #include "gfx/dx12/hello_o3d_renderer.hpp"
@@ -377,10 +378,10 @@ private:
         if (logical == 0) logical = 1;
         helpers_ = (std::clamp)(static_cast<int>(logical) - 1, 0, kHelpers);
 
-        if (const char* e = std::getenv("OMSI_RENDER_HELPERS"); e && *e) helpers_ = (std::clamp)(std::atoi(e), 0, kHelpers);
+        if (const char* e = omsi::safe_crt::env_cached("OMSI_RENDER_HELPERS"); e && *e) helpers_ = (std::clamp)(std::atoi(e), 0, kHelpers);
         // (only with cores to spare: looking on keeps one from everybody else)
         // (off: four Porto drives with and without came out the same. FEDITOR_POOL_SPIN=1 turns it on)
-        spin_ = logical >= 6 && std::getenv("FEDITOR_POOL_SPIN") != nullptr;
+        spin_ = logical >= 6 && omsi::safe_crt::env_cached("FEDITOR_POOL_SPIN") != nullptr;
         omsi::log::info("render pool: " + std::to_string(helpers_) + " helper threads (" + std::to_string(logical) +
                         " logical CPUs)");
         for (int i = 0; i < helpers_; ++i) threads_.emplace_back([this] { loop(); });
@@ -536,7 +537,7 @@ XMFLOAT4X4 chunk_wvp(const HelloO3dRenderer::Impl& d, const GpuMeshChunk& c) {
 // so it stops overdrawing. Default OFF (keeps current soft-blend look).
 inline bool veg_cutout_enabled() {
     static const bool on = [] {
-        const char* e = std::getenv("OMSI_VEG_CUTOUT");
+        const char* e = omsi::safe_crt::env_cached("OMSI_VEG_CUTOUT");
         return e && e[0] == '1';
     }();
     return on;
@@ -710,7 +711,7 @@ void HelloO3dRenderer::render() {
     // Default from FELIX_O3D_VSYNC=1 env, overridable via set_vsync().
     static bool env_inited = false;
     if (!env_inited) {
-        const char* env = std::getenv("FELIX_O3D_VSYNC");
+        const char* env = omsi::safe_crt::env_cached("FELIX_O3D_VSYNC");
         // Only a default: a saved/explicit set_vsync() choice (called before the first frame) wins.
         if (env && env[0] == '1' && !d.vsync_explicit) d.present_sync_interval = 1u;
         env_inited = true;
@@ -844,7 +845,7 @@ void HelloO3dRenderer::populate_command_list() {
         d.scene_last_tex_fence = d.pending_tex_upload_fence; // a texture finished/started uploading
         // only the picture is stale: no chunk's cull data changes with a texture. (cull_epoch re-read every
         // chunk, on most frames while textures stream). FEDITOR_TEX_RECULL=1: as before
-        static const bool s_tex_recull = std::getenv("FEDITOR_TEX_RECULL") != nullptr;
+        static const bool s_tex_recull = omsi::safe_crt::env_cached("FEDITOR_TEX_RECULL") != nullptr;
         if (s_tex_recull) {
             scene_dirty(d, "texture upload");
         } else {
@@ -861,7 +862,7 @@ void HelloO3dRenderer::populate_command_list() {
         scene_dirty_if(d, s_hl, h, "highlight");
     }
     {
-        static const bool trace_vis = std::getenv("OMSI_TRACE_SCENE_CACHE") != nullptr;
+        static const bool trace_vis = omsi::safe_crt::env_cached("OMSI_TRACE_SCENE_CACHE") != nullptr;
         static std::uint64_t s_net = 0;
         for (const auto& [ci, before] : d.vis_before) {
             if (ci >= d.mesh_chunks.size() || d.mesh_chunks[ci].meta.visible == before) continue;
@@ -880,10 +881,10 @@ void HelloO3dRenderer::populate_command_list() {
     ID3D12Resource* backbuffer = d.render_targets[frame_index_].Get();
     const D3D12_RESOURCE_DESC bb_desc = backbuffer->GetDesc();
     static const bool cache_off = [] {
-        const char* e = std::getenv("OMSI_SCENE_CACHE");
+        const char* e = omsi::safe_crt::env_cached("OMSI_SCENE_CACHE");
         return e && e[0] == '0';
     }();
-    static const bool trace_cache = std::getenv("OMSI_TRACE_SCENE_CACHE") != nullptr;
+    static const bool trace_cache = omsi::safe_crt::env_cached("OMSI_TRACE_SCENE_CACHE") != nullptr;
     // (the eye may move by less than the floats of that matrix show: see set_view_exact)
     bool same_eye = d.scene_cache_exact == d.view_exact;
     for (int k = 0; k < 3 && same_eye && d.view_exact; ++k)
@@ -1210,7 +1211,7 @@ void HelloO3dRenderer::populate_command_list() {
     // NOTE: path rails / decals / surfaces are size-exempt below, so .sco paths never vanish because of it.
     // (with the setting off, what would be under two pixels across - 1.2 measured on the picture - is left out all the
     // same: nothing of it is seen, and the small parts of far buses and street furniture were half of all draws)
-    static const bool s_size_all = std::getenv("FEDITOR_DRAW_TINY") != nullptr; // (diagnostics)
+    static const bool s_size_all = omsi::safe_crt::env_cached("FEDITOR_DRAW_TINY") != nullptr; // (diagnostics)
     const float size_pct = (std::max)(d.min_screen_size_pct, s_size_all || d.scene_max_h < 200u ? 0.f : 200.f / static_cast<float>(d.scene_max_h));
     const float size_k = size_pct > 0.f ? size_pct * 0.01f * std::tan(d.camera_fov_y * 0.5f) : 0.f;
     const float size_k2 = size_k * size_k;
@@ -1484,7 +1485,7 @@ void HelloO3dRenderer::populate_command_list() {
         if (c.surface_bias || c.render_phase == WorldRenderPhase::Surface) return 2;
         return 0;
     };
-    static const bool s_ground_split = std::getenv("OMSI_NO_GROUND_SPLIT") == nullptr; // (A/B test switch)
+    static const bool s_ground_split = omsi::safe_crt::env_cached("OMSI_NO_GROUND_SPLIT") == nullptr; // (A/B test switch)
     // (each recording thread has its own: the alpha phase is recorded while another thread is still at the opaque pass)
     static thread_local bool ground_core_pass, vehicle_core_pass, ground_split_active, tree_core_pass, tree_rest;
     ground_core_pass = false;    // drawing only the opaque cores of ground alpha-2 batches
@@ -1625,7 +1626,7 @@ void HelloO3dRenderer::populate_command_list() {
         const int chunk_ground = ground_kind(chunk);
         // Depth prepass: batches one after the other in the index buffer, same pipeline = one draw (materials do
         // not matter there; same triangles, same order). FEDITOR_NO_ZPRE_MERGE=1: a draw for each
-        static const bool s_zpre_merge = std::getenv("FEDITOR_NO_ZPRE_MERGE") == nullptr;
+        static const bool s_zpre_merge = omsi::safe_crt::env_cached("FEDITOR_NO_ZPRE_MERGE") == nullptr;
         UINT zp_start = 0, zp_count = 0;
         const auto zp_flush = [&]() {
             if (zp_count > 0) t_rc->cl->DrawIndexedInstanced(zp_count, 1, zp_start, 0, 0);
@@ -2363,7 +2364,7 @@ void HelloO3dRenderer::populate_command_list() {
         // (packed, one thread does a small map in less time than it takes to wake the others)
         const int parts = cull_n >= 16000 ? RenderPool::kHelpers + 1 : 1;
         const CullHot* const hp = hot.data();
-        static const bool s_blocks = std::getenv("FEDITOR_NO_CULL_BLOCKS") == nullptr; // (A/B test switch)
+        static const bool s_blocks = omsi::safe_crt::env_cached("FEDITOR_NO_CULL_BLOCKS") == nullptr; // (A/B test switch)
         RenderPool::get().run(parts, [&](int part) {
             CullPart& out = cp[part];
             out.seen.clear();
@@ -2433,7 +2434,7 @@ void HelloO3dRenderer::populate_command_list() {
     }
     // What stands wholly behind the walls of the picture is left out (occlusion.hpp): in a city more than half of what
     // the frustum lets through. The nearest and largest solid meshes are the walls. FEDITOR_NO_OCCLUSION=1: all drawn
-    static const bool s_occ_off = std::getenv("FEDITOR_NO_OCCLUSION") != nullptr;
+    static const bool s_occ_off = omsi::safe_crt::env_cached("FEDITOR_NO_OCCLUSION") != nullptr;
     d.occ_hidden = d.occ_walls = 0;
     d.occ_ms = 0.0;
     if (!s_occ_off && have_frustum && visible_chunks.size() >= 1200 && scene_vp.Width >= 320.f && scene_vp.Height >= 200.f) {
@@ -2956,7 +2957,7 @@ void HelloO3dRenderer::populate_command_list() {
     // With the depth laid first the GPU rejects them before shading. The colour passes are the same draws with the
     // same depth test and writes, so the picture is the same. OMSI_ZPREPASS=0 turns it off.
     static const bool s_zpre = [] {
-        const char* e = std::getenv("OMSI_ZPREPASS");
+        const char* e = omsi::safe_crt::env_cached("OMSI_ZPREPASS");
         return !(e && *e == '0');
     }();
     // Only where shading is what costs: with a light scene (low presets) it was draw calls for nothing. Off again well
@@ -2995,13 +2996,13 @@ void HelloO3dRenderer::populate_command_list() {
         cl->SetPipelineState(d.pipeline_state.Get());
         cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     };
-    static const bool s_mt_off = std::getenv("OMSI_NO_MT_RECORD") != nullptr; // (A/B test switch)
+    static const bool s_mt_off = omsi::safe_crt::env_cached("OMSI_NO_MT_RECORD") != nullptr; // (A/B test switch)
     // (the lists recorded one after another on a PC without helper threads cost more than one list)
     bool parallel = !s_mt_off && lists.surface_opaque.size() >= 1200 && RenderPool::get().helpers() > 0;
     // [PERF] Fewer than that: the prepass, the ground and the opaque pass go to one thread beside this one, which records the
     // alpha phase and the rest meanwhile (OMSI_REC_ASIDE=0: one after the other).
     static const bool s_aside = [] {
-        const char* e = std::getenv("OMSI_REC_ASIDE");
+        const char* e = omsi::safe_crt::env_cached("OMSI_REC_ASIDE");
         return !(e && *e == '0');
     }();
     bool aside = !parallel && !s_mt_off && s_aside && RenderPool::get().helpers() >= 3 &&
@@ -3168,7 +3169,7 @@ void HelloO3dRenderer::populate_command_list() {
         const auto& ops = lists.surface_opaque;
         static std::uint32_t s_diag_frames = 0;
     // OMSI_DRAW_DIAG: which meshes the opaque list is made of (by file) and how many vertex buffers they really use
-    if ((s_diag_frames++ % 300u) == 0u && std::getenv("OMSI_DRAW_DIAG")) {
+    if ((s_diag_frames++ % 300u) == 0u && omsi::safe_crt::env_cached("OMSI_DRAW_DIAG")) {
         std::unordered_map<std::string, std::pair<int, std::unordered_set<std::uint64_t>>> by;
         std::unordered_set<std::uint64_t> vbs;
         for (const std::size_t i : ops) {
@@ -3379,7 +3380,7 @@ void HelloO3dRenderer::populate_command_list() {
         // depth, then the see-through rest of everything in its order. Drawn only from far to near, every tree of a row
         // was lit in full and then covered by the next. Same picture. OMSI_TREE_CORES=0: as before.
         static const bool s_tree_cores = [] {
-            const char* e = std::getenv("OMSI_TREE_CORES");
+            const char* e = omsi::safe_crt::env_cached("OMSI_TREE_CORES");
             return !(e && *e == '0');
         }();
         static std::vector<std::uint8_t> cored;
@@ -3446,7 +3447,7 @@ void HelloO3dRenderer::populate_command_list() {
         if (!chunk.alpha_batches.empty())
             draw_chunk_batches(chunk, chunk.alpha_batches, false, false, true);
     }
-    static const bool s_no_nozw = std::getenv("FEDITOR_SKIP_NOZW") != nullptr; // (diagnostics: what the glass costs)
+    static const bool s_no_nozw = omsi::safe_crt::env_cached("FEDITOR_SKIP_NOZW") != nullptr; // (diagnostics: what the glass costs)
     for (std::size_t i : lists.alpha_nozwrite)
         if (!s_no_nozw) draw_chunk_batches(d.mesh_chunks[i], d.mesh_chunks[i].alpha_nozwrite_batches, false);
     // [PERF] Path rails merged: every rail was its own mesh and its own draw (1500 of the 1550 draws of a
@@ -3459,7 +3460,7 @@ void HelloO3dRenderer::populate_command_list() {
     // Anything else (no CPU vertices, several batches, a world matrix) is drawn one by one as before.
     // OMSI_RAIL_MERGE=0 turns it off.
     static const bool s_rail_merge = [] {
-        const char* e = std::getenv("OMSI_RAIL_MERGE");
+        const char* e = omsi::safe_crt::env_cached("OMSI_RAIL_MERGE");
         return !(e && *e == '0');
     }();
     static std::vector<std::uint8_t> rail_merged; // (per chunk: drawn in a merged cell this frame)
@@ -3859,7 +3860,7 @@ void HelloO3dRenderer::populate_command_list() {
         cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const XMFLOAT4X4 keep_vp = d.view_proj_transposed_;
         const bool keep_has = d.has_view_proj_, keep_exact = d.view_exact;
-        static const bool mirror_main_vp = !d.mirror_views.empty() && std::getenv("FEDITOR_MIRROR_MAINVP") != nullptr; // (diagnostics)
+        static const bool mirror_main_vp = !d.mirror_views.empty() && omsi::safe_crt::env_cached("FEDITOR_MIRROR_MAINVP") != nullptr; // (diagnostics)
         if (!mirror_main_vp) {
             d.view_proj_transposed_ = mv.vp_t;
             d.view_exact = false; // (that eye is the window's)
@@ -3968,7 +3969,7 @@ void HelloO3dRenderer::populate_command_list() {
             const auto& c = d.mesh_chunks[i];
             if (!c.meta.visible || !c.vertex_buffer || c.screen_space || c.path_rail) continue;
             if (env && c.vehicle_self) continue;
-            static const bool mirror_all = std::getenv("FEDITOR_MIRROR_ALL") != nullptr; // (diagnostics)
+            static const bool mirror_all = omsi::safe_crt::env_cached("FEDITOR_MIRROR_ALL") != nullptr; // (diagnostics)
             const bool terrain = is_terrain_chunk(c);
             if (!mirror_all) {
                 float bmin[3], bmax[3];
@@ -4001,7 +4002,7 @@ void HelloO3dRenderer::populate_command_list() {
             }
             mlist.push_back(i);
           }
-        static const bool s_mirror_log = std::getenv("FEDITOR_MIRROR_LOG") != nullptr;
+        static const bool s_mirror_log = omsi::safe_crt::env_cached("FEDITOR_MIRROR_LOG") != nullptr;
         if (s_mirror_log) {
             static int s_ml = 0;
             if ((s_ml++ % 120) == 0) {

@@ -4,6 +4,7 @@
 // Water, rain and snow live in water.cpp; they share the root signature and constant layout from here.
 
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/hello_o3d_renderer.hpp"
 #include "gfx/dx12/common/dx12_common.hpp"
 #include "gfx/dx12/o3d/internal.hpp"
@@ -572,7 +573,7 @@ D3D12_GPU_VIRTUAL_ADDRESS sw_bind_common(HelloO3dRenderer::Impl& d, std::uint32_
     cb->shaft2[2] = e.shaft_plus ? 0.6f : 0.f;           // drift speed
     // OMSI_SHAFT_DEBUG=1: visibility. OMSI_SHAFT_PROBE=1 (with OMSI_SHAFT_DEBUG=1): depth probe.
     static const bool s_shaft_probe = [] {
-        const char* p = std::getenv("OMSI_SHAFT_PROBE");
+        const char* p = omsi::safe_crt::env_cached("OMSI_SHAFT_PROBE");
         return p && p[0] == '1';
     }();
     cb->shaft2[3] = e.shaft_debug ? (s_shaft_probe ? 2.f : 1.f) : 0.f;

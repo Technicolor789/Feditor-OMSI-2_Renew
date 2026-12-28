@@ -1,4 +1,5 @@
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/hello_o3d_renderer.hpp"
 
 #include "gfx/dx12/common/dx12_common.hpp"
@@ -78,7 +79,7 @@ void HelloO3dRenderer::pick_msaa_quality() {
     if (d.temporal.on) d.temporal.kind = static_cast<omsi::gfx::upscale::Kind>(way);
     if (d.temporal.on) return; // (it smooths the edges itself, and takes one sample a pixel)
     static const int env = [] {
-        const char* e = std::getenv("OMSI_MSAA");
+        const char* e = omsi::safe_crt::env_cached("OMSI_MSAA");
         return e && *e ? std::atoi(e) : 0;
     }();
     const unsigned want = static_cast<unsigned>((std::clamp)(env > 0 ? env : d.gfx.msaa, 1, 8));
@@ -215,7 +216,7 @@ void HelloO3dRenderer::set_world_view_proj(const float world_view_proj_transpose
 void HelloO3dRenderer::set_view_exact(const float view_rot_proj_transposed[16], const float eye_hi[3], const float eye_lo[3]) {
     if (!impl_ || !impl_->has_view_proj_ || !view_rot_proj_transposed || !eye_hi || !eye_lo) return;
     static const bool s_off = [] { // (OMSI_VIEW_EXACT=0: everything against the map's origin, as before)
-        const char* e = std::getenv("OMSI_VIEW_EXACT");
+        const char* e = omsi::safe_crt::env_cached("OMSI_VIEW_EXACT");
         return e && *e == '0';
     }();
     if (s_off) return;
@@ -411,7 +412,7 @@ void HelloO3dRenderer::set_dynamic_scale(float part) {
 void HelloO3dRenderer::create_scene_targets() {
     auto& d = *impl_;
     static const float s_env = [] {
-        const char* e = std::getenv("FEDITOR_RENDER_SCALE");
+        const char* e = omsi::safe_crt::env_cached("FEDITOR_RENDER_SCALE");
         return e && *e ? static_cast<float>(std::atof(e)) : 0.f;
     }();
     d.render_scale = d.look.ready_to_scale() ? (std::clamp)(s_env > 0.f ? s_env : d.gfx.render_scale, 0.25f, 2.f) : 1.f;

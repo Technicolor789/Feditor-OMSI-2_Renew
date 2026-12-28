@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "omsi/safe_crt.hpp"
 #include <objidl.h>
 #include <algorithm>
 using std::max;
@@ -41,8 +42,8 @@ struct Out {
 void make(Out& o) {
     const auto t0 = std::chrono::steady_clock::now();
     auto& p = o.c.p;
-    if (std::getenv("SIM_LOG")) p.quiet = false;
-    if (std::getenv("SIM_KIND")) p.kind = std::atoi(std::getenv("SIM_KIND")), p.ways_first = true;
+    if (omsi::safe_crt::env_cached("SIM_LOG")) p.quiet = false;
+    if (omsi::safe_crt::env_cached("SIM_KIND")) p.kind = std::atoi(omsi::safe_crt::env_cached("SIM_KIND")), p.ways_first = true;
     const SeenAt seen = [&o](V2d q) { return o.c.at(q); };
     const auto ways = p.ways; // (the map's streets: what it is judged by)
     if (!o.c.bgr.empty()) p.green_at = grass_on(seen, ways);
@@ -62,7 +63,7 @@ void make(Out& o) {
     }
     ring_as_streets(o.c.arms, {}, p, o.r, o.c.near_);
     bare_walks(o.c.arms, {}, p, o.r, o.c.near_);
-    if (!o.c.bgr.empty() && o.r.error.empty() && !std::getenv("SIM_PLAIN")) { // as Gen::fit_photo
+    if (!o.c.bgr.empty() && o.r.error.empty() && !omsi::safe_crt::env_cached("SIM_PLAIN")) { // as Gen::fit_photo
         auto f = fit_crossing(o.c.arms, {}, p, o.r, read_crossing(o.r.arms, seen, {}), [&, had = -1.0](const editor::JunctionResult& r, const editor::JunctionParams& q) mutable {
             editor::JunctionParams w;
             w.kind = q.kind, w.ways = ways;
@@ -102,7 +103,7 @@ int main(int argc, char** argv) {
             if (!load_case(dir, std::atoi(e.path().stem().string().c_str() + 1), o.c)) continue;
             const auto at = o.c.note.find(" at ");
             V2d q;
-            if (at == std::string::npos || std::sscanf(o.c.note.c_str() + at, " at %lf,%lf", &q.x, &q.y) != 2) continue;
+            if (at == std::string::npos || omsi::safe_crt::scan(o.c.note.c_str() + at, " at %lf,%lf", &q.x, &q.y) != 2) continue;
             if (std::fabs(q.x - mid.x) > span * 0.5 + 60 || std::fabs(q.y - mid.y) > span * 0.5 + 60) continue;
             make(o);
             v.push_back({q, std::move(o)});
@@ -254,7 +255,7 @@ int main(int argc, char** argv) {
     Gdiplus::GdiplusStartupInput in;
     Gdiplus::GdiplusStartup(&tok, &in, nullptr);
     {
-        const char* env = std::getenv("SIM_M");
+        const char* env = omsi::safe_crt::env_cached("SIM_M");
         const double span = env ? std::atof(env) : 90.0; // metres across a panel
         constexpr int S = 480, kCols = 2;
         const int rows = (static_cast<int>(v.size()) + kCols - 1) / kCols;

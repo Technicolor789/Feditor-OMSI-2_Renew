@@ -1,4 +1,5 @@
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include <functional>
 #include "gfx/dx12/dx12_texture.hpp"
 #include "gfx/dx12/gpu_slow.hpp"
@@ -279,7 +280,7 @@ void bury_dead_heaps() {
     }
 }
 bool env_off(const char* name) {
-    const char* e = std::getenv(name);
+    const char* e = omsi::safe_crt::env_cached(name);
     return e && *e == '0';
 }
 // (any thread) an empty texture waiting for its copy
@@ -462,7 +463,7 @@ int texture_shortage() {
     const TextureMemory m = texture_memory();
     if (m.budget_mb == 0) return 0;
     static const std::uint64_t s_test = [] { // (tests: as if Windows granted only so many MB)
-        const char* e = std::getenv("FEDITOR_TEX_GRANT");
+        const char* e = omsi::safe_crt::env_cached("FEDITOR_TEX_GRANT");
         return e ? static_cast<std::uint64_t>(std::strtoull(e, nullptr, 10)) : 0ull;
     }();
     const std::uint64_t pct = (m.used_mb - (std::min)(m.used_mb, m.free_mb)) * 100u / (s_test ? s_test : m.budget_mb);

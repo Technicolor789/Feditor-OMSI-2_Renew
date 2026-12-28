@@ -1,4 +1,5 @@
 #include "omsi/vehicle/tyre_mesh.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/gl/gl_dx12_hooks.hpp"
 #include <mutex>
 #include <chrono>
@@ -351,7 +352,7 @@ constexpr double kTexMs = 2.0; // a frame's share, behind a frame loop
 double tex_ms(HWND__* hwnd) { return hwnd && !IsWindowVisible(hwnd) ? 12.0 : kTexMs; }
 // The textures of what is created now may come later: the frame loop is running and pumps them.
 bool textures_may_wait(const HelloO3dRenderer::Impl& d) {
-    static const bool s_off = std::getenv("FEDITOR_TEX_SYNC") != nullptr;
+    static const bool s_off = omsi::safe_crt::env_cached("FEDITOR_TEX_SYNC") != nullptr;
     return !s_off && d.stand_in_slot != 0 && std::chrono::steady_clock::now() - d.late_pumped < std::chrono::seconds(2);
 }
 D3D12_CPU_DESCRIPTOR_HANDLE srv_cpu_of(const HelloO3dRenderer::Impl& d, const std::uint32_t slot) {

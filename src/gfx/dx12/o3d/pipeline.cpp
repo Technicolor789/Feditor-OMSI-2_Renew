@@ -1,4 +1,5 @@
 #include "gfx/dx12/hello_o3d_renderer.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "gfx/dx12/common/dx12_common.hpp"
 #include "gfx/dx12/o3d/internal.hpp"
@@ -310,7 +311,7 @@ bool HelloO3dRenderer::create_pipeline() {
 
     // (diagnostics: FEDITOR_HLSL_DIR = a folder with kShaderSource.hlsl / kShaderSourceAlpha.hlsl to try without a build)
     const auto src_of = [](const char* name, const char* own) {
-        if (const char* dir = std::getenv("FEDITOR_HLSL_DIR")) {
+        if (const char* dir = omsi::safe_crt::env_cached("FEDITOR_HLSL_DIR")) {
             std::ifstream f(std::filesystem::path(dir) / (std::string(name) + ".hlsl"), std::ios::binary);
             std::string s((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
             if (!s.empty()) return s;
@@ -320,7 +321,7 @@ bool HelloO3dRenderer::create_pipeline() {
     auto vs = compile_shader(kShaderSource, "vs_main", "vs_5_1");
     // (OMSI_PCF_GATHER=0: the shadow filter with its 9 separate taps, for A/B)
     static const char* const kPcfPrefix = [] {
-        const char* e = std::getenv("OMSI_PCF_GATHER");
+        const char* e = omsi::safe_crt::env_cached("OMSI_PCF_GATHER");
         return e && e[0] == '0' ? "#define PCF_TAPS9 1\n" : "";
     }();
     const std::string prefix = kPcfPrefix;
@@ -748,7 +749,7 @@ bool HelloO3dRenderer::create_pipeline() {
                  "CreateWireframePSO");
     }
     static const bool s_lite = [] { // (OMSI_LITE_SHADERS=0: the full pixel shaders for every draw)
-        const char* e = std::getenv("OMSI_LITE_SHADERS");
+        const char* e = omsi::safe_crt::env_cached("OMSI_LITE_SHADERS");
         return !(e && *e == '0');
     }();
     if (s_lite && !gl_) {
@@ -756,7 +757,7 @@ bool HelloO3dRenderer::create_pipeline() {
         make_lite_psos(d.device.Get(), d.root_signature.Get(), ps_src, ps_alpha_src, lite, d.lite_making);
         // Ajustes > Sombreado simple (on in the lowest quality): pixel shaders a fraction as long, for a PC without a real
         // graphics card or the processor drawing it all (WARP). FEDITOR_SIMPLE_SHADERS=0 / 1: never / always
-        const char* const e = std::getenv("FEDITOR_SIMPLE_SHADERS");
+        const char* const e = omsi::safe_crt::env_cached("FEDITOR_SIMPLE_SHADERS");
         const bool simple = e && *e ? *e != '0' : d.gfx.simple_shading;
         if (simple) {
             d.lite_simple_making = std::make_shared<Lite>();

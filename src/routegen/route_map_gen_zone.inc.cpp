@@ -388,7 +388,7 @@ static bool run_zone(Job& job) {
     for (int n = 1;; ++n) { // a name nothing has yet
         o.folder = "zona_" + std::to_string(n) + "_" + file_stem(path_utf8(req->map_dir.filename()), 20);
         const auto lib = "feditor_" + file_stem(o.folder, 32);
-        w.stage = o.omsi_root / "maps" / fs::u8path(o.folder);
+        w.stage = o.omsi_root / "maps" / omsi::safe_crt::u8_path(o.folder);
         w.lib = o.omsi_root / "Splines" / lib;
         w.sco = o.omsi_root / "Sceneryobjects" / lib;
         if (!fs::exists(w.stage, ec) && !fs::exists(w.lib, ec) && !fs::exists(w.sco, ec)) break;

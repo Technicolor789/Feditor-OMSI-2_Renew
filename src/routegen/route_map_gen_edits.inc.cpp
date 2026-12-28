@@ -257,7 +257,7 @@ std::string Gen::bus_of(const std::string& ref) const {
         const auto it = opt.edits.line_bus.find(k);
         if (it == opt.edits.line_bus.end() || it->second.empty()) continue;
         std::error_code ec;
-        if (fs::exists(opt.omsi_root / fs::u8path(plain(it->second)), ec)) return plain(it->second);
+        if (fs::exists(opt.omsi_root / omsi::safe_crt::u8_path(plain(it->second)), ec)) return plain(it->second);
         log::warn("routegen: the bus of line " + ref + " is not there: " + it->second);
     }
     return plain(opt.bus);

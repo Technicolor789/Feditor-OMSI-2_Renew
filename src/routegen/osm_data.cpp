@@ -1,4 +1,5 @@
 #include "routegen/osm_data.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "../../third_party/miniz/miniz.h"
 #include "omsi/http_client.hpp"
@@ -1224,7 +1225,7 @@ struct Zip {
 #ifdef _WIN32
         _wfopen_s(&f, p.c_str(), L"rb");
 #else
-        f = std::fopen(p.string().c_str(), "rb");
+        f = omsi::safe_crt::fopen(p.string().c_str(), "rb");
 #endif
         if (!f) return;
         file = f;

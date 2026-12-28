@@ -1,4 +1,5 @@
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/hello_o3d_renderer.hpp"
 
 #include "gfx/dx12/common/dx12_common.hpp"
@@ -51,7 +52,7 @@ struct SmaaInclude : public ID3DInclude {
 #if defined(_MSC_VER)
         if (fopen_s(&f, path.string().c_str(), "rb") != 0 || !f) return E_FAIL;
 #else
-        f = fopen(path.string().c_str(), "rb");
+        f = omsi::safe_crt::fopen(path.string().c_str(), "rb");
         if (!f) return E_FAIL;
 #endif
         fseek(f, 0, SEEK_END);

@@ -473,7 +473,7 @@ double Gen::judge_mouths(const MouthCase& m, const std::vector<double>& out, flo
 }
 
 void Gen::open_mouths(const std::function<void()>& make) {
-    if (std::getenv("OMSI_NO_MOUTHS")) return; // (A/B)
+    if (omsi::safe_crt::env_cached("OMSI_NO_MOUTHS")) return; // (A/B)
     constexpr double kBad = 25, kTry = 18, kFine = 10, kLost = 4, kNear = 20; // (kNear: the photo makes a few points' difference later on)
     const auto key_of = [](const Cluster& c) { return c.nodes.empty() ? std::int64_t{0} : *std::min_element(c.nodes.begin(), c.nodes.end()); };
     const auto look = [&](const std::set<std::int64_t>* only) { // every crossing as the network has it now (only: those with these keys)

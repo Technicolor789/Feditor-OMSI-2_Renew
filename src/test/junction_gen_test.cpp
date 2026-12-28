@@ -3,6 +3,7 @@
 // end of another junction path), ends on an outgoing lane's mouth (or the start of another), never on its own
 // arm, and the .sco it writes reads back with the same paths.
 #include "omsi/junction_gen.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/map_tile_layout.hpp"
 #include "omsi/sco_types.hpp"
 #include "omsi/crossing_height_deform.hpp"
@@ -415,7 +416,7 @@ int extra_checks(const editor::JunctionResult& r, const editor::JunctionParams& 
             covering(cx, cy, 0.02f, cov);
             for (const auto& [o, z] : cov)
                 if ((o->mat == 1 || o->mat == 2 || (o->mat == 3 && !(ring && prm.dome))) && z > cz - 0.01f) {
-                    if (!hidden++) { hx = cx; hy = cy; hk = q.kind; } if (std::getenv("HIDDBG")) std::printf("HID %.3f\n", z - cz);
+                    if (!hidden++) { hx = cx; hy = cy; hk = q.kind; } if (omsi::safe_crt::env_cached("HIDDBG")) std::printf("HID %.3f\n", z - cz);
                     break;
                 }
         }
@@ -614,7 +615,7 @@ int check(const char* name, const std::vector<map::SplineInst>& sps, const std::
     g_last_cx = r.cx;
     g_last_cy = r.cy;
     for (const auto& w : r.warnings) std::printf("  warn: %s\n", w.c_str());
-    if (std::getenv("JDBG") && std::strstr(name, std::getenv("JDBG"))) {
+    if (omsi::safe_crt::env_cached("JDBG") && std::strstr(name, omsi::safe_crt::env_cached("JDBG"))) {
         for (float y = -16.f; y <= 4.f; y += 1.f) {
             std::printf("  y%6.1f:", y);
             for (float x = -16.f; x <= 16.f; x += 2.f) {
@@ -954,7 +955,7 @@ int check(const char* name, const std::vector<map::SplineInst>& sps, const std::
     {
         // top-view dump for a plot: triangles (material, 3 x/y) and path polylines
         std::filesystem::create_directories(out_dir);
-        FILE* f = std::fopen((out_dir / (std::string(name) + "_dump.txt")).string().c_str(), "w");
+        FILE* f = omsi::safe_crt::fopen((out_dir / (std::string(name) + "_dump.txt")).string().c_str(), "w");
         if (f) {
             for (std::size_t mi = 0; mi < r.materials.size(); ++mi)
                 std::fprintf(f, "K %zu %s\n", mi, r.materials[mi].generated.empty() ? "-" : r.materials[mi].generated.c_str());
@@ -1238,7 +1239,7 @@ int grundorf_cases(const std::filesystem::path& root, const std::filesystem::pat
                         sp.position.y += dy;
                         un.push_back(sp);
                     }
-        const char* only = std::getenv("JCASE");
+        const char* only = omsi::safe_crt::env_cached("JCASE");
         if (un.size() == 2 && (!only || std::string("union").find(only) != std::string::npos)) {
             editor::JunctionParams p{};
             fails += check("union", un, root, p, out);
@@ -1252,7 +1253,7 @@ int grundorf_cases(const std::filesystem::path& root, const std::filesystem::pat
         if (const auto td = map::load_map_tile(dir / "tile_1_2.map", root))
             for (const auto& sp : td->splines)
                 if (sp.id == 8846 || sp.id == 8847 || sp.id == 8848) sm.push_back(sp);
-        const char* only = std::getenv("JCASE");
+        const char* only = omsi::safe_crt::env_cached("JCASE");
         if (sm.size() == 3)
             for (int kind = 0; kind < 2; ++kind) {
                 editor::JunctionParams p{};
@@ -1280,7 +1281,7 @@ int grundorf_cases(const std::filesystem::path& root, const std::filesystem::pat
         root / "Splines" / "Aachen" / "Halifaxstr.sli",
         root / "Splines" / "Aachen" / "Pariser_Ring.sli",
     };
-    const char* only = std::getenv("JCASE");
+    const char* only = omsi::safe_crt::env_cached("JCASE");
     int k = 0;
     for (const auto& sw : swaps) {
         ++k;
@@ -1580,7 +1581,7 @@ struct OrigObj {
 void write_orig_dump(const std::filesystem::path& out_dir, const std::string& name, const std::vector<map::SplineInst>& sps,
                      const std::vector<OrigObj>& objs, float cx, float cy, float radius) {
     std::filesystem::create_directories(out_dir);
-    FILE* f = std::fopen((out_dir / (name + "_dump.txt")).string().c_str(), "w");
+    FILE* f = omsi::safe_crt::fopen((out_dir / (name + "_dump.txt")).string().c_str(), "w");
     if (!f) return;
     std::fprintf(f, "K 0 -\n");
     auto in_r = [&](float x, float y) { return std::hypot(x - cx, y - cy) < radius; };
@@ -1690,8 +1691,8 @@ void write_orig_dump(const std::filesystem::path& out_dir, const std::string& na
 int signal_cases(const std::filesystem::path& root, const std::filesystem::path& out, const char* mapname) {
     const auto dir = root / "maps" / mapname;
     if (!std::filesystem::exists(dir)) return 0;
-    const int max_cases = std::getenv("JMAX") ? std::atoi(std::getenv("JMAX")) : 40;
-    const char* only = std::getenv("JCASE");
+    const int max_cases = omsi::safe_crt::env_cached("JMAX") ? std::atoi(omsi::safe_crt::env_cached("JMAX")) : 40;
+    const char* only = omsi::safe_crt::env_cached("JCASE");
     g_slope_checks = true;
     g_bend_max = 30.f;
     std::vector<map::SplineInst> world;
@@ -1714,7 +1715,7 @@ int signal_cases(const std::filesystem::path& root, const std::filesystem::path&
         const auto fn = ent.path().filename().string();
         int tx = 0, ty = 0;
         if (fn.rfind("tile_", 0) != 0 || ent.path().extension() != ".map") continue;
-        if (std::sscanf(fn.c_str(), "tile_%d_%d.map", &tx, &ty) != 2) continue;
+        if (omsi::safe_crt::scan(fn.c_str(), "tile_%d_%d.map", &tx, &ty) != 2) continue;
         const auto td = map::load_map_tile(ent.path(), root);
         if (!td) continue;
         ++ntiles;
@@ -1831,7 +1832,7 @@ int signal_cases(const std::filesystem::path& root, const std::filesystem::path&
             const auto e0 = spline::evaluate_spline(s, 0.f), e1 = spline::evaluate_spline(s, s.length);
             const float d0 = std::hypot(e0.x - cx, e0.y - cy), d1 = std::hypot(e1.x - cx, e1.y - cy);
             const float dn = (std::min)(d0, d1), df = (std::max)(d0, d1);
-            if (std::getenv("JSIGDBG") && dn < R + 15.f)
+            if (omsi::safe_crt::env_cached("JSIGDBG") && dn < R + 15.f)
                 std::printf("  cand %d %s L %.1f near %.1f far %.1f paths %zu car %d prof %zu onlyed %d\n", s.id, s.sli_path.filename().string().c_str(),
                             s.length, dn, df, def->paths.size(),
                             static_cast<int>(std::count_if(def->paths.begin(), def->paths.end(), [](const spline::SliPath& pa) { return pa.typ == 0; })),
@@ -1889,7 +1890,7 @@ int signal_cases(const std::filesystem::path& root, const std::filesystem::path&
             }
             sps.swap(keep);
         }
-        if (const char* flt = std::getenv("JSIGFILTER")) {
+        if (const char* flt = omsi::safe_crt::env_cached("JSIGFILTER")) {
             // (only the junctions of one road: a spline of it among the roads, by its .sli's name)
             std::string want = flt;
             for (auto& c : want) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -1955,7 +1956,7 @@ int signal_cases(const std::filesystem::path& root, const std::filesystem::path&
         prm.zebra_islands = true;
         prm.signals.enabled = true;
         prm.bus_paint = true;
-        if (const char* pk = std::getenv("JPOCKET")) // (an extra lane in on every road: 1 turn pockets, 2 metrobus exits)
+        if (const char* pk = omsi::safe_crt::env_cached("JPOCKET")) // (an extra lane in on every road: 1 turn pockets, 2 metrobus exits)
             for (const auto& s : sps) {
                 editor::JunctionArmOpt o{s.id};
                 o.pocket = std::atoi(pk);
@@ -1985,11 +1986,11 @@ int map_cases(const std::filesystem::path& root, const std::filesystem::path& ou
         if (fn.rfind("tile_", 0) == 0 && ent.path().extension() == ".map") tiles.push_back(ent.path());
     }
     std::sort(tiles.begin(), tiles.end());
-    const int max_cases = std::getenv("JMAX") ? std::atoi(std::getenv("JMAX")) : 40;
-    const std::size_t min_roads = std::getenv("JMIN") ? static_cast<std::size_t>(std::atoi(std::getenv("JMIN"))) : 3;
-    const char* only = std::getenv("JCASE");
+    const int max_cases = omsi::safe_crt::env_cached("JMAX") ? std::atoi(omsi::safe_crt::env_cached("JMAX")) : 40;
+    const std::size_t min_roads = omsi::safe_crt::env_cached("JMIN") ? static_cast<std::size_t>(std::atoi(omsi::safe_crt::env_cached("JMIN"))) : 3;
+    const char* only = omsi::safe_crt::env_cached("JCASE");
     // (how near a crossing object's path must end to a road's lane: some maps leave a gap of a few metres)
-    const float touch_tol = std::getenv("JTOL") ? static_cast<float>(std::atof(std::getenv("JTOL"))) : 0.35f;
+    const float touch_tol = omsi::safe_crt::env_cached("JTOL") ? static_cast<float>(std::atof(omsi::safe_crt::env_cached("JTOL"))) : 0.35f;
     std::set<std::string> seen;
     int fails = 0, idx = 0;
     std::vector<std::string> failed;
@@ -1998,7 +1999,7 @@ int map_cases(const std::filesystem::path& root, const std::filesystem::path& ou
     // the splines of every tile (a junction at a tile's edge meets roads of the tile beside it: 300 m apart)
     std::map<std::pair<int, int>, std::vector<map::SplineInst>> spl_cache;
     auto tile_xy = [](const std::filesystem::path& tp, int& x, int& y) {
-        return std::sscanf(tp.filename().string().c_str(), "tile_%d_%d.map", &x, &y) == 2;
+        return omsi::safe_crt::scan(tp.filename().string().c_str(), "tile_%d_%d.map", &x, &y) == 2;
     };
     auto splines_of = [&](int x, int y) -> const std::vector<map::SplineInst>& {
         const auto key = std::make_pair(x, y);
@@ -2089,7 +2090,7 @@ int map_cases(const std::filesystem::path& root, const std::filesystem::path& ou
                     }
                 }
             }
-            if (std::getenv("JDIAG") && car_ends > 0 && seen.size() < 30 && !seen.count(stem))
+            if (omsi::safe_crt::env_cached("JDIAG") && car_ends > 0 && seen.size() < 30 && !seen.count(stem))
                 std::printf("diag %s: car path ends %d, nearest lane end %.2f m, roads touched %zu\n", stem.c_str(), car_ends, near_best,
                             touched.size());
             if (touched.size() < min_roads) continue;
@@ -2114,7 +2115,7 @@ int map_cases(const std::filesystem::path& root, const std::filesystem::path& ou
             ++idx;
             std::vector<map::SplineInst> sps;
             for (const auto si : touched) sps.push_back(pool[si]);
-            if (const char* flt = std::getenv("JSIGFILTER")) {
+            if (const char* flt = omsi::safe_crt::env_cached("JSIGFILTER")) {
                 // (only the crossings of one road: a spline of it among the ones touched, by its .sli's name)
                 std::string want = flt;
                 for (auto& c : want) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -2148,7 +2149,7 @@ int map_cases(const std::filesystem::path& root, const std::filesystem::path& ou
             prm.yellow_kerbs = true;
             prm.zebra_islands = true;
             prm.bus_paint = true;
-            if (const char* pk = std::getenv("JPOCKET"))
+            if (const char* pk = omsi::safe_crt::env_cached("JPOCKET"))
                 for (const auto& s : sps) {
                     editor::JunctionArmOpt o{s.id};
                     o.pocket = std::atoi(pk);
@@ -2180,7 +2181,7 @@ int map_cases(const std::filesystem::path& root, const std::filesystem::path& ou
                 my /= static_cast<float>(touch_at.empty() ? 1 : touch_at.size());
                 write_orig_dump(out, base + "_orig", sps, oo, g_last_ok ? g_last_cx : mx, g_last_ok ? g_last_cy : my, 45.f);
             }
-            if (std::getenv("JRING") && !is_ring && sps.size() >= 4) {
+            if (omsi::safe_crt::env_cached("JRING") && !is_ring && sps.size() >= 4) {
                 editor::JunctionParams rp = prm;
                 rp.kind = 1;
                 const int f2 = check((base + "_ring").c_str(), sps, root, rp, out);
@@ -2235,7 +2236,7 @@ int steep_cases(const std::filesystem::path& root, const std::filesystem::path& 
         {"st_ring_5m", {0.f, 90.f, 180.f, 270.f}, {0.f, 2.5f, 5.f, 2.5f}, {-5.f, 0.f, 5.f, 0.f}, {0, 0, 0, 0}, 30.f, 1},
         {"st_ring_mix", {0.f, 100.f, 200.f, 290.f}, {1.f, 4.f, 0.f, 3.f}, {2.f, 5.f, -3.f, 4.f}, {1, 0, 1, 0}, 32.f, 1},
     };
-    const char* only = std::getenv("JCASE");
+    const char* only = omsi::safe_crt::env_cached("JCASE");
     int id = 7000;
     for (const auto& c : cs) {
         if (only && std::string(c.name).find(only) == std::string::npos) continue;
@@ -2283,7 +2284,7 @@ int lane_spline_cases(const std::filesystem::path& root, const std::filesystem::
         {"c02_lanes_x4_wide", {0.f, 90.f, 180.f, 270.f}, {2, 1, 2, 1}, 18.f},
         {"c03_lanes_t3", {0.f, 90.f, 270.f}, {2, 1, 2}, 16.f},
     };
-    const char* only = std::getenv("JCASE");
+    const char* only = omsi::safe_crt::env_cached("JCASE");
     int fails = 0, id = 8000;
     for (const auto& c : cs) {
         if (only && std::string(c.name).find(only) == std::string::npos) continue;
@@ -2516,7 +2517,7 @@ int ids_case(const std::filesystem::path& root, const std::filesystem::path& out
     }
     std::printf("found %zu of %zu splines\n", sps.size(), want.size());
     editor::JunctionParams prm{};
-    if (const char* mr = std::getenv("JMAIN"))
+    if (const char* mr = omsi::safe_crt::env_cached("JMAIN"))
         for (const char* p = mr; *p;) {
             prm.main_roads.push_back(std::atoi(p));
             while (*p && *p != ',') ++p;
@@ -2678,7 +2679,7 @@ int loose_lanes_case(const std::filesystem::path& root, const std::filesystem::p
 int main(int argc, char** argv) {
     const std::filesystem::path root = argc > 1 ? argv[1] : "F:/SteamLibrary/steamapps/common/OMSI 2";
     const std::filesystem::path out = argc > 2 ? argv[2] : std::filesystem::temp_directory_path() / "f4_junction_test";
-    if (const char* xd = std::getenv("XDUMP")) { // diagnostics: each part's bounds of a .x, as the editor loads it
+    if (const char* xd = omsi::safe_crt::env_cached("XDUMP")) { // diagnostics: each part's bounds of a .x, as the editor loads it
         const auto xf = omsi::xfile::load_x_file(xd);
         if (!xf) return 1;
         for (const auto& pt : xf->parts) {
@@ -2693,8 +2694,8 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (std::getenv("JGRUNDORF")) {
-        if (std::getenv("JDIR")) return direction_check(root, std::getenv("JDIR"));
+    if (omsi::safe_crt::env_cached("JGRUNDORF")) {
+        if (omsi::safe_crt::env_cached("JDIR")) return direction_check(root, omsi::safe_crt::env_cached("JDIR"));
         const int f = grundorf_cases(root, out);
         std::printf(f ? "FAILED %d\n" : "ALL OK\n", f);
         return f ? 1 : 0;
@@ -2703,38 +2704,38 @@ int main(int argc, char** argv) {
     const auto narrow = ss / "RQ_10,5_2spur_7,5m_Sidewalk.sli";
     const auto wide = ss / "RQ_20_4_spur_15m_Sidewalk.sli";
     int fails = 0;
-    if (std::getenv("JSTEEP")) {
+    if (omsi::safe_crt::env_cached("JSTEEP")) {
         const int f = steep_cases(root, out);
         std::printf(f ? "FAILED %d\n" : "ALL OK\n", f);
         return f ? 1 : 0;
     }
-    if (const char* mp = std::getenv("JSIGMAP")) {
+    if (const char* mp = omsi::safe_crt::env_cached("JSIGMAP")) {
         const int f = signal_cases(root, out, mp);
         std::printf(f ? "FAILED %d\n" : "ALL OK\n", f);
         return f ? 1 : 0;
     }
-    if (const char* ids = std::getenv("JIDS"); ids && std::getenv("JMAP")) return ids_case(root, out, std::getenv("JMAP"), ids);
-    if (const char* mp = std::getenv("JMAP")) {
+    if (const char* ids = omsi::safe_crt::env_cached("JIDS"); ids && omsi::safe_crt::env_cached("JMAP")) return ids_case(root, out, omsi::safe_crt::env_cached("JMAP"), ids);
+    if (const char* mp = omsi::safe_crt::env_cached("JMAP")) {
         const int f = map_cases(root, out, mp);
         std::printf(f ? "FAILED %d\n" : "ALL OK\n", f);
         return f ? 1 : 0;
     }
-    if (std::getenv("JLOOSE")) {
+    if (omsi::safe_crt::env_cached("JLOOSE")) {
         const int f = loose_lanes_case(root, out);
         std::printf(f ? "FAILED %d\n" : "ALL OK\n", f);
         return f ? 1 : 0;
     }
-    if (std::getenv("JLANES")) {
+    if (omsi::safe_crt::env_cached("JLANES")) {
         const int f = lane_spline_cases(root, out);
         std::printf(f ? "FAILED %d\n" : "ALL OK\n", f);
         return f ? 1 : 0;
     }
-    if (std::getenv("JPH")) {
+    if (omsi::safe_crt::env_cached("JPH")) {
         const int f = scenarios_photos(root, out);
         std::printf(f ? "FAILED %d\n" : "ALL OK\n", f);
         return f ? 1 : 0;
     }
-    if (std::getenv("J60")) {
+    if (omsi::safe_crt::env_cached("J60")) {
         const int f = scenarios60(root, out);
         std::printf(f ? "FAILED %d\n" : "ALL OK\n", f);
         return f ? 1 : 0;
@@ -3000,7 +3001,7 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        if (std::getenv("JBAIRES")) {
+        if (omsi::safe_crt::env_cached("JBAIRES")) {
             std::printf(fails ? "FAILED %d\n" : "ALL OK\n", fails);
             return fails ? 1 : 0;
         }

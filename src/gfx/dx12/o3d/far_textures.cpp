@@ -3,6 +3,7 @@
 // within kNear of the camera always shows its whole texture, and a road keeps it twice as far.
 // (Without shortage nothing is touched: the far levels cost memory, not time - the card reads the small ones there.)
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/o3d/internal.hpp"
 #include "gfx/dx12/dx12_helpers.hpp"
 
@@ -28,7 +29,7 @@ bool block_format(const DXGI_FORMAT f) {
 
 void HelloO3dRenderer::pump_far_textures() {
     static const bool s_on = [] {
-        const char* e = std::getenv("FEDITOR_TEX_FAR");
+        const char* e = omsi::safe_crt::env_cached("FEDITOR_TEX_FAR");
         return !(e && *e == '0');
     }();
     if (!s_on || gl_ || !impl_ || !impl_->device || !impl_->srv_heap || !impl_->fence || !impl_->queue) return;

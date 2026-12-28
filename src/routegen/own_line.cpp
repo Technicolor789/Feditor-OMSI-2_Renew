@@ -1,5 +1,6 @@
 // See own_line.hpp.
 #include "routegen/own_line.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "../../third_party/miniz/miniz.h"
 
@@ -519,7 +520,7 @@ FILE* open_file(const fs::path& p, bool write) {
     _wfopen_s(&f, p.c_str(), write ? L"wb" : L"rb");
     return f;
 #else
-    return std::fopen(p.string().c_str(), write ? "wb" : "rb");
+    return omsi::safe_crt::fopen(p.string().c_str(), write ? "wb" : "rb");
 #endif
 }
 } // namespace

@@ -1,4 +1,5 @@
 #include "omsi/spline_types.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "omsi/cfg_document.hpp"
 #include "omsi/logger.hpp"
@@ -76,7 +77,7 @@ std::atomic<std::uint64_t> g_text_hits{0};
 // text of a .sli is a few KB.
 bool slib_cache_enabled() {
     static const bool on = [] {
-        const char* e = std::getenv("OMSI_SLI_SLIB");
+        const char* e = omsi::safe_crt::env_cached("OMSI_SLI_SLIB");
         return e && e[0] == '1';
     }();
     return on;
@@ -84,7 +85,7 @@ bool slib_cache_enabled() {
 
 bool slib_stats_enabled() {
     static const bool on = [] {
-        const char* e = std::getenv("OMSI_SLI_STATS");
+        const char* e = omsi::safe_crt::env_cached("OMSI_SLI_STATS");
         return e && e[0] && e[0] != '0';
     }();
     return on;

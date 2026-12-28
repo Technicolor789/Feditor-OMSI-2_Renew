@@ -1,4 +1,5 @@
 #include "omsi/utf8_win32.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/map_scenery_script.hpp"
 
 #include "omsi/logger.hpp"
@@ -839,7 +840,7 @@ void MapSceneryScriptHost::tick_near(float dt_sec, float cam_x, float cam_y, flo
     }
     // Always advance all controllers (cycle clocks); only run OSC for near instances.
     for (auto& [_, ctl] : controllers_) advance_controller(ctl, dt_sec);
-    static const bool trace_tl_clock = std::getenv("OMSI_TRACE_TL_CLOCK") != nullptr;
+    static const bool trace_tl_clock = omsi::safe_crt::env_cached("OMSI_TRACE_TL_CLOCK") != nullptr;
     if (trace_tl_clock) {
         static double sim_sum = 0.0;
         static auto wall0 = std::chrono::steady_clock::now();

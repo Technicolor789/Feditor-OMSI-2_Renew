@@ -1,6 +1,7 @@
 // BeamNG parsers smoke/roundtrip test against a real install.
 // usage: bng_parse_test [install_root] [user_folder] [level]
 #include "beamng/bng_assets.hpp"
+#include "omsi/safe_crt.hpp"
 #include "beamng/bng_dae.hpp"
 #include "beamng/bng_roads.hpp"
 #include "beamng/bng_json.hpp"
@@ -18,8 +19,8 @@
 using namespace bng;
 
 int main(int argc, char** argv) {
-    std::filesystem::path root = argc > 1 ? std::filesystem::u8path(argv[1]) : find_beamng_install();
-    std::filesystem::path user = argc > 2 ? std::filesystem::u8path(argv[2]) : find_beamng_user_folder();
+    std::filesystem::path root = argc > 1 ? omsi::safe_crt::u8_path(argv[1]) : find_beamng_install();
+    std::filesystem::path user = argc > 2 ? omsi::safe_crt::u8_path(argv[2]) : find_beamng_user_folder();
     const std::string want = argc > 3 ? argv[3] : "gridmap_v2";
     std::printf("install=%s\nuser=%s\n", root.string().c_str(), user.string().c_str());
     int fails = 0;

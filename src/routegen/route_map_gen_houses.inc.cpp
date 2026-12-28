@@ -437,7 +437,7 @@ void Gen::plan_houses() {
     };
     // (OMSI_HOUSE_DUMP=<file>: every outline there is and what became of it, to look at over the photo)
     std::ofstream dump;
-    if (const char* f = std::getenv("OMSI_HOUSE_DUMP")) dump.open(f);
+    if (const char* f = omsi::safe_crt::env_cached("OMSI_HOUSE_DUMP")) dump.open(f);
     const auto tell = [&](const char* what, const std::vector<V2d>& p) {
         if (!dump) return;
         dump << what;

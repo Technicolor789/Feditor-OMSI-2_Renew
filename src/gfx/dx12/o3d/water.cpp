@@ -4,6 +4,7 @@
 // sun glint, body tint and distance fog from the weather preset.
 
 #include "gfx/dx12/hello_o3d_renderer.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/o3d/internal.hpp"
 #include "gfx/dx12/o3d/sky_weather.hpp"
 #include "gfx/dx12/dx12_helpers.hpp"
@@ -928,7 +929,7 @@ bool shaft_half_target(HelloO3dRenderer::Impl& d, std::uint32_t w, std::uint32_t
 // Full size with every sample shaded one by one: a diagnostic.
 bool shaft_full_size() {
     static const bool on = [] {
-        const char* e = std::getenv("OMSI_SHAFT_FULL");
+        const char* e = omsi::safe_crt::env_cached("OMSI_SHAFT_FULL");
         return e && e[0] == '1';
     }();
     return on;

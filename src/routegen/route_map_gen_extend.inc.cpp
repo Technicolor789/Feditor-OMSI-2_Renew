@@ -782,7 +782,7 @@ bool Gen::extend(const ExtendRequest& req, const Recipe& rec) {
         return false;
     };
     map_dir = req.map_dir;
-    lib_dir = opt.omsi_root / "Splines" / fs::u8path(rec.lib);
+    lib_dir = opt.omsi_root / "Splines" / omsi::safe_crt::u8_path(rec.lib);
     const fs::path cache = opt.cache_dir.empty() ? opt.omsi_root / ".feditor" / "osm" : opt.cache_dir;
     fr.set_origin(rec.lat, rec.lon);
     left_hand = rec.left_hand;
@@ -810,7 +810,7 @@ bool Gen::extend(const ExtendRequest& req, const Recipe& rec) {
     job.edit([&](Snapshot& s) { s.tiles_total = static_cast<int>(tiles.size()); });
     // its own folder for the houses and crossings
     {
-        const auto base = opt.omsi_root / "Sceneryobjects" / fs::u8path(rec.lib);
+        const auto base = opt.omsi_root / "Sceneryobjects" / omsi::safe_crt::u8_path(rec.lib);
         const std::string n = "mas_" + std::to_string(tiles[0].first) + "_" + std::to_string(tiles[0].second);
         fs::path d = base / n;
         for (int k = 2; fs::exists(d, ec); ++k) d = base / (n + "_" + std::to_string(k));

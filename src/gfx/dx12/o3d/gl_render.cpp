@@ -10,6 +10,7 @@
 // `render_scale` of the window, then stretched to the window; the UI (ImGui) is drawn at full resolution on top.
 
 #include "gfx/dx12/hello_o3d_renderer.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/common/dx12_common.hpp"
 #include "gfx/dx12/o3d/internal.hpp"
 #include "gfx/dx12/dx12_helpers.hpp"
@@ -340,14 +341,14 @@ bool HelloO3dRenderer::gl_initialize(HWND__* hwnd) {
         BindTexture(GL_TEXTURE_2D, 0);
     }
     GenQueries(4, g->queries);
-    if (const char* e = std::getenv("FEDITOR_RENDER_SCALE")) {
+    if (const char* e = omsi::safe_crt::env_cached("FEDITOR_RENDER_SCALE")) {
         const float s = static_cast<float>(std::atof(e));
         if (s > 0.f) {
             g->render_scale = (std::clamp)(s, 0.25f, 1.f);
             g->render_scale_auto = false;
         }
     }
-    if (const char* e = std::getenv("FEDITOR_GL_MSAA")) g->msaa = (std::clamp)(std::atoi(e), 0, 8);
+    if (const char* e = omsi::safe_crt::env_cached("FEDITOR_GL_MSAA")) g->msaa = (std::clamp)(std::atoi(e), 0, 8);
     gl_ = g;
     gl::mirror::set_enabled(true);
     omsi::log::info(std::string("GL backend ready: clip_control=") + (g->clip_control ? "1" : "0") +

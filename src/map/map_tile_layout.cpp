@@ -1,4 +1,5 @@
 #include "omsi/map_tile_layout.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -547,7 +548,7 @@ GridTileRect grid_tile_rect_at(const GlobalMap& global, const MapTileLayout& lay
     }
     if (global.world_coordinates || layout.map_world_coordinates) {
         if (layout.wc_nx > 0) {
-            const char* dbg_env = std::getenv("OMSI_TILE_DEBUG");
+            const char* dbg_env = omsi::safe_crt::env_cached("OMSI_TILE_DEBUG");
             if (dbg_env && (dbg_env[0] == '1' || dbg_env[0] == 'y' || dbg_env[0] == 'Y')) {
                 log::warn("TILE_DEBUG grid_tile_rect_at WC prefix MISS gx=" + std::to_string(grid_x) +
                           " gy=" + std::to_string(grid_y) + " -> slow path");
@@ -590,7 +591,7 @@ ActiveTileAtWorld grid_cell_at_world_xy(const GlobalMap& global, const MapTileLa
         layout.wc_nx > 0 && layout.wc_ny > 0) {
         GridTileRect rect{};
         if (wc_cell_from_world(layout, world_x, world_y, rect)) return active_tile_from_rect(layout, rect);
-        const char* dbg_env = std::getenv("OMSI_TILE_DEBUG");
+        const char* dbg_env = omsi::safe_crt::env_cached("OMSI_TILE_DEBUG");
         if (dbg_env && (dbg_env[0] == '1' || dbg_env[0] == 'y' || dbg_env[0] == 'Y')) {
             log::warn("TILE_DEBUG grid_cell_at_world_xy WC prefix scan miss wx=" + std::to_string(world_x) +
                       " wy=" + std::to_string(world_y));
