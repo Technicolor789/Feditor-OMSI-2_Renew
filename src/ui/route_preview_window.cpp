@@ -173,6 +173,29 @@ std::size_t segs_of(const rg::PreviewStreet& st) {
     return n < 2 ? 0 : (std::min)(n - 1, st.on.size());
 }
 
+// Renew crash guard (Lombardia 2026-12-28, SEH 0xC0000005 read
+// 0xFFFFFFFFFFFFFFFF at draw_canvas): the preview job swaps s.pv
+// asynchronously and refresh() resizes s.eff for the NEW preview, while
+// draw_canvas kept a reference to the OLD one. Indexing old streets with
+// new eff (or a freed preview) is the crash. Every eff access therefore
+// checks both sizes, and draw_canvas bails out for one frame on a swap.
+bool eff_ok(std::size_t street, std::size_t seg) {
+    const auto& s = ps();
+    return s.pv && omsi::tile_guard::index_ok(street, s.pv->streets.size(), s.eff.size()) && seg < s.eff[street].size();
+}
+omsi::tile_guard::Workload workload_now() {
+    const auto& s = ps();
+    omsi::tile_guard::Workload w;
+    w.tiles = s.tiles.size();
+    if (s.pv) {
+        w.streets = s.pv->streets.size();
+        w.crossings = static_cast<std::size_t>((std::max)(0, s.pv->crossings));
+        w.street_km = s.pv->street_km;
+        for (const auto& e : s.eff) w.edges += e.size();
+    }
+    return w;
+}
+
 TileXY tile_at(const rg::Preview& p, V2d q) {
     std::int32_t x = 0, y = 0;
     p.fr.tile_of(q, x, y);
@@ -312,7 +335,7 @@ void refresh() {
 std::uint8_t state_of(const EditSeg& q) {
     const auto& s = ps();
     const auto it = s.seg_at.find(q);
-    return it == s.seg_at.end() ? 0 : s.eff[it->second.street][it->second.seg];
+    return it == s.seg_at.end() || !eff_ok(it->second.street, it->second.seg) ? 0 : s.eff[it->second.street][it->second.seg];
 }
 
 // made, be it only its first metres
@@ -320,7 +343,7 @@ bool some_made(const EditSeg& q) {
     const auto& s = ps();
     if (state_of(q) & kGen) return true;
     const auto it = s.stub_at.find(q);
-    return it != s.stub_at.end() && (s.eff[it->second.street][it->second.seg] & kGen);
+    return it != s.stub_at.end() && eff_ok(it->second.street, it->second.seg) && (s.eff[it->second.street][it->second.seg] & kGen);
 }
 
 // on: made (the tile they lie on joins the map); off: not made
@@ -646,6 +669,7 @@ void draw_tiles(ImDrawList* dl, const View& v, V2d lo, V2d hi) {
 
 void draw_street(ImDrawList* dl, const View& v, std::size_t i, std::vector<ImVec2>& buf) {
     auto& s = ps();
+    if (!s.pv || !omsi::tile_guard::index_ok(i, s.pv->streets.size(), s.eff.size())) return;
     const auto& st = s.pv->streets[i];
     const auto& e = s.eff[i];
     const auto n = lanes_now(st);
@@ -722,11 +746,12 @@ Hit pick(const View& v, V2d m) {
     Hit h;
     double best = 1e18;
     const double slack = 7.0 / v.z;
-    for (std::size_t i = 0; i < s.pv->streets.size(); ++i) {
+    const std::size_t n_streets = (std::min)(s.pv->streets.size(), s.eff.size());
+    for (std::size_t i = 0; i < n_streets; ++i) {
         const auto& st = s.pv->streets[i];
         const double tol = slack + st.cls.half();
         if (m.x < st.lo.x - tol || m.y < st.lo.y - tol || m.x > st.hi.x + tol || m.y > st.hi.y + tol) continue;
-        for (std::size_t k = 0; k < s.eff[i].size(); ++k) {
+        for (std::size_t k = 0; k < s.eff[i].size() && k + 1 < st.pts.size(); ++k) {
             const bool made = (s.eff[i][k] & kGen) != 0;
             if (!visible_kind(st, made || (s.eff[i][k] & kDropped), v.z)) continue;
             const double w = st.path ? 1.0 : st.cls.road_half();
@@ -778,6 +803,7 @@ void legend(ImDrawList* dl, ImVec2 corner) { // corner: its bottom left
 
 void hover_tip(const Hit& h) {
     const auto& s = ps();
+    if (!eff_ok(h.street, h.seg)) return;
     const auto& st = s.pv->streets[h.street];
     const auto f = s.eff[h.street][h.seg];
     const auto n = lanes_now(st);
@@ -814,7 +840,8 @@ void draw_canvas(ImVec2 size) {
         dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2((p0.x + p1.x - ts.x) * 0.5f, (p0.y + p1.y - ts.y) * 0.5f), col(e.empty() ? theme::muted : theme::danger), t.c_str(), nullptr, wrap);
         return;
     }
-    const auto& p = *s.pv;
+    const auto pv_hold = s.pv; // keep the preview alive for the whole frame
+    const auto& p = *pv_hold;
     if (!s.fitted) fit(), s.fitted = true;
     ImGuiIO& io = ImGui::GetIO();
     View v{ImVec2((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f), s.vx, s.vy, s.z};
@@ -879,7 +906,7 @@ void draw_canvas(ImVec2 size) {
     } else if (s.tool == 2) {
         if (ImGui::IsMouseDown(0) && act && h.ok) {
             const auto q = seg_of(h);
-            const auto f = s.eff[h.street][h.seg];
+            const auto f = eff_ok(h.street, h.seg) ? s.eff[h.street][h.seg] : std::uint8_t{0};
             if ((f & kGen) && may_have_houses(p.streets[h.street])) {
                 const bool begin = !s.painting;
                 if (begin) s.painting = true, s.paint_houses = (f & kNoHouse) != 0;
@@ -893,24 +920,35 @@ void draw_canvas(ImVec2 size) {
         }
     }
     if (s.painting && !ImGui::IsMouseDown(0)) s.painting = false;
-    if (rclick && h.ok && !s.until) set_made({seg_of(h)}, !(s.eff[h.street][h.seg] & kGen));
+    if (rclick && h.ok && eff_ok(h.street, h.seg)) set_made({seg_of(h)}, !(s.eff[h.street][h.seg] & kGen));
     refresh();
+    if (s.pv != pv_hold) { // preview swapped mid-frame: redraw next frame, never mix old streets with new eff
+        omsi::log::info("FEDITOR-RENEW preview swapped mid-frame streets_old=" + std::to_string(p.streets.size()) +
+                        " streets_new=" + std::to_string(s.pv ? s.pv->streets.size() : 0) + " eff=" + std::to_string(s.eff.size()) +
+                        " tiles=" + std::to_string(s.tiles.size()) + " (frame skipped, anti-crash)");
+        return;
+    }
 
     dl->PushClipRect(p0, p1, true);
     draw_tiles(dl, v, lo, hi);
     static std::vector<ImVec2> buf;
     const double rim = 30;
     const auto in_view = [&](const rg::PreviewStreet& st) { return st.hi.x > lo.x - rim && st.lo.x < hi.x + rim && st.hi.y > lo.y - rim && st.lo.y < hi.y + rim; };
-    // the ones not made first, then small to big
+    // the ones not made first, then small to big; bounded by BOTH sizes and
+    // classified once (6051 streets x 3 passes of any_of hurt small GPUs/CPUs)
+    const std::size_t n_draw = (std::min)(p.streets.size(), s.eff.size());
+    static std::vector<std::int8_t> when_of;
+    when_of.assign(n_draw, -1);
+    for (std::size_t i = 0; i < n_draw; ++i) {
+        const auto& st = p.streets[i];
+        if (!in_view(st)) continue;
+        const bool any = std::any_of(s.eff[i].begin(), s.eff[i].end(), [](std::uint8_t f) { return (f & (kGen | kDropped)) != 0; });
+        if (!visible_kind(st, any, v.z)) continue;
+        when_of[i] = static_cast<std::int8_t>(!any ? 0 : st.cls.rank >= 2 || st.path ? 2 : 1);
+    }
     for (int pass = 0; pass < 3; ++pass)
-        for (std::size_t i = 0; i < p.streets.size(); ++i) {
-            const auto& st = p.streets[i];
-            if (!in_view(st)) continue;
-            const bool any = std::any_of(s.eff[i].begin(), s.eff[i].end(), [](std::uint8_t f) { return (f & (kGen | kDropped)) != 0; });
-            const int when = !any ? 0 : st.cls.rank >= 2 || st.path ? 2 : 1;
-            if (when != pass || !visible_kind(st, any, v.z)) continue;
-            draw_street(dl, v, i, buf);
-        }
+        for (std::size_t i = 0; i < n_draw; ++i)
+            if (when_of[i] == pass) draw_street(dl, v, i, buf);
     // other lines there
     for (const auto& l : p.nearby) {
         const bool lit = l.ref == s.ai_hover;
@@ -1491,9 +1529,10 @@ void draw_right_street() {
 void close(bool generate) {
     auto& s = ps();
     if (generate) {
-        const auto guard = omsi::tile_guard::evaluate(s.tiles.size());
+        const auto work = workload_now();
+        const auto guard = omsi::tile_guard::evaluate_workload(work);
         if (!s.pv || !guard.allowed_single_shot) {
-            if (s.pv) omsi::log::warn(omsi::tile_guard::checkpoint_line(s.tiles.size(), 0) + " BLOCCATO " + guard.message_it);
+            if (s.pv) omsi::log::warn(omsi::tile_guard::checkpoint_line(work, 0) + " BLOCCATO " + guard.message_it);
             return; // stay in preview: reduce radius / choose one line
         }
     }
@@ -1502,7 +1541,7 @@ void close(bool generate) {
     if (generate) {
         // Renew anti-crash checkpoint: if generation dies, the log says how
         // many tiles/phases were planned and to resume from the last phase.
-        omsi::log::info(omsi::tile_guard::checkpoint_line(s.tiles.size(), 0));
+        omsi::log::info(omsi::tile_guard::checkpoint_line(workload_now(), 0) + " generate=start");
         rg::Options go = s.opt;
         if (go.max_tiles <= 0 || go.max_tiles > static_cast<int>(omsi::tile_guard::kBlockTiles))
             go.max_tiles = static_cast<int>(omsi::tile_guard::kBlockTiles); // anti-crash cap
@@ -1536,13 +1575,13 @@ void draw_bottom(float w) {
         std::snprintf(t, sizeof(t), tr_lit("%d tiles · %.1f km de calles · %d cruces"), static_cast<int>(s.tiles.size()), s.pv->street_km, s.pv->crossings);
         a = t;
     }
-    const auto guard = omsi::tile_guard::evaluate(s.tiles.size());
+    const auto work = workload_now();
+    const auto guard = omsi::tile_guard::evaluate_workload(work);
     if (s.pv && s.guard_logged_tiles != s.tiles.size()) {
         s.guard_logged_tiles = s.tiles.size();
-        if (!guard.allowed_single_shot || s.tiles.size() > omsi::tile_guard::kSafeTiles)
-            omsi::log::warn(omsi::tile_guard::checkpoint_line(s.tiles.size(), 0) + " " + guard.message_it);
+        omsi::log::info(omsi::tile_guard::checkpoint_line(work, 0) + " preview=ready " + guard.message_it);
     }
-    if (b.empty() && s.pv && s.tiles.size() > 150) {
+    if (b.empty() && s.pv && (s.tiles.size() > 150 || !guard.allowed_single_shot)) {
         b = guard.message_it;
         if (s.tiles.size() > omsi::tile_guard::kSafeTiles)
             b += " Fasi da 100 tile: " + std::to_string(guard.phases) + ".";
