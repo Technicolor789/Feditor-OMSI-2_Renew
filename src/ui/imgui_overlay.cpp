@@ -692,9 +692,12 @@ void apply_editor_theme() {
     c[ImGuiCol_ResizeGripActive] = theme::rgb(theme::accent);
     c[ImGuiCol_Tab] = theme::rgb(theme::mantle);
     c[ImGuiCol_TabHovered] = theme::rgb(theme::accent, 0.45f);
+#if IMGUI_VERSION_NUM < 19100
+    // Pre-1.91 names; renamed to TabSelected/TabDimmed/TabDimmedSelected below.
     c[ImGuiCol_TabActive] = theme::rgb(theme::surface);
     c[ImGuiCol_TabUnfocused] = theme::rgb(theme::crust);
     c[ImGuiCol_TabUnfocusedActive] = theme::rgb(theme::mantle);
+#endif
     c[ImGuiCol_PlotLines] = theme::rgb(theme::info);
     c[ImGuiCol_PlotLinesHovered] = theme::rgb(theme::accent_hi);
     c[ImGuiCol_PlotHistogram] = theme::rgb(theme::accent);
@@ -712,11 +715,13 @@ void apply_editor_theme() {
     c[ImGuiCol_ModalWindowDimBg] = theme::rgb(theme::crust, 0.60f);
     // colours added by ImGui 1.9x (left at their blue defaults before: the checked boxes were blue)
     c[ImGuiCol_CheckboxSelectedBg] = theme::rgb(theme::accent, 0.26f);
+#if IMGUI_VERSION_NUM >= 19100
     c[ImGuiCol_TabSelected] = theme::rgb(theme::surface);
     c[ImGuiCol_TabSelectedOverline] = theme::rgb(theme::accent);
     c[ImGuiCol_TabDimmed] = theme::rgb(theme::crust);
     c[ImGuiCol_TabDimmedSelected] = theme::rgb(theme::mantle);
     c[ImGuiCol_TabDimmedSelectedOverline] = theme::rgb(theme::accent, 0.45f);
+#endif
     c[ImGuiCol_NavCursor] = theme::rgb(theme::accent);
     c[ImGuiCol_TextLink] = theme::rgb(theme::info);
     c[ImGuiCol_TreeLines] = theme::rgb(theme::line);
