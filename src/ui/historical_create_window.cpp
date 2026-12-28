@@ -160,6 +160,22 @@ void draw_historical_create() {
             ImGui::SetClipboardText(queries.c_str());
             s.status = "Query copiate: incollale nel motore di ricerca.";
         }
+        ImGui::SeparatorText("GTFS via internet (aggiornato)");
+        ImGui::TextWrapped("GTFS ufficiale di oggi = dati di oggi, mai rietichettato come anno storico. Verde solo se il periodo nel feed copre l'anno; per anni passati serve versione archiviata con periodo provato. Download/cache/validazione: tools/gtfs_sources.py");
+        if (ImGui::SmallButton("Feed Autolinee Toscane (CC-BY-4.0)"))
+            open_url("https://regionetoscana.smartregion.toscana.it/mobility/artifacts/gtfs");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Catalogo Mobility Database"))
+            open_url("https://mobilitydatabase.org/");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Archivio Transitland Toscana"))
+            open_url("https://www.transit.land/data/feeds/f-s-lineeregionali");
+        if (ImGui::Button("Copia comando GTFS per questa città/anno", ImVec2(-1.f, 30.f))) {
+            const std::string cmd = "python tools/gtfs_sources.py list --city " + std::string(s.city) +
+                "\npython tools/gtfs_sources.py get at-toscana --year " + std::to_string(s.year) + "\n";
+            ImGui::SetClipboardText(cmd.c_str());
+            s.status = "Comando GTFS copiato: incollalo nel terminale, nella cartella Feditor.";
+        }
         ImGui::Separator();
         ImGui::TextWrapped("Mappa reale: strade, case/strutture, fermate OSM (© OpenStreetMap contributors, ODbL). Anti-crash: sopra 1600 tile generazione bloccata, fasi da 100 tile.");
         if (ImGui::Button("Genera mappa reale da una linea (OSM oggi)", ImVec2(-1.f, 32.f))) {
