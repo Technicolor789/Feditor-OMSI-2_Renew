@@ -1,4 +1,5 @@
 #include "omsi/vfs_overlay.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/fs_cow.hpp"
 #include "editor_ground.hpp"
 
@@ -353,7 +354,7 @@ std::optional<LocalTerrainTile> build_local_terrain_tile(const std::filesystem::
     }
 
     static const bool terrain_verbose = [] {
-        const char* e = std::getenv("OMSI_TERRAIN_VERBOSE");
+        const char* e = omsi::safe_crt::env_cached("OMSI_TERRAIN_VERBOSE");
         return e && e[0] && e[0] != '0';
     }();
     if (terrain_verbose) {

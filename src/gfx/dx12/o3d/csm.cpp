@@ -1,4 +1,5 @@
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/hello_o3d_renderer.hpp"
 #include "gfx/dx12/common/dx12_common.hpp"
 #include "gfx/dx12/o3d/internal.hpp"
@@ -287,7 +288,7 @@ bool chunk_can_cast_shadow(const GpuMeshChunk& chunk) {
     }
     // (test switch OMSI_CSM_SKIP=trees,terrain,objects: which kind of caster costs the cascades what)
     static const int s_skip = [] {
-        const char* e = std::getenv("OMSI_CSM_SKIP");
+        const char* e = omsi::safe_crt::env_cached("OMSI_CSM_SKIP");
         if (!e) return 0;
         const std::string v(e);
         return (v.find("trees") != std::string::npos ? 1 : 0) | (v.find("terrain") != std::string::npos ? 2 : 0) |
@@ -662,7 +663,7 @@ void render_csm_pass(HelloO3dRenderer::Impl& d, ID3D12GraphicsCommandList* cmd, 
     // the camera turning, on every one of its turns. So that a turn does not ask for a new caster each frame, a
     // redraw also takes in those a little outside the view. OMSI_CSM_REUSE=0: redraw on every change of the set.
     static const bool s_reuse = [] {
-        const char* e = std::getenv("OMSI_CSM_REUSE");
+        const char* e = omsi::safe_crt::env_cached("OMSI_CSM_REUSE");
         return !(e && *e == '0');
     }();
     static thread_local std::vector<ShadowCaster> casters;
@@ -788,7 +789,7 @@ void render_csm_pass(HelloO3dRenderer::Impl& d, ID3D12GraphicsCommandList* cmd, 
         using RI = HelloO3dRenderer::Impl;
         const RI::CullHot* const hot = d.cull_hot.size() == n_chunks ? d.cull_hot.data() : nullptr;
         static const bool s_memo = [] {
-            const char* e = std::getenv("OMSI_CSM_MEMO");
+            const char* e = omsi::safe_crt::env_cached("OMSI_CSM_MEMO");
             return !(e && *e == '0');
         }();
         RI::CsmMemo* const memo = s_memo && hot && d.csm_memo.size() == n_chunks ? d.csm_memo.data() : nullptr;
@@ -833,7 +834,7 @@ void render_csm_pass(HelloO3dRenderer::Impl& d, ID3D12GraphicsCommandList* cmd, 
     // again, with the casters that reach them: a bus and a few cars on the move are a tenth of the slice, and the trees
     // and houses round them (most of the cost) stay as they were drawn. OMSI_CSM_PARTS=0: the whole slice, as before.
     static const bool s_parts = [] {
-        const char* e = std::getenv("OMSI_CSM_PARTS");
+        const char* e = omsi::safe_crt::env_cached("OMSI_CSM_PARTS");
         return !(e && *e == '0');
     }();
     static thread_local std::vector<CsmRect> parts[HelloO3dRenderer::Impl::kCsmCascades];
@@ -942,7 +943,7 @@ void render_csm_pass(HelloO3dRenderer::Impl& d, ID3D12GraphicsCommandList* cmd, 
             const XMMATRIX light_vp = DirectX::XMMatrixTranspose(DirectX::XMLoadFloat4x4(&light_vp_t));
 
             static const bool s_merge = [] {
-                const char* e = std::getenv("OMSI_CSM_MERGE");
+                const char* e = omsi::safe_crt::env_cached("OMSI_CSM_MERGE");
                 return !(e && *e == '0');
             }();
             static thread_local std::vector<PlainCaster> plain;

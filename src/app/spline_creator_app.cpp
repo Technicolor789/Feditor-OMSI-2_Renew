@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include "omsi/safe_crt.hpp"
 #include <commctrl.h>
 #include <shellapi.h>
 
@@ -207,7 +208,7 @@ SplineCreatorLaunchResult launch_python_spline_creator(const SplineCreatorCli& c
         std::string line;
         if (in && std::getline(in, line) && !line.empty()) {
             while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
-            r.saved_path = std::filesystem::u8path(line);
+            r.saved_path = omsi::safe_crt::u8_path(line);
         }
     }
     log::info("spline creator python done saved=" + r.saved_path.string());

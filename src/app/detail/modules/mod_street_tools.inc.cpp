@@ -1717,10 +1717,10 @@
         static bool walked = false;
         if (!walked && glfwGetTime() > 25.0) {
             walked = true;
-            if (const char* v = std::getenv("OMSI_TEST_WALK")) {
+            if (const char* v = omsi::safe_crt::env_cached("OMSI_TEST_WALK")) {
                 std::istringstream in(v);
                 for (std::string one; std::getline(in, one, ';');)
-                    if (std::sscanf(one.c_str(), "%f:%f:%f:%f:%d", &st.walk_o.ax, &st.walk_o.ay, &st.walk_o.bx, &st.walk_o.by, &st.walk_o.kind) == 5) {
+                    if (omsi::safe_crt::scan(one.c_str(), "%f:%f:%f:%f:%d", &st.walk_o.ax, &st.walk_o.ay, &st.walk_o.bx, &st.walk_o.by, &st.walk_o.kind) == 5) {
                         if (st.walk_o.kind < 100) st_walk();
                         else { // 100 + what, as the panel would
                             st.sym.what = st.walk_o.kind - 100, st.sym.text = st.sym.what == 1 ? "40" : st.sym.what == 29 ? "^ CENTRO/> PLAYA" : "SLOW";

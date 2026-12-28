@@ -1,4 +1,5 @@
 #include "app/map_editor_math.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "omsi/map_attachment.hpp"
 #include "omsi/logger.hpp"
@@ -72,7 +73,7 @@ XMMATRIX sco_world_matrix(const map::MapObjectInst& obj, const o3d::MappedO3D* m
 
 bool sco_path_debug_enabled() {
     static const bool on = [] {
-        const char* e = std::getenv("OMSI_PATH_DEBUG");
+        const char* e = omsi::safe_crt::env_cached("OMSI_PATH_DEBUG");
         if (!e || !e[0]) return false;
         return e[0] == '1' || e[0] == 'y' || e[0] == 'Y' || e[0] == 't' || e[0] == 'T';
     }();

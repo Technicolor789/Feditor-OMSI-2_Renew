@@ -41,7 +41,7 @@
     // What streaming may take of a picture once the window is on the screen, in ms (OMSI_STREAM_MS): 2, whatever is being
     // brought in. Before that the map is being opened and the load governor's bigger bites are in order.
     const double stream_ms = [] {
-        const char* e = std::getenv("OMSI_STREAM_MS");
+        const char* e = omsi::safe_crt::env_cached("OMSI_STREAM_MS");
         const double v = e && *e ? std::atof(e) : 0.0;
         return v >= 0.5 && v <= 30.0 ? v : 2.0;
     }();
@@ -606,8 +606,8 @@
                     if (seen.insert(k).second) slis.push_back(in.inst.sli_path);
                 }
                 std::sort(slis.begin(), slis.end());
-                const char* hdd_env = std::getenv("OMSI_HDD_LOAD");
-                if (!hdd_env || !hdd_env[0]) hdd_env = std::getenv("OMSI_LOAD_HDD");
+                const char* hdd_env = omsi::safe_crt::env_cached("OMSI_HDD_LOAD");
+                if (!hdd_env || !hdd_env[0]) hdd_env = omsi::safe_crt::env_cached("OMSI_LOAD_HDD");
                 const bool hdd = hdd_env && hdd_env[0] && hdd_env[0] != '0';
                 if (hdd || slis.size() <= 1) {
                     for (const auto& p : slis) (void)spline::load_sli_shared(p);
@@ -708,8 +708,8 @@
             // (in the order they were given: the loader puts the tiles round the focus first)
             std::vector<std::size_t> idx(jobs.size());
             for (std::size_t i = 0; i < idx.size(); ++i) idx[i] = i;
-            const char* hdd_env = std::getenv("OMSI_HDD_LOAD");
-            if (!hdd_env || !hdd_env[0]) hdd_env = std::getenv("OMSI_LOAD_HDD");
+            const char* hdd_env = omsi::safe_crt::env_cached("OMSI_HDD_LOAD");
+            if (!hdd_env || !hdd_env[0]) hdd_env = omsi::safe_crt::env_cached("OMSI_LOAD_HDD");
             const bool hdd = hdd_env && hdd_env[0] && hdd_env[0] != '0';
             // Publish each finished tile immediately so the main thread can GPU-upload while
             // the rest still build (pipeline). Never nest JobSystem::parallel_for here.

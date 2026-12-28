@@ -1,4 +1,5 @@
 #include "beamng/bng_vfs.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "beamng/bng_json.hpp"
 
@@ -513,7 +514,7 @@ std::optional<std::string> Vfs::read_text(std::string_view path) const {
 std::filesystem::path Vfs::loose_path(std::string_view path) const {
     const VfsEntry* e = entry(path);
     if (!e || e->mount >= mounts_.size() || zips_[e->mount]) return {};
-    return folder_roots_[e->mount] / std::filesystem::u8path(e->loose_rel);
+    return folder_roots_[e->mount] / omsi::safe_crt::u8_path(e->loose_rel);
 }
 
 std::vector<std::string> Vfs::list(std::string_view dir_prefix, std::string_view suffix) const {
@@ -631,7 +632,7 @@ std::filesystem::path find_beamng_install() {
                 if (p[i] == '\\' && i + 1 < p.size() && p[i + 1] == '\\') ++i;
                 q.push_back(p[i]);
             }
-            libs.push_back(std::filesystem::u8path(q));
+            libs.push_back(omsi::safe_crt::u8_path(q));
         }
     }
 #endif
@@ -662,7 +663,7 @@ std::filesystem::path find_beamng_user_folder() {
         std::string v = line.substr(eq + 1);
         while (!v.empty() && (v.front() == ' ' || v.front() == '"')) v.erase(v.begin());
         while (!v.empty() && (v.back() == ' ' || v.back() == '"' || v.back() == '\r')) v.pop_back();
-        if (!v.empty()) folder = std::filesystem::u8path(v);
+        if (!v.empty()) folder = omsi::safe_crt::u8_path(v);
     }
     if (std::filesystem::is_directory(folder / "current", ec)) return folder / "current";
     return folder;

@@ -200,10 +200,6 @@
     // mouse look kept as an offset from the camera's base direction (rides with the bus)
     float bus_cam_look_dth = 0.f, bus_cam_look_dph = 0.f, bus_cam_last_th = 0.f, bus_cam_last_ph = 0.f;
     float bus_cam_zoom = 1.f; // cab view zoom (mouse wheel), times the camera's own field of view
-    bool bus_f1_was = false;
-    bool bus_f2_was = false;
-    bool bus_f3_was = false;
-    bool bus_f4_was = false;
     omsi::inputs::VehicleInputBindings bus_inputs{};
     if (!cfg.omsi_root.empty()) bus_inputs.load_from_omsi_root(cfg.omsi_root);
     // the view keys of Inputs/keyboard.cfg (OMSI / openOMSI): F1 driver, F2 passenger, F3 outside, F4 map (free),
@@ -216,7 +212,7 @@
     auto oo_ready = [&]() -> bool {
         if (oo_state != 0) return oo_state > 0;
         oo_state = -1;
-        if (const char* e = std::getenv("OMSI_CPP_BUS"); e && *e == '1') {
+        if (const char* e = omsi::safe_crt::env_cached("OMSI_CPP_BUS"); e && *e == '1') {
             log::info("omsi bus: OMSI_CPP_BUS=1, using the C++ vehicle runtime");
             return false;
         }
@@ -364,7 +360,7 @@
             char pbuf[1024];
             int first = 0, count = 0;
             if (!oo_section_info(ob, s, pbuf, sizeof(pbuf), &first, &count)) continue;
-            Part* sp = add_part(std::filesystem::u8path(pbuf));
+            Part* sp = add_part(omsi::safe_crt::u8_path(pbuf));
             for (int i = first; i < first + count && i < n; ++i) part_of[static_cast<std::size_t>(i)] = sp;
         }
         auto low = [](std::string s) {
@@ -373,7 +369,7 @@
         };
         char buf[1024];
         for (int i = 0; i < n; ++i) {
-            if (std::getenv("FEDITOR_BUSPREV_LOG")) {
+            if (omsi::safe_crt::env_cached("FEDITOR_BUSPREV_LOG")) {
                 char dbg[1024]{};
                 (void)oo_mesh_file(ob, i, dbg, sizeof(dbg));
                 log::info(std::string("[busprev] ") + std::to_string(i) + " vis=" + std::to_string(oo_mesh_visible(ob, i)) +
@@ -382,7 +378,7 @@
             if (i % 16 == 0 && !step(0.92f + 0.08f * static_cast<float>(i) / static_cast<float>(n))) return false;
             if (oo_mesh_file(ob, i, buf, sizeof(buf)) == 0) continue;
             ui::BusPreviewMesh m;
-            m.o3d = std::filesystem::u8path(buf);
+            m.o3d = omsi::safe_crt::u8_path(buf);
             Part* part = part_of[static_cast<std::size_t>(i)];
             if (part) {
                 // (a hidden one takes its entry too: the next mesh of the same file has the next)
@@ -419,9 +415,9 @@
                     q = eol + 1;
                     const auto tab = line.find('\t');
                     if (tab == std::string::npos || tab == 0 || tab + 1 >= line.size()) continue;
-                    std::filesystem::path file = std::filesystem::u8path(line.substr(tab + 1));
+                    std::filesystem::path file = omsi::safe_crt::u8_path(line.substr(tab + 1));
                     if (file.is_relative() && part) file = part->model.cfg_path.parent_path().parent_path() / "Texture" / file;
-                    m.paint.emplace_back(low(std::filesystem::u8path(line.substr(0, tab)).filename().string()), file);
+                    m.paint.emplace_back(low(omsi::safe_crt::u8_path(line.substr(0, tab)).filename().string()), file);
                 }
             }
             out.push_back(std::move(m));
@@ -601,7 +597,7 @@
         float reach = 0.f; // farthest face corner from the object origin (m, XY)
     };
     // FEDITOR_AI_SYNC=1: the AI traffic's and the parked cars' one-off work on the main thread as before (to compare)
-    static const bool ai_old_way = std::getenv("FEDITOR_AI_SYNC") != nullptr;
+    static const bool ai_old_way = omsi::safe_crt::env_cached("FEDITOR_AI_SYNC") != nullptr;
     std::unordered_map<std::wstring, std::shared_ptr<const SurfaceShape>> surface_shapes;
     // (nothing of the editor's in here: it runs on a worker)
     const auto surface_shape_build = [](const std::filesystem::path& sco_path,
@@ -685,7 +681,7 @@
     std::vector<SurfaceInst> bus_surfaces;
     std::unordered_map<std::int64_t, std::vector<std::uint32_t>> surface_cells;
     std::uint32_t surface_gen = 1; // bumped when the set changes: the ground caches start again
-    std::size_t surface_sig = 0, surface_nobj = ~std::size_t{0};
+    std::size_t surface_nobj = ~std::size_t{0};
     const void* surface_obj_data = nullptr;
     double surface_scan_t = -1.0;
     constexpr float kSurfCell = 32.f;
@@ -1651,12 +1647,12 @@
         // behind the bus, 90 its right, 180 its front; phi 1.5 at eye level; ahead: m from the middle towards the front)
         static const std::vector<std::array<float, 5>> s_orbit = [] {
             std::vector<std::array<float, 5>> out;
-            const char* e = std::getenv("FEDITOR_TEST_ORBIT");
+            const char* e = omsi::safe_crt::env_cached("FEDITOR_TEST_ORBIT");
             for (std::stringstream all(e ? e : ""); all.good();) {
                 std::string one;
                 std::getline(all, one, ';');
                 std::array<float, 5> v{};
-                if (std::sscanf(one.c_str(), "%f:%f:%f:%f:%f", &v[0], &v[1], &v[2], &v[3], &v[4]) >= 4) out.push_back(v);
+                if (omsi::safe_crt::scan(one.c_str(), "%f:%f:%f:%f:%f", &v[0], &v[1], &v[2], &v[3], &v[4]) >= 4) out.push_back(v);
             }
             return out;
         }();
@@ -1728,7 +1724,7 @@
             const XMVECTOR m = XMVectorSet(std::cos(p) * std::sin(y), std::cos(p) * std::cos(y), std::sin(p), 0.f);
             const XMVECTOR r = XMVectorSubtract(dl, XMVectorScale(m, 2.f * XMVectorGetX(XMVector3Dot(dl, m))));
             XMVECTOR fw = XMVector3Normalize(XMVector3TransformNormal(r, body));
-            if (std::getenv("FEDITOR_MIRROR_BACK")) // (diagnostics: straight back, 10 deg down)
+            if (omsi::safe_crt::env_cached("FEDITOR_MIRROR_BACK")) // (diagnostics: straight back, 10 deg down)
                 fw = XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0.f, -1.f, -0.18f, 0.f), body));
             const XMVECTOR eye_m = XMVectorSubtract(at, XMVectorScale(fw, (std::max)(0.f, c.rotation_centre_offset)));
             XMVECTOR up = XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0.f, 0.f, 1.f, 0.f), body));
@@ -2252,9 +2248,9 @@
                 char buf[1024];
                 for (int i = 0; i < n; ++i) {
                     if (oo_mesh_file(b->oo, i, buf, sizeof(buf)) == 0) continue;
-                    const auto canon = std::filesystem::weakly_canonical(std::filesystem::u8path(buf));
-                    const auto u8 = canon.u8string();
-                    by_file[lower_path(std::string(u8.begin(), u8.end()))].push_back(i);
+                    const auto canon = std::filesystem::weakly_canonical(omsi::safe_crt::u8_path(buf));
+                    const auto u8_str = canon.u8string();
+                    by_file[lower_path(std::string(u8_str.begin(), u8_str.end()))].push_back(i);
                 }
                 for (auto& [k, v] : by_file) std::reverse(v.begin(), v.end());
                 b->oo_mesh.assign(lod->meshes.size(), -1);
@@ -2263,8 +2259,8 @@
                     if (lod->meshes[mi].mesh_file.empty()) continue;
                     const auto canon =
                         std::filesystem::weakly_canonical(b->model.cfg_path.parent_path() / lod->meshes[mi].mesh_file);
-                    const auto u8 = canon.u8string();
-                    auto it = by_file.find(lower_path(std::string(u8.begin(), u8.end())));
+                    const auto u8_str = canon.u8string();
+                    auto it = by_file.find(lower_path(std::string(u8_str.begin(), u8_str.end())));
                     if (it == by_file.end() || it->second.empty()) continue;
                     b->oo_mesh[mi] = it->second.back();
                     it->second.pop_back();
@@ -2278,7 +2274,7 @@
                     char pbuf[1024];
                     int first = 0, count = 0;
                     if (!oo_section_info(b->oo, sct, pbuf, sizeof(pbuf), &first, &count)) continue;
-                    const auto sec_bus = std::filesystem::u8path(pbuf);
+                    const auto sec_bus = omsi::safe_crt::u8_path(pbuf);
                     const auto sdoc = omsi::bus::load_bus(sec_bus);
                     if (!sdoc) {
                         log::warn("omsi bus: coupled section .bus unreadable " + omsi::path_text(sec_bus));
@@ -2291,7 +2287,7 @@
                     std::unordered_map<std::string, std::vector<int>> sec_by_file;
                     for (int i = first; i < first + count; ++i) {
                         if (oo_mesh_file(b->oo, i, buf, sizeof(buf)) == 0) continue;
-                        const auto canon = std::filesystem::weakly_canonical(std::filesystem::u8path(buf));
+                        const auto canon = std::filesystem::weakly_canonical(omsi::safe_crt::u8_path(buf));
                         const auto u8c = canon.u8string();
                         sec_by_file[lower_path(std::string(u8c.begin(), u8c.end()))].push_back(i);
                     }
@@ -2378,10 +2374,10 @@
                             if (c == '\\') c = '/';
                             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
                         }
-                        std::filesystem::path file = std::filesystem::u8path(line.substr(tab + 1));
+                        std::filesystem::path file = omsi::safe_crt::u8_path(line.substr(tab + 1));
                         if (file.is_relative()) file = cfg_path.parent_path().parent_path() / "Texture" / file;
                         if (!pick_paint.empty()) {
-                            std::string dn = std::filesystem::u8path(line.substr(0, tab)).filename().string();
+                            std::string dn = omsi::safe_crt::u8_path(line.substr(0, tab)).filename().string();
                             for (char& c : dn) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
                             if (const auto pit = pick_paint.find(dn); pit != pick_paint.end()) file = pit->second;
                         }
@@ -2540,7 +2536,7 @@
             }
         }
         bus_cam_mode = 1; // OMSI starts in the driver's seat (falls back to outside without cameras)
-        if (const char* tc = std::getenv("FEDITOR_TEST_CAM")) bus_cam_mode = (std::clamp)(std::atoi(tc), 1, 4); // (tests)
+        if (const char* tc = omsi::safe_crt::env_cached("FEDITOR_TEST_CAM")) bus_cam_mode = (std::clamp)(std::atoi(tc), 1, 4); // (tests)
         bus_cam_driver_idx = (std::max)(0, omsi_bus->doc.std_driver_camera_index);
         bus_cam_pax_idx = 0;
         bus_cam_need_snap = true;
@@ -2762,7 +2758,7 @@
     // Vista > Colisiones > Ver colisiones: every [fixed] object around the camera with the boxes the bus meets
     // (the [collision_mesh] slabs or the [boundingbox]), as a semi-transparent wireframe
     auto draw_collision_debug = [&]() {
-        static const bool force_on = std::getenv("FEDITOR_SHOW_COLLISIONS") != nullptr; // (tests)
+        static const bool force_on = omsi::safe_crt::env_cached("FEDITOR_SHOW_COLLISIONS") != nullptr; // (tests)
         if (!panel.imgui_state().show_collisions && !force_on) return;
         int pw = 1, ph = 1;
         glfwGetFramebufferSize(window, &pw, &ph);
@@ -3237,7 +3233,6 @@
     // computed vehicle paths per owner ((id << 1) | from_object): roads and crossings don't move while
     // driving, so a rebuild only computes owners it has not seen (it took up to 426 ms each time)
     std::unordered_map<std::int64_t, std::vector<AiPath>> ai_path_cache;
-    std::size_t ai_cache_objects = 0, ai_cache_splines = 0;
     const auto ai_cell = [](float x, float y) {
         return (static_cast<std::int64_t>(static_cast<int>(std::floor(x / 2.f))) << 32) ^
                static_cast<std::uint32_t>(static_cast<int>(std::floor(y / 2.f)));
@@ -3989,7 +3984,7 @@
         const float v = (std::max)(st.speed_kmh / 3.6f, 0.f);
         const float usual = (std::max)(6.f, v * 1.2f);
         // round the AI traffic on the way ahead, else up to it at a braking distance (the stress drive never)
-        static const bool s_press_on = std::getenv("OMSI_TEST_FULL_SPEED") != nullptr;
+        static const bool s_press_on = omsi::safe_crt::env_cached("OMSI_TEST_FULL_SPEED") != nullptr;
         const DodgeWay way{ai_drive.route, ai_drive.room};
         const DodgeOrder od = s_press_on ? DodgeOrder{}
                                          : bus_dodge(b, autopilot.dodge, way, ai_drive.route_i, st.speed_kmh / 3.6f, dt, usual, ai_drive.light_state == 1);
@@ -4099,7 +4094,7 @@
         // (test OMSI_TEST_FULL_SPEED=<km/h>: the stress drive - that speed all along, never braking for bends,
         //  traffic, lights or stops: the map streams in as fast as the bus can cross it)
         static const float s_full_speed = [] {
-            const char* e = std::getenv("OMSI_TEST_FULL_SPEED");
+            const char* e = omsi::safe_crt::env_cached("OMSI_TEST_FULL_SPEED");
             return e && *e ? static_cast<float>(std::atof(e)) : 0.f;
         }();
         bool full_bend_brake = false;
@@ -4290,7 +4285,7 @@
                 if (name == f.shown) continue;
                 f.shown = name;
                 f.work = std::make_shared<OmsiBusInst::FreeWork>();
-                const std::filesystem::path base = std::filesystem::u8path(b.bus_file);
+                const std::filesystem::path base = omsi::safe_crt::u8_path(b.bus_file);
                 const std::filesystem::path root = cfg.omsi_root;
                 omsi::JobSystem::global().submit(
                     [work = f.work, base, root, name]() {
@@ -4581,7 +4576,7 @@
         if (std::hypot(b.x - b.obst_x, b.y - b.obst_y) > 1.f || std::fabs(b.heading_deg - b.obst_h) > 3.f ||
             b.obst_age > 2.f) {
             gather_bus_surfaces(b);
-            static const bool no_obstacles = std::getenv("OMSI_BUS_NO_OBSTACLES") != nullptr;
+            static const bool no_obstacles = omsi::safe_crt::env_cached("OMSI_BUS_NO_OBSTACLES") != nullptr;
             if (no_obstacles || !panel.imgui_state().col_bus_objects) bus_obstacles.clear(); // Vista > Colisiones
             else gather_bus_obstacles(b);
             oo_boxes.clear();
@@ -4813,8 +4808,8 @@
         bus_wheels_deform(b);
         if (drive) apply_bus_camera(b);
         // FEDITOR_TRACE_BUS=<file> (tests): a line per picture - clock, step, place, heading, pitch, bank, km/h, the camera's eye
-        if (static const char* const s_trace = std::getenv("FEDITOR_TRACE_BUS"); s_trace && *s_trace && drive) {
-            static std::FILE* const s_trace_f = std::fopen(s_trace, "wb");
+        if (static const char* const s_trace = omsi::safe_crt::env_cached("FEDITOR_TRACE_BUS"); s_trace && *s_trace && drive) {
+            static std::FILE* const s_trace_f = omsi::safe_crt::fopen(s_trace, "wb");
             static double s_trace_t = 0.0;
             static int s_trace_n = 0;
             s_trace_t += dt;
@@ -5195,12 +5190,12 @@
         pose[2] = bus_stand_height(pose[0], pose[1], swap ? omsi_bus->z + 3.f : camera.target_z + 50.f);
         auto pre_oo = std::make_shared<std::atomic<OoBus*>>(nullptr);
         const bool with_oo = oo_ready();
-        panel.set_status(omsi::ui::i18n::tr_lit("OMSI bus: cargando ") + omsi::path_text(std::filesystem::u8path(bus_file).filename()) + "...");
+        panel.set_status(omsi::ui::i18n::tr_lit("OMSI bus: cargando ") + omsi::path_text(omsi::safe_crt::u8_path(bus_file).filename()) + "...");
         omsi::JobSystem::global().submit(
             // (by value: the worker outlives this scope, a reference to prefetch_model_assets dangled at editor close)
             [bus_file, done, models, pose, pre_oo, with_oo, root = cfg.omsi_root, read = read_model_assets]() {
                 try {
-                    std::filesystem::path p = std::filesystem::u8path(bus_file);
+                    std::filesystem::path p = omsi::safe_crt::u8_path(bus_file);
                     for (int part = 0; part < 6 && !p.empty(); ++part) {
                         const auto doc = omsi::bus::load_bus(p);
                         if (!doc) break;

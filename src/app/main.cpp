@@ -5,6 +5,7 @@
 #endif
 
 #include "ui/win32_dark.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/vfs_overlay.hpp"
 #include "ui/i18n.hpp"
 #include "omsi/map_geo_tools.hpp"
@@ -835,7 +836,7 @@ int main(int argc, char** argv) {
                 sel.confirmed = true;
                 // no map is loaded before one is picked: OMSI's own empty template (one blank tile, view-only, never
                 // remembered as the last map) stands behind the explorer until a map is chosen there
-                if (std::getenv("FEDITOR_START_LAST_MAP") == nullptr && has_tmpl) {
+                if (omsi::safe_crt::env_cached("FEDITOR_START_LAST_MAP") == nullptr && has_tmpl) {
                     sel.global_cfg = tmpl;
                     sel.entrypoint_index = 0;
                     sel.view_only = true;
@@ -1161,7 +1162,7 @@ int main(int argc, char** argv) {
             static void* s_main_th = omsi::crash_report::open_current_thread();
             std::thread([] {
                 std::this_thread::sleep_for(std::chrono::seconds(4));
-                if (std::FILE* f = std::fopen("exit_hang.log", "a")) {
+                if (std::FILE* f = omsi::safe_crt::fopen("exit_hang.log", "a")) {
                     for (int k = 0; k < 3; ++k) {
                         char st[1600];
                         omsi::crash_report::sample_thread_stack(s_main_th, st, sizeof(st));

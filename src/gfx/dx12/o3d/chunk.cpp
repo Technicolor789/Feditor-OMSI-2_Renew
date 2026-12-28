@@ -1,4 +1,5 @@
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/hello_o3d_renderer.hpp"
 
 #include "gfx/dx12/common/dx12_common.hpp"
@@ -836,7 +837,7 @@ bool HelloO3dRenderer::set_chunk_freetex_variant(std::size_t chunk_index, std::s
                                             // (a DXT one without mips, or to be made smaller: load_texture_dds unpacks
                                             //  it and filters its mips. The 4096 x 4096 paints of some cars took the
                                             //  main thread 0.6 s each that way: done here, only an upload is left)
-                                            static const bool s_old_way = std::getenv("FEDITOR_AI_SYNC") != nullptr;
+                                            static const bool s_old_way = omsi::safe_crt::env_cached("FEDITOR_AI_SYNC") != nullptr;
                                             texture_detail::DdsInfo info;
                                             if (!s_old_way && texture_detail::dds_parse_header(bytes.data(), bytes.size(), info) &&
                                                 (info.format == DXGI_FORMAT_BC1_UNORM || info.format == DXGI_FORMAT_BC2_UNORM ||

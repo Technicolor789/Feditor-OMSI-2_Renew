@@ -1,6 +1,7 @@
 // BeamNG prefabs: .prefab.json (NDJSON like items.level.json) and legacy .prefab (TorqueScript), flattened to
 // shapes in prefab space. Nested prefabs are composed with their parent transform.
 #include "beamng/bng_level.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "beamng/bng_vfs.hpp"
 
@@ -38,7 +39,7 @@ bool read_vec3_any(const JsonValue& v, float out[3]) {
         for (int i = 0; i < 3; ++i) out[i] = v[static_cast<std::size_t>(i)].as_float();
         return true;
     }
-    if (v.is_string()) return std::sscanf(v.as_string().c_str(), "%f %f %f", &out[0], &out[1], &out[2]) == 3;
+    if (v.is_string()) return omsi::safe_crt::scan(v.as_string().c_str(), "%f %f %f", &out[0], &out[1], &out[2]) == 3;
     if (v.is_number()) {
         out[0] = out[1] = out[2] = v.as_float();
         return true;
@@ -58,7 +59,7 @@ bool read_mat3_any(const JsonValue& v, Mat3& out) {
             return true;
         }
         if (v.is_string())
-            return std::sscanf(v.as_string().c_str(), "%f %f %f %f %f %f %f %f %f", &m[0], &m[1], &m[2], &m[3], &m[4],
+            return omsi::safe_crt::scan(v.as_string().c_str(), "%f %f %f %f %f %f %f %f %f", &m[0], &m[1], &m[2], &m[3], &m[4],
                                &m[5], &m[6], &m[7], &m[8]) == 9;
         return false;
     }();
@@ -207,14 +208,14 @@ std::vector<PrefabChild> load_prefab(const Vfs& vfs, const std::string& file, co
             auto it = o.f.find(k);
             return it == o.f.end() ? std::string() : it->second;
         };
-        if (const auto v = get("position"); !v.empty()) std::sscanf(v.c_str(), "%f %f %f", &pos[0], &pos[1], &pos[2]);
-        if (const auto v = get("scale"); !v.empty()) std::sscanf(v.c_str(), "%f %f %f", &sc[0], &sc[1], &sc[2]);
+        if (const auto v = get("position"); !v.empty()) omsi::safe_crt::scan(v.c_str(), "%f %f %f", &pos[0], &pos[1], &pos[2]);
+        if (const auto v = get("scale"); !v.empty()) omsi::safe_crt::scan(v.c_str(), "%f %f %f", &sc[0], &sc[1], &sc[2]);
         if (const auto v = get("rotationmatrix"); !v.empty()) {
             JsonValue tmp = JsonValue::make_string(v);
             read_mat3_any(tmp, rot);
         } else if (const auto v2 = get("rotation"); !v2.empty()) {
             float ax = 0, ay = 0, az = 1, deg = 0;
-            if (std::sscanf(v2.c_str(), "%f %f %f %f", &ax, &ay, &az, &deg) == 4) rot = axis_angle_deg(ax, ay, az, deg);
+            if (omsi::safe_crt::scan(v2.c_str(), "%f %f %f %f", &ax, &ay, &az, &deg) == 4) rot = axis_angle_deg(ax, ay, az, deg);
         }
         add_obj(o.cls, pos, rot, sc, get("shapename"), get("filename"));
         for (const auto& k : o.kids) walk(k);

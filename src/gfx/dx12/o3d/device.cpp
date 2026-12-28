@@ -1,4 +1,5 @@
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include "gfx/dx12/hello_o3d_renderer.hpp"
 
 #include "gfx/dx12/common/dx12_common.hpp"
@@ -159,7 +160,7 @@ bool HelloO3dRenderer::create_device_and_swapchain(HWND__* hwnd) {
     // point of the refresh (11 to 20 ms apart on a 60 Hz screen), and the simulated step wanders with it.
     // OMSI_FRAME_WAIT=0: as before.
     static const bool s_wait = [] {
-        const char* e = std::getenv("OMSI_FRAME_WAIT");
+        const char* e = omsi::safe_crt::env_cached("OMSI_FRAME_WAIT");
         return !(e && *e == '0');
     }();
     const UINT plain_flags = scd.Flags;

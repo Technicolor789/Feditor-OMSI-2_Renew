@@ -8,7 +8,7 @@
     //  OMSI_TEST_JUNX=lights  the creator with a crossing with traffic lights, its timeline held at second 12
     auto street_live_test = [&]() {
         static const std::string what = [] {
-            const char* e = std::getenv("OMSI_TEST_JUNX");
+            const char* e = omsi::safe_crt::env_cached("OMSI_TEST_JUNX");
             return std::string(e ? e : "");
         }();
         if (what.empty()) return;

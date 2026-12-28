@@ -927,7 +927,7 @@
     // set mode off (dissolve); results in the log ("conform_test"), then the editor closes.
     auto spline_sets_test_tick = [&]() {
         static const bool on = [] {
-            const char* e = std::getenv("OMSI_TEST_CONFORM");
+            const char* e = omsi::safe_crt::env_cached("OMSI_TEST_CONFORM");
             return e && *e && *e != '0';
         }();
         if (!on) return;

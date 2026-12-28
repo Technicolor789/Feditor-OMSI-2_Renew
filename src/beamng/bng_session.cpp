@@ -1,4 +1,5 @@
 #include "beamng/bng_session.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include <fstream>
 #include <cwctype>
@@ -37,16 +38,16 @@ Prefs load_prefs() {
         if (eq == std::string::npos) continue;
         const std::string k = line.substr(0, eq), v = line.substr(eq + 1);
         if (k == "game") p.game = v;
-        else if (k == "install") p.install = std::filesystem::u8path(v);
-        else if (k == "user_folder") p.user_folder = std::filesystem::u8path(v);
+        else if (k == "install") p.install = omsi::safe_crt::u8_path(v);
+        else if (k == "user_folder") p.user_folder = omsi::safe_crt::u8_path(v);
         else if (k == "last_level") p.last_level = v;
         else if (k == "last_spawn") p.last_spawn = v;
         else if (k == "load_radius") p.load_radius = std::strtof(v.c_str(), nullptr);
         else if (k == "q_mesh") p.q_mesh = std::atoi(v.c_str());
         else if (k == "q_texture") p.q_texture = std::atoi(v.c_str());
         else if (k == "q_shadows") p.q_shadows = std::atoi(v.c_str());
-        else if (k == "recent_install" && !v.empty()) p.recent_installs.push_back(std::filesystem::u8path(v));
-        else if (k == "recent_user" && !v.empty()) p.recent_users.push_back(std::filesystem::u8path(v));
+        else if (k == "recent_install" && !v.empty()) p.recent_installs.push_back(omsi::safe_crt::u8_path(v));
+        else if (k == "recent_user" && !v.empty()) p.recent_users.push_back(omsi::safe_crt::u8_path(v));
     }
     if (p.load_radius < 50.f) p.load_radius = 1000.f;
     return p;

@@ -1,4 +1,5 @@
 #include "beamng/bng_level.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "beamng/bng_vfs.hpp"
 
@@ -28,7 +29,7 @@ void read_vec3(const JsonValue& v, float out[3], bool& has) {
         for (int i = 0; i < 3; ++i) out[i] = v[static_cast<std::size_t>(i)].as_float();
         has = true;
     } else if (v.is_string()) { // "x y z" (old Torque style)
-        if (std::sscanf(v.as_string().c_str(), "%f %f %f", &out[0], &out[1], &out[2]) == 3) has = true;
+        if (omsi::safe_crt::scan(v.as_string().c_str(), "%f %f %f", &out[0], &out[1], &out[2]) == 3) has = true;
     } else if (v.is_number()) { // uniform scale
         out[0] = out[1] = out[2] = v.as_float();
         has = true;
@@ -48,7 +49,7 @@ void read_mat3(const JsonValue& v, Mat3& out, bool& has) {
             return true;
         }
         if (v.is_string())
-            return std::sscanf(v.as_string().c_str(), "%f %f %f %f %f %f %f %f %f", &m[0], &m[1], &m[2], &m[3],
+            return omsi::safe_crt::scan(v.as_string().c_str(), "%f %f %f %f %f %f %f %f %f", &m[0], &m[1], &m[2], &m[3],
                                &m[4], &m[5], &m[6], &m[7], &m[8]) == 9;
         return false;
     }();
@@ -829,8 +830,8 @@ std::filesystem::path rel_in_level(const std::string& file, const std::string& l
     const std::string lp = lower_ascii(p);
     const std::string key = "levels/" + lower_ascii(level) + "/";
     const std::size_t at = lp.find(key);
-    if (at != std::string::npos) return std::filesystem::u8path(p.substr(at + key.size()));
-    return std::filesystem::u8path(leaf_of(p));
+    if (at != std::string::npos) return omsi::safe_crt::u8_path(p.substr(at + key.size()));
+    return omsi::safe_crt::u8_path(leaf_of(p));
 }
 } // namespace
 

@@ -23,7 +23,7 @@
         const char* const at = std::strstr(s.c_str(), "_bici");
         const char* const name = at ? std::strstr(s.c_str(), "calle_") : nullptr;
         int l = 0, r = 0, f = 0, b = 0, w = 0, pl = 0, pr = 0;
-        if (!name || std::sscanf(at, "_bici%d_%d", &l, &r) != 2 || std::sscanf(name, "calle_%d_%d_w%d_e%d_%d", &f, &b, &w, &pl, &pr) != 5) return {};
+        if (!name || omsi::safe_crt::scan(at, "_bici%d_%d", &l, &r) != 2 || omsi::safe_crt::scan(name, "calle_%d_%d_w%d_e%d_%d", &f, &b, &w, &pl, &pr) != 5) return {};
         const float half = 0.05f * static_cast<float>((f + b) * w + pl + pr + l + r); // the roadway's (RoadClass::road_half)
         const float mid = sp.mirror ? -ap.offset : ap.offset;                          // the lane's, in the .sli
         const float lane = 0.1f * static_cast<float>(w), left = -half + 0.1f * static_cast<float>(l + pl), right = half - 0.1f * static_cast<float>(r + pr);

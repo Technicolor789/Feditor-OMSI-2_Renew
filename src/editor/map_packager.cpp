@@ -1,4 +1,5 @@
 #include "omsi/map_packager.hpp"
+#include "omsi/safe_crt.hpp"
 #include "ui/i18n.hpp"
 
 #include "gfx/dx12/dx12_texture.hpp"
@@ -789,7 +790,7 @@ static void run_pack_impl(const PackOptions& opt, PackProgress& pr) {
 #ifdef _WIN32
     FILE* fp = _wfopen(opt.out_zip.wstring().c_str(), L"wb");
 #else
-    FILE* fp = std::fopen(opt.out_zip.string().c_str(), "wb");
+    FILE* fp = omsi::safe_crt::fopen(opt.out_zip.string().c_str(), "wb");
 #endif
     if (!fp) return finish(false, omsi::ui::i18n::tr_lit("No se pudo crear ") + utf8(opt.out_zip));
     mz_zip_archive zip{};

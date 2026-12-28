@@ -94,7 +94,7 @@
             else if (key == "cantidad") people_opt.density = static_cast<float>((std::clamp)(v, 10, 300));
         }
         // (test: FEDITOR_PEOPLE=0 nobody, N at most N of them - whatever the options say)
-        if (const char* e = std::getenv("FEDITOR_PEOPLE"); e && *e) {
+        if (const char* e = omsi::safe_crt::env_cached("FEDITOR_PEOPLE"); e && *e) {
             const int v = std::atoi(e);
             people_opt.on = v > 0;
             if (v > 0) people_opt.most = (std::clamp)(v, 1, 200);
@@ -194,7 +194,8 @@
     // The stops within kPeopleReach of the bus (or the eye), and what stands beside them: the places to wait at are in
     // the .sco of shelters, benches and OMSI's "people_standing" objects, which the DLL reads.
     auto people_scan = [&](float cx, float cy, double now) {
-        constexpr float kPeopleReach = 700.f, kPeopleBeside = 30.f;
+        constexpr float kPeopleReach = 700.f;
+        const float kPeopleBeside = 30.f; // (const, not constexpr: MSVC flags the [&] capture as unreferenced)
         auto& p = people;
         if (p.map_due || now < p.scan_next) return;
         if (p.scan_i == 0) {

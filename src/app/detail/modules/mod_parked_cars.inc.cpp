@@ -186,7 +186,7 @@
                                         for (char& c : key) c = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
                                         // the scheme folder's picture (its <stem>.dds first, as the loader takes it), else
                                         // the model's own
-                                        std::filesystem::path f = sc.dir / std::filesystem::u8path(file);
+                                        std::filesystem::path f = sc.dir / omsi::safe_crt::u8_path(file);
                                         const auto dds = f.parent_path() / (f.stem().wstring() + L".dds");
                                         std::error_code ec;
                                         if (std::filesystem::exists(dds, ec)) f = dds;
@@ -253,7 +253,7 @@
         if (list->empty()) return 0;
         const std::uint64_t h = (static_cast<std::uint64_t>(static_cast<std::int64_t>(o.id)) * 0x9E3779B97F4A7C15ull) >> 33;
         if (h % 4 == 0) return 0;
-        const auto car_path = cfg.omsi_root / std::filesystem::u8path((*list)[(h / 4) % list->size()]);
+        const auto car_path = cfg.omsi_root / omsi::safe_crt::u8_path((*list)[(h / 4) % list->size()]);
         auto type = parked_type_read(car_path);
         if (!type) return -2;
         if (!type->ok) return 0;
@@ -439,7 +439,7 @@
                 }
         parked_revealed.clear();
         static const int env = [] {
-            const char* e = std::getenv("OMSI_PARKED");
+            const char* e = omsi::safe_crt::env_cached("OMSI_PARKED");
             return e && *e ? std::atoi(e) : -1;
         }();
         // one option, "Car park real": the real parked cars, or (off) the spaces' plain helper boxes

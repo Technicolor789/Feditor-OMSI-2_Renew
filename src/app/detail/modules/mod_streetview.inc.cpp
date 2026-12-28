@@ -76,7 +76,7 @@ auto geo_offsets_save = [&]() {
 auto draw_streetview = [&]() {
     sv_owns_lmb = false;
     auto& st = panel.imgui_state();
-    static bool s_env_open = std::getenv("OMSI_STREETVIEW") != nullptr; // (test: open on start)
+    static bool s_env_open = omsi::safe_crt::env_cached("OMSI_STREETVIEW") != nullptr; // (test: open on start)
     if (s_env_open) {
         s_env_open = false;
         st.streetview_open = true;
@@ -135,7 +135,7 @@ auto draw_streetview = [&]() {
                         camera.sync_fly_from_orbit();
                         s_sv.set_fly = true;
                         // (test: looking along the first link, slightly down, so its arrow is in the capture)
-                        if (std::getenv("OMSI_SV_TEST") && !np.links.empty()) {
+                        if (omsi::safe_crt::env_cached("OMSI_SV_TEST") && !np.links.empty()) {
                             const double h = np.links[0].bearing_deg * 0.0174532925;
                             camera.set_fly_look(static_cast<float>(std::atan2(std::cos(h), std::sin(h))), -0.15f);
                             log::info("svtest look link0=" + std::to_string(np.links[0].bearing_deg) +
@@ -241,7 +241,7 @@ auto draw_streetview = [&]() {
             }
         dl->PopTextureID();
         static double s_diag_t = 0.0;
-        if (std::getenv("OMSI_SV_TEST") && glfwGetTime() - s_diag_t > 2.0) {
+        if (omsi::safe_crt::env_cached("OMSI_SV_TEST") && glfwGetTime() - s_diag_t > 2.0) {
             s_diag_t = glfwGetTime();
             int nv = 0;
             for (auto o : ok) nv += o;
@@ -349,7 +349,7 @@ auto draw_streetview = [&]() {
     }
 
     // test (OMSI_SV_TEST): no UI, the panorama at 100% and 0% in turns of 8 s, to compare it with the 3D
-    static const bool s_sv_test = std::getenv("OMSI_SV_TEST") != nullptr;
+    static const bool s_sv_test = omsi::safe_crt::env_cached("OMSI_SV_TEST") != nullptr;
     if (s_sv_test && s_sv.srv_ok) {
         const float want = (std::fmod(glfwGetTime(), 16.0) < 8.0) ? 1.f : 0.f;
         if (want != s_sv.opacity) log::info(want > 0.5f ? "svtest phase pano" : "svtest phase 3d");

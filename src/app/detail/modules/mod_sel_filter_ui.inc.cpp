@@ -240,8 +240,8 @@
                     auto to_ui = [&](float fx, float fy) {
                         return ImVec2(fx / dpi_x, fy / dpi_y);
                     };
-                    float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                    input::cursor_to_framebuffer(window, mx, my, fw, fh);
+                    float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                    input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
                     if (sel_shape == SelShapeMode::Circle) {
                         // fixed-size brush under the cursor (the wheel changes the size, the drag never does)
                         const float cx = mx;

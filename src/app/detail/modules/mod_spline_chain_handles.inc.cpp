@@ -271,7 +271,7 @@ auto rigid_chain_body_grab = [&](map::SplineInst& cur, float want_x, float want_
 auto union_ball_drag = [&](map::SplineInst& a, map::SplineInst& b, float jx, float jy, float max_r,
                            float fix_b_ex, float fix_b_ey, bool have_fix_b) {
     // Clamp junction so A can reach it and B can still reach fixed end.
-    constexpr float kTol = 0.6f;
+    const float kTol = 0.6f; // (const, not constexpr: MSVC flags the [&] capture as unreferenced)
     map::SplineInst a0 = a;
     map::SplineInst b0 = b;
     const float ox = a0.position.x, oy = a0.position.y; // not used as origin — junction is free in plane
@@ -554,7 +554,6 @@ auto fill_bridge_between = [&](map::SplineInst& left, map::SplineInst& right,
     const float th = right.heading_deg;
     const float x0 = left.position.x;
     const float y0 = left.position.y;
-    const float z0 = left.position.z;
     const float h0 = left.heading_deg;
     const float dh = std::fabs(wrap180(th - h0));
     const float rlim = (max_r > 0.f) ? max_r * 2.5f : 0.f;

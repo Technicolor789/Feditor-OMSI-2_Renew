@@ -393,10 +393,10 @@
     // Shape overlay (circle / square draped on the terrain, lasso polyline) while aerosol is armed.
     if (panel.imgui_state().spray_enabled && !panel.imgui_state().spray_pick_mode && !over_ui && !view_only) {
         auto& sp = panel.imgui_state();
-        float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-        input::cursor_to_framebuffer(window, mx, my, fw, fh);
+        float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+        input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
         camera.ground_z = camera.target_z;
-        if (auto hit = camera.hit_ground_xy(mx, my, fw, fh)) {
+        if (auto hit = camera.hit_ground_xy(mx, my, fw, frame_h)) {
             if (sp.spray_shape == SprayShape::Circle)
                 draw_ground_ring(hit->x, hit->y, sp.spray_radius, false, IM_COL32(80, 200, 255, 235),
                                  IM_COL32(80, 200, 255, 30));
@@ -431,20 +431,20 @@
             batch.valid = false;
             regen_wait = -1.f;
             push_undo("spray_stroke");
-            float mx, my, fw, fh;
-            input::cursor_to_framebuffer(window, mx, my, fw, fh);
+            float mx, my, fw, frame_h;
+            input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
             camera.ground_z = camera.target_z;
             if (is_lasso) {
-                if (auto h = camera.hit_ground_xy(mx, my, fw, fh)) sp.spray_lasso_points.push_back({h->x, h->y});
+                if (auto h = camera.hit_ground_xy(mx, my, fw, frame_h)) sp.spray_lasso_points.push_back({h->x, h->y});
             } else {
                 spray_spawn_one();
             }
         }
         if (down && sp.spray_painting && is_lasso) {
-            float mx, my, fw, fh;
-            input::cursor_to_framebuffer(window, mx, my, fw, fh);
+            float mx, my, fw, frame_h;
+            input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
             camera.ground_z = camera.target_z;
-            if (auto h = camera.hit_ground_xy(mx, my, fw, fh)) {
+            if (auto h = camera.hit_ground_xy(mx, my, fw, frame_h)) {
                 if (sp.spray_lasso_points.empty() ||
                     std::hypot(h->x - sp.spray_lasso_points.back().x, h->y - sp.spray_lasso_points.back().y) > 0.15f)
                     sp.spray_lasso_points.push_back({h->x, h->y});

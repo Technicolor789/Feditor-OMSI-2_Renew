@@ -1,4 +1,5 @@
 #include "ui/win32_dark.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/updater.hpp"
 #include "ui/i18n.hpp"
 #include "ui/loading_screen.hpp"
@@ -214,7 +215,7 @@ std::filesystem::path exe_path() {
 // build, only while update_test.flag sits beside the .exe (the installer deletes it, so the restarted editor
 // is the real version and does not update again).
 std::string local_version() {
-    if (const char* e = std::getenv("FEDITOR_UPDATE_TEST_VERSION"); e && *e) {
+    if (const char* e = omsi::safe_crt::env_cached("FEDITOR_UPDATE_TEST_VERSION"); e && *e) {
         std::error_code ec;
         if (std::filesystem::exists(exe_path().parent_path() / L"update_test.flag", ec)) return e;
     }
@@ -288,7 +289,7 @@ void news_seen() {
 
 void start_check() {
     if (g_started.exchange(true)) return;
-    if (const char* e = std::getenv("FEDITOR_NO_UPDATE_CHECK"); e && *e && *e != '0') return;
+    if (const char* e = omsi::safe_crt::env_cached("FEDITOR_NO_UPDATE_CHECK"); e && *e && *e != '0') return;
     look_for_news();
     set_state(State::Checking);
     std::thread([] {

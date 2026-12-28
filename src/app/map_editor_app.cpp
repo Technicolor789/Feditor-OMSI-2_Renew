@@ -1,4 +1,5 @@
 #include "ui/win32_dark.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/perf_profile.hpp"
 #include "omsi/fs_cow.hpp"
 #include "omsi/disk_stats.hpp"

@@ -1423,10 +1423,8 @@
             rail.chunk, omsi::gfx::dx12::WorldRenderPhase::Normal,
             /*surface_bias=*/panel.imgui_state().path_style != 1, /*decal=*/false);
         const auto tint = rail_tint_for(from_obj, owner, pi, typ);
-        if (false && tint[3] < 0.01f && panel.imgui_state().path_style == 1)
-            renderer.set_chunk_highlight(rail.chunk, 0.92f, 0.75f, 0.35f, 0.95f);
-        else
-            renderer.set_chunk_highlight(rail.chunk, tint[3], tint[0], tint[1], tint[2]);
+        // (a fixed amber highlight for near-invisible rails in path style 1 was tried and disabled)
+        renderer.set_chunk_highlight(rail.chunk, tint[3], tint[0], tint[1], tint[2]);
     };
 
     auto build_owner_path_geometry = [&](const map::SplineInst& parent, float path_lat, float path_h) {
