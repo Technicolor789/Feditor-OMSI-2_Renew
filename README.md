@@ -25,11 +25,62 @@ original formats. While the editor is open you can spawn a bus from your install
 No ads, no accounts, no paid edition. You need Windows 10 or 11 and your own copy of OMSI 2. The only official download
 is the [Releases](https://github.com/FelixAyram/Feditor-OMSI-2/releases) page.
 
-**On this page:** [New in 1.36](#new-in-136) · [What you can do](#what-you-can-do) · [Install](#download-and-install) ·
+**On this page:** [New in 1.39](#new-in-139) · [What you can do](#what-you-can-do) · [Install](#download-and-install) ·
 [Requirements](#system-requirements) · [Controls](#controls) · [Performance](#performance-reaching-60-fps) · [FAQ](#faq) ·
 [Build](#building-from-source)
 
 ---
+
+## New in 1.39
+
+- **Depot:** on new line maps, a duty starts at a depot, runs empty to the terminal and goes back when it ends. It uses the depot OpenStreetMap has; if there is none, it picks a quiet street nearby. It is a stop with its sign and an entry point, with no building of its own yet.
+- **Cars face to face:** when two cannot pass, one pulls into a free gap or backs up until the other has gone by. In front of your bus, they are the ones who move. Motorbikes do it too, and bicycles may use the pavement.
+- **Cars that park:** those behind pass at once if there is room, without queuing.
+- **Double parking:** somebody gets out and walks to the pavement. You do not see the door open, because OMSI's cars are made of a single piece.
+- **Pedestrians:** some stroll, some hurry and a few run. They run if the light changes while they cross.
+- **Passengers:** no more missing parts or people drawn inside out.
+
+## New in 1.38
+
+You can now drive a whole line without leaving Feditor.
+
+![People boarding a bus with the line and the destination on its sign](docs/assets/screens/gente-subiendo.jpg)
+
+- **Pick a line, tour and trip** of the map in "Choose a line…". The bus goes to the first stop and the clock is set for you. If you change buses on the way, the trip goes on.
+- **Signs:** your bus and the buses of the traffic show their line and destination. When the `.hof` lacks that destination, the one of your bus is completed in memory, without touching your files.
+- **Navigator:** your route, where to turn and in how many metres, your speed and the limit of the street, the current and next stop, and whether you are on time. It stays when you hide the interface, and points the way if you leave the route.
+- **People:** they wait at the stops, board if the bus goes their way, sit down and get off at their stop. Others walk along the pavements of the map.
+- **Traffic:** cars use the gap if you are over their lane. Honk twice and the one in front of you backs up a few metres; with your indicator on, the one beside you moves on or back.
+- **Wheels, joysticks and gamepads** for driving and for editing, with force feedback, in Settings > Controllers ([see the page](docs/assets/screens/controles.jpg)).
+- **Twin tyres:** the rear wheels are detected better, the tyre is drawn more smoothly against a kerb and the bus climbs kerbs slowly, without a run-up.
+- **Driving:** P pauses everything, Escape brings the interface back, the mouse cross no longer looks doubled and the top menu stays up when you accelerate in full screen.
+- **3D trees** that came out without a trunk now have one.
+- **Discord:** if you like, your profile shows that you are using Feditor. It does not say which map or files you open.
+
+| The navigator on line 115 | They look for a seat and sit down | Cars use the gap |
+|---|---|---|
+| ![The navigator shows the route and the next stop](docs/assets/screens/navegador.jpg) | ![One passenger walks down the aisle and another is already seated](docs/assets/screens/pasajeros.jpg) | ![A car passes beside a bus that is over its lane](docs/assets/screens/hueco.jpg) |
+
+Force feedback was tested with a simulated wheel, not a real one. If yours behaves oddly, tell us which one it is. The sign of the Berlin MAN is hard to read by day because of the reflection on its glass.
+
+## New in 1.37
+
+![Playa Bristol beach, generated, with sand, tents and parasols](docs/assets/screens/playa-bristol.jpg)
+
+- **Beaches:** sand that darkens beside the water, beach tents, parasols, wooden walkways and lifeguard huts. A wall no longer appears along the shore where there is a beach.
+- **Woods:** a floor of leaves, bushes, fallen trunks and many more trees, first beside the streets.
+- **Squares:** more grass and more trees, even when the aerial photo was taken in winter.
+- **Saving large maps without losing anything:** in maps that do not fit in memory whole, going away, coming back and saving could drop objects less than 1 m from the edge of a tile. Streets you moved or deleted could also be doubled or come back, and the poles of a street moved to another tile could be lost.
+- **Traffic brush:** painting the same rule again no longer leaves an empty undo step.
+- **Extending an old map** keeps its paint; the new textures are added at the end.
+- **News window:** its dots no longer cover the Previous button, it says which page you are on and it always shows in front. After an update, Feditor opens over the other windows.
+- **Textures of the game:** when you choose them for streets, Feditor no longer picks sheets of potholes or painted lines.
+
+| A home-made bus in a generated street | The tyre really squashes (click for the video) |
+|---|---|
+| ![A bus of line 126 in a generated street](docs/assets/screens/bus-126.jpg) | [![The tyre against a kerb at 120 and 60 psi](docs/assets/video/goma-3d.jpg)](docs/assets/video/goma-3d.mp4) |
+
+Beaches, squares and woods need the map to be generated again. The video is a reconstruction made with the physics of Feditor. This version was not checked inside OMSI 2.
 
 ## New in 1.36
 

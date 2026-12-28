@@ -1480,6 +1480,7 @@
         editor_lists_defer = omsi_bus != nullptr;
         if (!editor_lists_defer && editor_lists_dirty && stream_phase == StreamPhase::Idle) refresh_editor_lists();
         pump_editor_lists(0.7, false);
+        pad_frame(static_cast<float>(script_raw_dt)); // (mod_controllers: before the bus's tick and the camera's)
         if (!sim_paused) traffic_sound_frame(script_dt);
         if (!omsi_bus) {
             {
@@ -1552,6 +1553,7 @@
                 camera.radius = r0;
             }
         }
+        people_frame(sim_paused ? 0.f : script_dt); // (mod_people, after the bus and the traffic have moved)
         // Co-op room (network, remote edits, avatars) + pedestrian mode camera (after the orbit update).
         coop_frame_tick();
         {
@@ -1569,6 +1571,11 @@
             const bool key = focused && ((!cfg.beamng && glfwGetKey(window, GLFW_KEY_F11) == GLFW_PRESS) ||
                                          (alt && glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS));
             auto& fst = panel.imgui_state();
+            static bool s_test_full = std::getenv("FEDITOR_TEST_FULLSCREEN") != nullptr; // (tests: once, when the bus drives)
+            if (s_test_full && omsi_bus && omsi_bus->age > 5.f) {
+                s_test_full = false;
+                fst.fullscreen_request = true;
+            }
             if ((key && !s_key_was) || fst.fullscreen_request) {
                 fst.fullscreen_request = false;
                 if (ui::display::exclusive()) ui::display::leave(window);
@@ -3535,7 +3542,7 @@
             // Click-edge + drag paint (OMSI): apply rule on click and swipe across paths.
             static bool lmb_was_paint = false;
             const bool lmb_edge = lmb && !lmb_was_paint;
-            if (lmb_edge) traffic_press_undo = false;
+            if (lmb_edge) traffic_press_undo = traffic_press_changed = false;
             if (lmb && !ground_stroke_dead && ev.tool == ui::EditorTool::TrafficRules && show_path_rails &&
                 edit_mode == EditMode::None) {
                 const int rail = pick_path_rail_cpu(mx, my, fw, fh);
@@ -3552,6 +3559,9 @@
                     panel.set_status(omsi::ui::i18n::tr_lit("No path under cursor"));
                 }
             }
+            if (!lmb && lmb_was_paint && traffic_press_undo && !traffic_press_changed && !undo_stack.empty() && redo_stack.empty() &&
+                undo_stack.back().action == "traffic_paint")
+                pop_undo("traffic_same"); // (what could be redone comes back with it)
             if (!lmb) { paint_drag_last_rail = -1; lmb_was_paint = false; }
             else lmb_was_paint = true;
             // Terrain vertex edit: click/drag a vertex handle to raise/lower it precisely.

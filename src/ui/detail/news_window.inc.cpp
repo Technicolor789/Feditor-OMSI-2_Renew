@@ -33,6 +33,24 @@ inline State g;
 inline std::vector<Card> cards() {
     using i18n::tr_lit;
     std::vector<Card> c = {
+        {"drive_line", tr_lit("Salida y vuelta al depósito"),
+         tr_lit("En los mapas nuevos, el turno sale del depósito, va vacío hasta la terminal y vuelve al terminar."), Try::None},
+        {"make_room", tr_lit("Se ceden el paso"),
+         tr_lit("Si dos quedan de frente, uno se mete en un hueco o retrocede hasta que pase el otro. También las motos y las bicis."), Try::None},
+        {"drive_line", tr_lit("Manejá una línea"),
+         tr_lit("En «Elegir línea…» elegís línea, recorrido y viaje del mapa. El bus va a la primera parada y su cartel muestra la línea y el destino."), Try::None},
+        {"navigator", tr_lit("Navegador en pantalla"),
+         tr_lit("Te marca el recorrido, dónde doblar, el límite de la calle, la parada que sigue y si vas a horario. Queda aunque ocultes la interfaz."), Try::None},
+        {"people", tr_lit("Gente que sube y baja"),
+         tr_lit("Esperan en las paradas, suben si el bus va para su lado, se sientan y bajan en la suya. También en los buses del tráfico."), Try::None},
+        {"make_room", tr_lit("El tráfico te hace lugar"),
+         tr_lit("Pasan por el hueco si pisás su carril. Con dos bocinazos retroceden, o se corren al costado si tenés el intermitente."), Try::None},
+        {"controllers", tr_lit("Volantes, joysticks y mandos"),
+         tr_lit("Para manejar y para editar, con fuerza en el volante. Se ajustan en Ajustes > Controles."), Try::None},
+        {"twin_tyres", tr_lit("Gomas dobles y cordones"),
+         tr_lit("Las ruedas dobles de atrás se detectan mejor y el bus sube cordones despacio, sin envión."), Try::None},
+        {"beaches", tr_lit("Playas, plazas y bosques"),
+         tr_lit("Los mapas generados llevan arena con carpas y sombrillas, plazas con más pasto y árboles, y bosques con su suelo de hojas. Hay que generar el mapa de nuevo."), Try::None},
         {"more_fps", tr_lit("Más FPS, a tu gusto"),
          tr_lit("En Ajustes > Gráficos, FSR agranda una imagen más chica y Mantener FPS baja la escala sola cuando hace falta. También hay un límite de FPS."), Try::Speed},
         {"screen_mode", tr_lit("Elegí la resolución"),
@@ -487,6 +505,8 @@ inline void draw_window(const MapEditorImGuiArgs& args) {
     std::snprintf(title, sizeof title, i18n::tr_lit("Novedades de Feditor %s"), omsi::updater::kNewsVersion);
     Try start = Try::None;
     if (asks::begin((std::string(title) + "###feditor_news").c_str(), &g.open)) {
+        // over the other windows, whatever opens while it is up
+        if (ImGui::GetCurrentContext()->OpenPopupStack.Size == 0) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
         const ImVec2 at = ImGui::GetCursorPos();
         ImGui::SetCursorPosX(at.x + (cw - iw) * 0.5f);
         draw_picture(c.picture, ImVec2(iw, ph));
@@ -509,10 +529,21 @@ inline void draw_window(const MapEditorImGuiArgs& args) {
         ImGui::BeginDisabled(was == 0);
         if (ImGui::Button(i18n::tr_lit("Anterior##news"), ImVec2(bw, 0.f))) --g.page;
         ImGui::EndDisabled();
-        const float x0 = foot.x + (cw - dot * static_cast<float>(n)) * 0.5f;
-        for (int i = 0; i < n; ++i) {
+        // between the two buttons: the dots around this card, those that fit, and which one of how many it is
+        char count[32];
+        std::snprintf(count, sizeof count, "%d / %d", was + 1, n);
+        const float count_w = ImGui::CalcTextSize("88 / 88").x, room = cw - bw * 2.f - fs * 2.f - count_w - fs;
+        const int fit = (std::clamp)(static_cast<int>(room / dot), 0, (std::min)(n, 11));
+        const int first = (std::clamp)(was - fit / 2, 0, n - fit);
+        const float x0 = foot.x + (cw - dot * static_cast<float>(fit) - fs - count_w) * 0.5f;
+        const ImVec2 row = ImGui::GetWindowPos(); // (the wheel over the foot goes through them)
+        const float row_y = row.y + foot.y - ImGui::GetScrollY();
+        if (const float wheel = ImGui::GetIO().MouseWheel; wheel != 0.f && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+                                                          ImGui::IsMouseHoveringRect(ImVec2(row.x, row_y), ImVec2(row.x + win_w, row_y + bh)))
+            g.page = (std::clamp)(was + (wheel < 0.f ? 1 : -1), 0, n - 1);
+        for (int i = first; i < first + fit; ++i) {
             ImGui::PushID(i);
-            ImGui::SetCursorPos(ImVec2(x0 + dot * static_cast<float>(i), foot.y));
+            ImGui::SetCursorPos(ImVec2(x0 + dot * static_cast<float>(i - first), foot.y));
             const ImVec2 p = ImGui::GetCursorScreenPos();
             if (ImGui::InvisibleButton("##dot", ImVec2(dot, bh))) g.page = i;
             const bool hov = ImGui::IsItemHovered();
@@ -521,6 +552,8 @@ inline void draw_window(const MapEditorImGuiArgs& args) {
                                                         ImGui::GetColorU32(theme::rgb(i == was ? theme::accent : hov ? theme::muted : theme::disabled)), 16);
             ImGui::PopID();
         }
+        ImGui::SetCursorPos(ImVec2(x0 + dot * static_cast<float>(fit) + fs, foot.y + (bh - ImGui::GetTextLineHeight()) * 0.5f));
+        ImGui::TextUnformatted(count);
         ImGui::SetCursorPos(ImVec2(foot.x + cw - bw, foot.y));
         if (was + 1 < n) {
             if (primary_button(i18n::tr_lit("Siguiente##news"), ImVec2(bw, 0.f))) ++g.page;
@@ -559,8 +592,9 @@ inline void draw(const MapEditorImGuiArgs& args) {
     static double s_since = 0.0; // nothing has been loading since
     if (!f.ready || f.map.empty()) s_since = ImGui::GetTime();
     if (pending && !g.open && g.guide == Try::None && !update_up && !testing && ImGui::GetTime() - s_since > 1.5 && !asks::something_open()) {
-        g.shown = g.open = true;
+        g.shown = g.open = g.focus = true;
         g.by_hand = false;
+        g.page = 0;
         if (!s_test) omsi::updater::news_seen();
     }
     // the first time in the editor: the tour is offered once, after everything else that asks for something

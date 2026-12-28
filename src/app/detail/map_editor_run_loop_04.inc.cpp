@@ -1414,8 +1414,12 @@
                                 selected_spline = -1;
                                 selected_object = -1;
                                 // (painted by the press already, unless that found none there or it only chooses: Alt)
-                                if (!traffic_press_undo && !(GetAsyncKeyState(VK_MENU) & 0x8000)) push_undo("traffic_paint");
-                                if (traffic_press_undo || paint_path_rail_fast(rail)) {
+                                const bool paint_now = !traffic_press_undo;
+                                const bool own_step = paint_now && !(GetAsyncKeyState(VK_MENU) & 0x8000);
+                                if (own_step) push_undo("traffic_paint"), traffic_press_changed = false;
+                                const bool painted = !paint_now || paint_path_rail_fast(rail);
+                                if (own_step && !traffic_press_changed) pop_undo("traffic_same");
+                                if (painted) {
                                     paint_drag_last_rail = rail;
                                     panel.set_status(omsi::ui::i18n::tr_lit("Painted path ") + std::to_string(
                                         path_rails[static_cast<std::size_t>(rail)].path_index));
@@ -4982,6 +4986,8 @@
                         pg.perf_panel = pg.perf_panel ? 0 : 1;
                         pchg = true;
                     }
+                    pchg |= minimap_frame();
+                    ui::discord::frame(pg.discord, bus_drive_active ? ui::discord::Doing::Driving : coop_walk_active ? ui::discord::Doing::Walking : ui::discord::Doing::Editing);
                     const auto pt = renderer.last_gpu_timing();
                     ui::PerfFrame pf;
                     pf.gpu_ms = pt.gpu_total_ms;
@@ -5369,6 +5375,7 @@
                     fg->AddText(ImVec2(cx - ss.x * 0.5f, top + bs.y + 4.f), IM_COL32(255, 255, 255, 230), sub_line);
                 }
                 bus_wheels_draw();
+                ui::set_top_bar_asleep(bus_drive_active && omsi_bus && mouse_drive.on && !autopilot.on && !sim_paused);
                 // driving with the mouse (O): OMSI's cross - the middle is straight ahead and no pedal, the cross where
                 // the mouse holds the wheel (left / right) and the pedals (up / down)
                 if (bus_drive_active && omsi_bus && omsi_bus->oo && mouse_drive.on && !autopilot.on && !sim_paused) {
@@ -5380,9 +5387,10 @@
                         fg->AddLine(a, b, IM_COL32(0, 0, 0, 120), th + 2.f);
                         fg->AddLine(a, b, col, th);
                     };
-                    const ImU32 rest = IM_COL32(255, 255, 255, 90);
-                    line(ImVec2(m.x - 26.f, m.y), ImVec2(m.x + 26.f, m.y), rest, 1.f);
-                    line(ImVec2(m.x, m.y - 26.f), ImVec2(m.x, m.y + 26.f), rest, 1.f);
+                    // (one cross only: the middle is a dot, and the cursor's own arrow stays away over the picture)
+                    fg->AddCircleFilled(m, 3.5f, IM_COL32(0, 0, 0, 120));
+                    fg->AddCircleFilled(m, 2.f, IM_COL32(255, 255, 255, 150));
+                    if (!mouse_drive.looking && !ImGui::GetIO().WantCaptureMouse) ImGui::SetMouseCursor(ImGuiMouseCursor_None);
                     const ImU32 col = p.y < m.y - 4.f ? IM_COL32(110, 230, 120, 240) : p.y > m.y + 4.f ? IM_COL32(255, 105, 90, 240) : IM_COL32(255, 255, 255, 240);
                     line(ImVec2(p.x - 14.f, p.y), ImVec2(p.x + 14.f, p.y), col, 2.f);
                     line(ImVec2(p.x, p.y - 14.f), ImVec2(p.x, p.y + 14.f), col, 2.f);
@@ -6779,7 +6787,7 @@
                     glfwShowWindow(window);
                 } else if (boot_hidden_frames == 0) {
                     omsi::ui::dark::cloak(hwnd_boot, false);
-                    SetForegroundWindow(hwnd_boot);
+                    omsi::ui::dark::to_front(hwnd_boot);
                     report_boot(1.f, omsi::ui::i18n::tr_lit("Listo"));
                     cfg.boot_progress = {};
                 }
@@ -6901,7 +6909,11 @@
     // only tiles with edits: rewriting every loaded tile changed files nobody touched, and the edit copy is
     // compared with the map on exit to offer saving what really changed
     stream_join_bg_list_jobs(); // (the lists may be out with the streaming's worker: the tiles would be written empty)
-    if (!dirty_tile_keys.empty()) mark_tiles_that_trade();
+    if (!dirty_tile_keys.empty()) {
+        mark_tiles_that_trade();
+        collect_away_tiles();
+        for (auto& tile : away_save) sync_and_write_tile(*tile);
+    }
     for (auto& tile : world.tiles_mut())
         if (dirty_tile_keys.count(tile_dirty_key(tile.grid_x, tile.grid_y))) sync_and_write_tile(tile);
     {
@@ -6933,6 +6945,7 @@
         }
     }
     if (hand_cursor) glfwDestroyCursor(hand_cursor);
+    pad_link.stop(); // (the wheel is let go while its window is still there)
     editor_log::shutdown();
     glfwHideWindow(window); // (without its swap chain the window is blank: gone before the renderer is)
     imgui_overlay.shutdown();
