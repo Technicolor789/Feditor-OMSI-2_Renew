@@ -1,4 +1,5 @@
 #include "ui/win32_dark.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "ui/i18n.hpp"
 
@@ -320,7 +321,7 @@ void to_front(HWND hwnd) {
     if (!hwnd) return;
     static const bool s_automated = [] {
         for (const char* k : {"OMSI_UI_SCRIPT", "OMSI_PERF_DRIVE", "OMSI_SHOT_CAM", "OMSI_SHOT_TOUR", "OMSI_BENCH_FLY", "OMSI_TEST_SPAWN_BUS", "FEDITOR_EDIT_TEST"})
-            if (const char* e = std::getenv(k); e && *e) return true;
+            if (const char* e = omsi::safe_crt::env_cached(k); e && *e) return true;
         return false;
     }();
     if (!s_automated) {

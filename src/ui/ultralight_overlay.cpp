@@ -1,4 +1,5 @@
 #include "gfx/gl/gl_dx12_hooks.hpp"
+#include "omsi/safe_crt.hpp"
 #include "ui/ultralight_overlay.hpp"
 
 #include "gfx/dx12/hello_o3d_renderer.hpp"
@@ -190,7 +191,7 @@ std::vector<std::filesystem::path> ui_dir_candidates() {
 #ifdef OMSI_UI_ASSETS_DIR
     candidates.emplace_back(OMSI_UI_ASSETS_DIR);
 #endif
-    if (const char* env = std::getenv("OMSI_UI_ASSETS_DIR"); env && env[0])
+    if (const char* env = omsi::safe_crt::env_cached("OMSI_UI_ASSETS_DIR"); env && env[0])
         candidates.emplace_back(env);
     if (const auto exe_me = exe_map_editor_ui_dir(); !exe_me.empty()) candidates.emplace_back(exe_me);
     candidates.emplace_back(fs::current_path() / "assets" / "ui" / "map_editor");

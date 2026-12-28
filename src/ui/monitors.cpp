@@ -1,4 +1,5 @@
 #include "ui/monitors.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "omsi/logger.hpp"
 #include "omsi/options.hpp"
@@ -48,7 +49,7 @@ std::string model_of(const wchar_t* device) {
 }
 int fakes() {
     static const int n = [] {
-        const char* e = std::getenv("FEDITOR_FAKE_MONITORS");
+        const char* e = omsi::safe_crt::env_cached("FEDITOR_FAKE_MONITORS");
         return e ? (std::clamp)(std::atoi(e), 0, 4) : 0;
     }();
     return n;

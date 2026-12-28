@@ -1,4 +1,5 @@
 #include "omsi/vfs_overlay.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/o3d_format.hpp"
 #include "omsi/world.hpp"
 #include "omsi/world_load_job.hpp"
@@ -201,8 +202,8 @@ void warm_tile_cpu_assets(const map::MapTileData& tile, const LoadOptions& opts)
     for (const auto& obj : tile.objects) add_sco(obj.sco_path);
     for (const auto& a : tile.attachments) add_sco(a.sco_path);
     for (const auto& sa : tile.spline_attachments) add_sco(sa.sco_path);
-    const char* hdd_env = std::getenv("OMSI_HDD_LOAD");
-    if (!hdd_env || !hdd_env[0]) hdd_env = std::getenv("OMSI_LOAD_HDD");
+    const char* hdd_env = omsi::safe_crt::env_cached("OMSI_HDD_LOAD");
+    if (!hdd_env || !hdd_env[0]) hdd_env = omsi::safe_crt::env_cached("OMSI_LOAD_HDD");
     const bool hdd_mode = hdd_env && hdd_env[0] && hdd_env[0] != '0';
     sco::preload_scos(scos, hdd_mode);
     if (opts.load_splines && !tile.splines.empty()) {

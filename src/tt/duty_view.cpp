@@ -3,6 +3,7 @@
 // minimapa y carteles (include/omsi/duty_view.hpp).
 // Sin compilar todavía. Pendiente: posiciones de paradas (has_pos) y el puente del cartel del bus.
 #include "omsi/duty_view.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include <cctype>
 #include <cstdio>
@@ -94,7 +95,7 @@ std::string trip_text(const tt::TimeTableData& d, const tt::Trip& trip, double d
 
 bool& panel_open() {
     // (FEDITOR_DUTY_PANEL abre la ventana desde el arranque: para la prueba automática)
-    static bool open = std::getenv("FEDITOR_DUTY_PANEL") != nullptr;
+    static bool open = omsi::safe_crt::env_cached("FEDITOR_DUTY_PANEL") != nullptr;
     return open;
 }
 

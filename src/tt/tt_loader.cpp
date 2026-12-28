@@ -1,4 +1,5 @@
 #include "omsi/vfs_overlay.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/fs_cow.hpp"
 #include "omsi/tt_loader.hpp"
 
@@ -279,7 +280,7 @@ std::unordered_map<std::int32_t, std::int32_t> first_path_numbers(const std::fil
     const auto paths_in = [&](const std::string& file) {
         const auto [it, fresh] = count_of.try_emplace(file, 0);
         if (fresh) // (one with blanks before it is only text: OMSI reads no path there)
-            for (const auto& l : cfg::read_cfg_lines(omsi_root / std::filesystem::u8path(file))) it->second += l == "[path]" || l == "[path_2]";
+            for (const auto& l : cfg::read_cfg_lines(omsi_root / omsi::safe_crt::u8_path(file))) it->second += l == "[path]" || l == "[path_2]";
         return it->second;
     };
     for (const auto& tile : tiles) {

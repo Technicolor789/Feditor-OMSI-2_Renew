@@ -4,6 +4,7 @@
 #endif
 #include <windows.h>
 #endif
+#include "omsi/safe_crt.hpp"
 #include "omsi/vfs_overlay.hpp"
 #include "ui/i18n.hpp"
 #include "omsi/world_load_job.hpp"
@@ -395,8 +396,8 @@ void AsyncWorldLoader::worker() {
             return tiles[a].tile_path.lexically_normal().wstring() <
                    tiles[b].tile_path.lexically_normal().wstring();
         });
-        const char* hdd_env0 = std::getenv("OMSI_HDD_LOAD");
-        if (!hdd_env0 || !hdd_env0[0]) hdd_env0 = std::getenv("OMSI_LOAD_HDD");
+        const char* hdd_env0 = omsi::safe_crt::env_cached("OMSI_HDD_LOAD");
+        if (!hdd_env0 || !hdd_env0[0]) hdd_env0 = omsi::safe_crt::env_cached("OMSI_LOAD_HDD");
         const bool hdd_parse = hdd_env0 && hdd_env0[0] && hdd_env0[0] != '0';
         auto parse_one = [&](std::size_t i) {
             try {
@@ -457,8 +458,8 @@ void AsyncWorldLoader::worker() {
             }
             // Two-pass I/O (HDD rule): unique + sorted paths → sequential seeks, never re-parse.
             // OMSI_HDD_LOAD=1 or OMSI_LOAD_HDD=1 → single-thread sequential (no parallel seeks).
-            const char* hdd_env = std::getenv("OMSI_HDD_LOAD");
-            if (!hdd_env || !hdd_env[0]) hdd_env = std::getenv("OMSI_LOAD_HDD");
+            const char* hdd_env = omsi::safe_crt::env_cached("OMSI_HDD_LOAD");
+            if (!hdd_env || !hdd_env[0]) hdd_env = omsi::safe_crt::env_cached("OMSI_LOAD_HDD");
             const bool hdd_mode = hdd_env && hdd_env[0] && hdd_env[0] != '0';
             ms_parse = ms_since();
             sco::preload_scos(scos, hdd_mode);

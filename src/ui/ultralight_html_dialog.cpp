@@ -1,4 +1,5 @@
 #include "ui/ultralight_html_dialog.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include "omsi/logger.hpp"
 
@@ -114,7 +115,7 @@ std::vector<std::filesystem::path> ui_root_candidates() {
     std::vector<fs::path> out;
     // Deploy folder next to exe (post-build copy) — must beat source-tree compile paths.
     if (const auto exe_ui = exe_ui_assets_root(); !exe_ui.empty()) out.emplace_back(exe_ui);
-    if (const char* env = std::getenv("OMSI_UI_ASSETS_DIR"); env && env[0])
+    if (const char* env = omsi::safe_crt::env_cached("OMSI_UI_ASSETS_DIR"); env && env[0])
         out.emplace_back(fs::path(env).parent_path());
 #ifdef OMSI_UI_ASSETS_DIR
     out.emplace_back(fs::path(OMSI_UI_ASSETS_DIR).parent_path());

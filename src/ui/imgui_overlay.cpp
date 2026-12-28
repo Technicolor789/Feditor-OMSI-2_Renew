@@ -1,4 +1,5 @@
 #include "third_party/imgui_gl3/imgui_impl_opengl3.h"
+#include "omsi/safe_crt.hpp"
 #include "gfx/gl/gl_mirror.hpp"
 #include "gfx/dx12/hello_o3d_renderer.hpp"
 #include "ui/imgui_overlay.hpp"
@@ -437,7 +438,7 @@ bool ui_auto_parse(std::string line, UiAutoStep& s) {
                 s.win = name;
                 rest = q < rest.size() ? rest.substr(q) : std::string();
             }
-            std::sscanf(rest.c_str(), "%f %f %f", &s.x, &s.y, &s.v);
+            omsi::safe_crt::scan(rest.c_str(), "%f %f %f", &s.x, &s.y, &s.v);
             if (s.op == "wait") s.v = s.x;
         }
     }
@@ -446,10 +447,10 @@ bool ui_auto_parse(std::string line, UiAutoStep& s) {
 
 void ui_auto_load() {
     g_auto_init = true;
-    const char* sp = std::getenv("OMSI_UI_SCRIPT");
+    const char* sp = omsi::safe_crt::env_cached("OMSI_UI_SCRIPT");
     if (!sp || !*sp) return;
-    if (const char* d = std::getenv("OMSI_UI_SHOTS"); d && *d) g_auto_dir = std::filesystem::u8path(d);
-    std::ifstream in(std::filesystem::u8path(sp));
+    if (const char* d = omsi::safe_crt::env_cached("OMSI_UI_SHOTS"); d && *d) g_auto_dir = omsi::safe_crt::u8_path(d);
+    std::ifstream in(omsi::safe_crt::u8_path(sp));
     std::string line;
     while (std::getline(in, line)) {
         UiAutoStep s;
@@ -492,7 +493,7 @@ bool ui_auto_point(const UiAutoStep& s, ImVec2& out) {
 
 void ui_auto_dump(const std::string& file) {
     ImGuiContext& g = *ImGui::GetCurrentContext();
-    std::ofstream o(g_auto_dir / std::filesystem::u8path(file));
+    std::ofstream o(g_auto_dir / omsi::safe_crt::u8_path(file));
     o << "display " << g.IO.DisplaySize.x << " " << g.IO.DisplaySize.y << "\n";
     for (ImGuiWindow* w : g.Windows) {
         if (!w || !w->Active) continue;
@@ -614,7 +615,7 @@ void ui_auto_frame() {
         io.AddInputCharactersUTF8(s.text.c_str());
         next();
     } else if (s.op == "shot") {
-        if (g_auto_phase++ == 0 && g_auto_shot_hook) g_auto_shot_hook(g_auto_dir / std::filesystem::u8path(s.text + ".bmp"));
+        if (g_auto_phase++ == 0 && g_auto_shot_hook) g_auto_shot_hook(g_auto_dir / omsi::safe_crt::u8_path(s.text + ".bmp"));
         if (g_auto_phase > 3) next();
     } else if (s.op == "dump") {
         if (g_auto_phase++ == 1) ui_auto_dump(s.text); // after one built frame

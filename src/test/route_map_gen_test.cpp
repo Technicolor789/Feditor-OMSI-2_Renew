@@ -12,6 +12,7 @@
 //     (SEARCH_ALL=<folder>: answers kept there; WORLD_PICK=<n>: and looks for the n-th in its city's files)
 //   route_map_gen_test extend <omsi root> <map folder> <gx> <gy> [<gx> <gy>...]   (add tiles to a map made by "gen")
 #include "omsi/route_map_gen.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -33,7 +34,7 @@ using namespace omsi::routegen;
 
 static int wait_and_report(Job& j) {
     std::string last;
-    const char* stop = std::getenv("GEN_CANCEL"); // cancelled that many seconds after it says the servers asked for time
+    const char* stop = omsi::safe_crt::env_cached("GEN_CANCEL"); // cancelled that many seconds after it says the servers asked for time
     double left = stop ? std::atof(stop) : 0;
     while (j.running()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -55,7 +56,7 @@ static std::vector<LineVariant> chosen_lines(int argc, char** argv, int from, co
         std::string err;
         if (argv[i][0] == '@') { // "@<lat>,<lon>,<metres>": a place, no line
             LineVariant p;
-            if (std::sscanf(argv[i] + 1, "%lf,%lf,%lf", &p.lat, &p.lon, &p.around) == 3) p.name = "Lugar", v.push_back(p);
+            if (omsi::safe_crt::scan(argv[i] + 1, "%lf,%lf,%lf", &p.lat, &p.lon, &p.around) == 3) p.name = "Lugar", v.push_back(p);
             continue;
         }
         if (!gtfs.empty()) { // "<line>#<n>": the n-th way of it (see "gtfs")
@@ -74,7 +75,7 @@ static std::vector<LineVariant> chosen_lines(int argc, char** argv, int from, co
 
 // As the window searches: every agency's file of the city (kept in the folder SEARCH_ALL) and OpenStreetMap.
 static std::vector<LineVariant> everywhere(const char* city, const char* line, std::string& err) {
-    const std::filesystem::path dir = std::getenv("SEARCH_ALL");
+    const std::filesystem::path dir = omsi::safe_crt::env_cached("SEARCH_ALL");
     keep_answers_in(dir / "busquedas");
     const auto c = find_cities(city, err);
     if (c.empty()) return {};
@@ -89,7 +90,7 @@ static int world_test(const std::string& line, const std::string& cc) {
     using clk = std::chrono::steady_clock;
     const auto t0 = clk::now();
     const auto secs = [&] { return std::chrono::duration<double>(clk::now() - t0).count(); };
-    const char* dir = std::getenv("SEARCH_ALL");
+    const char* dir = omsi::safe_crt::env_cached("SEARCH_ALL");
     if (dir) keep_answers_in(std::filesystem::path(dir) / "busquedas");
     const auto s = std::make_shared<Sweep>();
     std::atomic<bool> over{false};
@@ -111,7 +112,7 @@ static int world_test(const std::string& line, const std::string& cc) {
     }
     for (const auto& [c, n] : per) std::printf("%s %s: %d\n", c.c_str(), country_name(c).c_str(), n);
     std::printf("%zu lines in %.1f s %s\n", s->lines.size(), secs(), s->error.c_str());
-    const char* pick = std::getenv("WORLD_PICK");
+    const char* pick = omsi::safe_crt::env_cached("WORLD_PICK");
     if (!pick || !dir || static_cast<std::size_t>(std::atoi(pick)) >= s->lines.size()) return s->lines.empty();
     const auto w = std::make_shared<Sweep>();
     const auto v = find_official({s->lines[static_cast<std::size_t>(std::atoi(pick))]}, dir, w);
@@ -126,10 +127,10 @@ static int own_test(int argc, char** argv) {
     l.id = new_own_id(), l.ref = "T1", l.name = "Prueba, \"propia\"", l.cc = argv[3];
     for (int i = 4; i < argc; ++i) {
         double la = 0, lo = 0;
-        if (std::sscanf(argv[i], "%lf,%lf", &la, &lo) == 2) l.way[0].points.emplace_back(la, lo);
+        if (omsi::safe_crt::scan(argv[i], "%lf,%lf", &la, &lo) == 2) l.way[0].points.emplace_back(la, lo);
     }
     if (l.way[0].points.size() < 2) return std::puts("two points at least"), 1;
-    if (const char* dir = std::getenv("SEARCH_ALL")) keep_answers_in(std::filesystem::path(dir) / "busquedas");
+    if (const char* dir = omsi::safe_crt::env_cached("SEARCH_ALL")) keep_answers_in(std::filesystem::path(dir) / "busquedas");
     OwnLineJob j;
     j.open(l.way[0].points[0].first, l.way[0].points[0].second);
     const auto wait = [&] {
@@ -169,11 +170,11 @@ static int preview_test(int argc, char** argv) {
     const auto t0 = clk::now();
     const auto secs = [&] { return std::chrono::duration<double>(clk::now() - t0).count(); };
     Options o;
-    const char* cache = std::getenv("PREVIEW_CACHE");
+    const char* cache = omsi::safe_crt::env_cached("PREVIEW_CACHE");
     o.cache_dir = cache ? std::filesystem::path(cache) : std::filesystem::temp_directory_path() / "feditor_preview";
     o.only_route = std::atoi(argv[3]) != 0;
-    if (const char* v = std::getenv("PREVIEW_TILES")) o.max_tiles = std::atoi(v);
-    if (const char* v = std::getenv("GEN_GTFS")) o.gtfs_zip = v;
+    if (const char* v = omsi::safe_crt::env_cached("PREVIEW_TILES")) o.max_tiles = std::atoi(v);
+    if (const char* v = omsi::safe_crt::env_cached("GEN_GTFS")) o.gtfs_zip = v;
     o.lines = chosen_lines(argc, argv, 4, o.gtfs_zip);
     if (o.lines.empty()) return 1;
     if (is_place(o.lines[0])) o.only_route = false, o.corridor_m = static_cast<float>(o.lines[0].around);
@@ -218,7 +219,7 @@ static int preview_test(int argc, char** argv) {
     for (const auto& n : p->nearby) std::printf(" %s (%.0f m)", n.ref.c_str(), n.metres);
     std::printf("\n");
 
-    if (const char* v = std::getenv("PREVIEW_DEPOT")) { // a depot some way from the line's start, by a place drawn: the edits for "make" with GEN_EDITS
+    if (const char* v = omsi::safe_crt::env_cached("PREVIEW_DEPOT")) { // a depot some way from the line's start, by a place drawn: the edits for "make" with GEN_EDITS
         const V2d at = p->lines[0].pts.front();
         std::vector<std::int64_t> d;
         for (const double far_ : {500.0, 900.0}) {
@@ -269,7 +270,7 @@ static int preview_test(int argc, char** argv) {
         }
     for (int k = 0; k < 4; ++k) std::printf("all of kind %d: %zu segments\n", k, all_of_kind(*p, k).size());
     if (!p->route_tiles.empty()) std::printf("streets of the first tile: %zu segments\n", streets_of_tile(*p, *p->route_tiles.begin()).size());
-    if (const char* v = std::getenv("PREVIEW_OUT")) { // Metrobus, motorways and bike paths too, for "gen" with GEN_EDITS
+    if (const char* v = omsi::safe_crt::env_cached("PREVIEW_OUT")) { // Metrobus, motorways and bike paths too, for "gen" with GEN_EDITS
         for (int k = 0; k < 3; ++k)
             for (const auto& s : all_of_kind(*p, k)) e.add.insert(s);
         std::ofstream g(v);
@@ -379,7 +380,7 @@ int main(int argc, char** argv) {
     if (argc >= 3 && !std::strcmp(argv[1], "world")) return world_test(argv[2], argc > 3 ? argv[3] : "");
     if (argc >= 4 && (!std::strcmp(argv[1], "search") || !std::strcmp(argv[1], "gtfs"))) {
         std::string err;
-        auto v = !std::strcmp(argv[1], "gtfs") ? search_gtfs(argv[2], argv[3], err) : std::getenv("SEARCH_ALL") ? everywhere(argv[2], argv[3], err) : search_lines(argv[2], argv[3], err);
+        auto v = !std::strcmp(argv[1], "gtfs") ? search_gtfs(argv[2], argv[3], err) : omsi::safe_crt::env_cached("SEARCH_ALL") ? everywhere(argv[2], argv[3], err) : search_lines(argv[2], argv[3], err);
         if (argc > 4 && !std::strcmp(argv[4], "all") && !v.empty()) { // every way of it, as the window lists them
             const IndexLine of{v[0].ref, "", v[0].op, ""};
             v = search_gtfs(argv[2], "", nullptr, err, &of);
@@ -419,11 +420,11 @@ int main(int argc, char** argv) {
         q.omsi_root = argv[2];
         q.map_dir = q.omsi_root / "maps" / argv[3];
         q.clear = std::atoi(argv[4]) != 0;
-        if (const char* v = std::getenv("GEN_PX")) q.opt.aerial_px = std::atoi(v);
+        if (const char* v = omsi::safe_crt::env_cached("GEN_PX")) q.opt.aerial_px = std::atoi(v);
         q.ref_lat = std::atof(argv[5]), q.ref_lon = std::atof(argv[6]);
         for (int i = 7; i < argc; ++i) {
             LatLon p;
-            if (std::sscanf(argv[i], "%lf,%lf", &p.first, &p.second) == 2) q.poly.push_back(p);
+            if (omsi::safe_crt::scan(argv[i], "%lf,%lf", &p.first, &p.second) == 2) q.poly.push_back(p);
         }
         Job& j = global_job();
         const auto z = look_at_zone(q, j);
@@ -452,16 +453,16 @@ int main(int argc, char** argv) {
     }
     if (argc < 7) return 1;
     Options o;
-    if (const char* v = std::getenv("GEN_PHOTO")) o.satellite = static_cast<omsi::map::SatelliteProvider>(std::atoi(v));
-    if (const char* v = std::getenv("GEN_PX")) o.aerial_px = std::atoi(v);
+    if (const char* v = omsi::safe_crt::env_cached("GEN_PHOTO")) o.satellite = static_cast<omsi::map::SatelliteProvider>(std::atoi(v));
+    if (const char* v = omsi::safe_crt::env_cached("GEN_PX")) o.aerial_px = std::atoi(v);
     o.omsi_root = argv[2];
     keep_answers_in(o.omsi_root / ".feditor" / "osm" / "busquedas"); // (and what the servers asked for, shared with the editor)
     o.folder = argv[3];
     o.max_tiles = std::atoi(argv[4]);
     o.nearby_lines = std::atoi(argv[5]) != 0;
-    if (const char* v = std::getenv("GEN_GTFS")) o.gtfs_zip = v;
-    if (const char* v = std::getenv("GEN_AI")) o.ai_map = v, o.ai_depot = "*"; // another map's traffic
-    if (const char* v = std::getenv("GEN_EDITS")) {
+    if (const char* v = omsi::safe_crt::env_cached("GEN_GTFS")) o.gtfs_zip = v;
+    if (const char* v = omsi::safe_crt::env_cached("GEN_AI")) o.ai_map = v, o.ai_depot = "*"; // another map's traffic
+    if (const char* v = omsi::safe_crt::env_cached("GEN_EDITS")) {
         std::ifstream f(v, std::ios::binary);
         read_edits(f, o.edits);
     }
