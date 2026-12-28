@@ -62,6 +62,11 @@ void write_edits(std::ostream& f, const RouteEdits& e) {
     if (n) o << '\n';
     write_pairs(o, "tile+", e.add_tiles);
     write_pairs(o, "tile-", e.drop_tiles);
+    if (e.depot.size() >= 2) {
+        o << "ed depot";
+        for (const auto n : e.depot) o << ' ' << n;
+        o << '\n';
+    }
     for (const auto& r : e.ai_skip) o << "ed noai " << flat(r) << '\n';
     for (const auto& [r, b] : e.line_bus) o << "ed bus " << flat(r) << '\t' << flat(b) << '\n';
     f << o.str();
@@ -89,7 +94,10 @@ void read_edits(std::istream& f, RouteEdits& e) {
         else if (kind == "nohouse") segs(e.no_house);
         else if (kind == "tile+") tiles(e.add_tiles);
         else if (kind == "tile-") tiles(e.drop_tiles);
-        else if (kind == "noai") e.ai_skip.insert(rest);
+        else if (kind == "depot") {
+            e.depot.clear();
+            for (std::int64_t n; s >> n;) e.depot.push_back(n);
+        } else if (kind == "noai") e.ai_skip.insert(rest);
         else if (kind == "lanes") {
             std::int64_t id = 0;
             for (LaneEdit l; s >> id >> l.fwd >> l.back >> l.cycle;) e.lanes[id] = l;
@@ -139,7 +147,10 @@ static void tell_lanes(OsmData& d) {
     for (auto& [q, v] : same) std::sort(v.begin(), v.end());
     for (auto& [q, v] : had) std::sort(v.begin(), v.end());
     for (auto& [id, w] : d.ways) {
-        if (!tag(w.tags, "lanes").empty() || !kind(w.tags, k)) continue;
+        if (!kind(w.tags, k)) continue;
+        // (where the one-way streets have two lanes as a rule, one with one lane is as broad: its other half is parked cars)
+        if (const auto it = had.find(k); k.second && it != had.end() && it->second.size() >= 8 && it->second[it->second.size() / 2] >= 2) set_tag(w.tags, "feditor:broad", "1");
+        if (!tag(w.tags, "lanes").empty()) continue;
         int n = 0;
         if (const auto s = same.find({k.first, k.second, tag(w.tags, "name")}); s != same.end()) n = s->second[(s->second.size() - 1) / 2];
         else if (const auto it = had.find(k); it != had.end() && it->second.size() >= 8) n = it->second[it->second.size() / 2];
