@@ -15,6 +15,36 @@ from __future__ import annotations
 import argparse, json, math, sys
 
 TILE_M = 300
+# Crash guard (Ovi, 28 Dec 2026): route preview with 3595 tiles closed the
+# exe while downloading streets. Never generate unbounded areas in one go.
+SAFE_TILES = 400        # one phase, normal PCs
+WARN_TILES = 900        # warn + phased corridor generation
+BLOCK_TILES = 1600      # refuse single-shot; split corridor into phases
+PHASE_TILES = 100       # max tiles per generation phase / log checkpoint
+CORRIDOR_BUFFER_M = 600 # around route/stops, not whole-city bbox
+
+def tile_guard(total_tiles: int) -> dict:
+    if total_tiles <= SAFE_TILES:
+        level, ok = "verde", True
+        msg = "Area sicura: generazione in una fase."
+    elif total_tiles <= WARN_TILES:
+        level, ok = "giallo", True
+        msg = "Area grande: generazione a fasi sul corridoio linea, salvataggio a ogni fase."
+    elif total_tiles <= BLOCK_TILES:
+        level, ok = "rosso", False
+        msg = "Troppi tile in una volta: riduci raggio o genera solo corridoio linea a fasi."
+    else:
+        level, ok = "rosso-bloccato", False
+        msg = ("Bloccato anti-crash: migliaia di tile chiudono l'exe. "
+               "Scegli una linea, buffer corridoio 600 m, fasi da 100 tile con log.")
+    phases = math.ceil(total_tiles / PHASE_TILES) if total_tiles else 0
+    return {"level": level, "allowed_single_shot": ok, "total_tiles": total_tiles,
+            "safe_tiles": SAFE_TILES, "warn_tiles": WARN_TILES,
+            "block_tiles": BLOCK_TILES, "phase_tiles": PHASE_TILES,
+            "phases_needed": phases, "corridor_buffer_m": CORRIDOR_BUFFER_M,
+            "message_it": msg,
+            "log": "Scrivi log a ogni fase (tile fatti/totali, strade scaricate); "
+                   "se l'exe si chiude, riparti dall'ultima fase salvata, non da zero."}
 
 LAYERS = [
     ("roads", 'way["highway"]({bbox});', "spline roads, junctions, crossings"),
@@ -52,6 +82,7 @@ def plan(lat: float, lon: float, radius_m: float = 1500) -> dict:
         "bbox_south_west_north_east": [round(v, 6) for v in bbox],
         "omsi_tiles": {"tile_m": TILE_M, "x": tiles_x, "y": tiles_y,
                        "total": tiles_x * tiles_y},
+        "tile_guard": tile_guard(tiles_x * tiles_y),
         "layers": [{"name": n, "overpass": q.format(bbox=bbox_str), "use": u}
                    for n, q, u in LAYERS],
         "building_height": "building:height / height / building:levels*3m; "

@@ -154,3 +154,14 @@ class TestOsmTilePlan(unittest.TestCase):
         self.assertIn("ODbL", r["licence"])
         self.assertIn("today", r["honest_note"])
         self.assertIn("Piazza Mazzini", r["sample_stop_names_today"])
+
+class TileGuardTest(unittest.TestCase):
+    def test_crash_3595_blocked(self):
+        from tools.map_plan import tile_guard
+        g = tile_guard(3595)  # Ovi crash: Viareggio lines preview
+        self.assertFalse(g["allowed_single_shot"])
+        self.assertEqual(g["level"], "rosso-bloccato")
+        self.assertEqual(g["phases_needed"], 36)
+    def test_small_area_green(self):
+        from tools.map_plan import tile_guard
+        self.assertTrue(tile_guard(36)["allowed_single_shot"])
