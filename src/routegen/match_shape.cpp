@@ -2,6 +2,7 @@
 // The whole way is judged at once (Viterbi over the places it may be at every ~35 m), so a parallel carriageway, a
 // street crossed or one that is close by does not take it away. A Metrobus along the avenue does: the drawn ways are
 // older or coarser than its lanes.
+#include "omsi/logger.hpp"
 #include "routegen/graph.hpp"
 #include "routegen/own_line.hpp"
 
@@ -196,12 +197,16 @@ std::vector<std::int64_t> match_shape(const OsmData& d, const Frame& fr, const s
     if (segs.empty()) return {};
     // where it may be at each of its places
     constexpr double kFar = 45;
-    std::vector<std::vector<Place>> may(at.size());
+    // a terminus in a bus bay (Via Milano scuole, Pioltello): the drawn way ends in the bay, tens of metres from the
+    // carriageway's middle, so a place with nothing within kFar may still snap to a street within kFarBay, at a price.
+    // Only places that would otherwise be lost get the wider net: the rest of the line keeps the strict snap.
+    constexpr double kFarBay = 90;
+    std::vector<std::vector<Place>> may(at.size()), may_far(at.size());
     for (std::size_t i = 0; i < segs.size(); ++i) {
         const Seg& g = segs[i];
         const V2d u = (g.pb - g.pa) * (1 / g.l);
-        const auto lo = cell({(std::min)(g.pa.x, g.pb.x) - kFar, (std::min)(g.pa.y, g.pb.y) - kFar});
-        const auto hi = cell({(std::max)(g.pa.x, g.pb.x) + kFar, (std::max)(g.pa.y, g.pb.y) + kFar});
+        const auto lo = cell({(std::min)(g.pa.x, g.pb.x) - kFarBay, (std::min)(g.pa.y, g.pb.y) - kFarBay});
+        const auto hi = cell({(std::max)(g.pa.x, g.pb.x) + kFarBay, (std::max)(g.pa.y, g.pb.y) + kFarBay});
         for (int cx = lo.first; cx <= hi.first; ++cx)
             for (int cy = lo.second; cy <= hi.second; ++cy) {
                 const auto it = by_cell.find({cx, cy});
@@ -209,10 +214,21 @@ std::vector<std::int64_t> match_shape(const OsmData& d, const Frame& fr, const s
                 for (const int k : it->second) {
                     const At& q = at[static_cast<std::size_t>(k)];
                     const double s = std::clamp(dot(q.p - g.pa, u), 0.0, g.l), away = len(q.p - (g.pa + u * s));
-                    if (away > kFar) continue;
-                    may[static_cast<std::size_t>(k)].push_back({static_cast<int>(i), s, away * away / 128.0 + (1 - dot(u, q.d)) * 3.0 + g.dear, away, dot(u, q.d)});
+                    if (away > kFarBay) continue;
+                    const Place p{static_cast<int>(i), s, away * away / 128.0 + (1 - dot(u, q.d)) * 3.0 + g.dear, away, dot(u, q.d)};
+                    (away <= kFar ? may : may_far)[static_cast<std::size_t>(k)].push_back(p);
                 }
             }
+    }
+    {
+        std::size_t rescued = 0, lost = 0;
+        for (std::size_t k = 0; k < at.size(); ++k)
+            if (may[k].empty() && !may_far[k].empty()) may[k] = std::move(may_far[k]), ++rescued;
+            else if (may[k].empty()) ++lost;
+        if (rescued || lost)
+            log::info("match_shape: linea " + (ref.empty() ? std::string("?") : ref) + ": " + std::to_string(rescued) +
+                      " punti agganciati a strada vicina entro 90 m (piazzola bus?), " + std::to_string(lost) + " punti senza strada entro 90 m, su " +
+                      std::to_string(at.size()) + " punti del percorso");
     }
     // Along a Metrobus the line is on it, whichever carriageway its way was drawn over, and stays on it for as long as the
     // two run together: judged by the stretch as a whole, not block by block. What the map says of the line's number goes
@@ -397,6 +413,9 @@ std::vector<std::int64_t> match_shape(const OsmData& d, const Frame& fr, const s
         out.push_back(s.b);
         on = g;
     }
+    if (out.size() < 2)
+        log::warn("match_shape: linea " + (ref.empty() ? std::string("?") : ref) + ": impossibile posizionarla sulle strade (" + std::to_string(segs.size()) +
+                  " tratti di strada vicini, " + std::to_string(at.size()) + " punti del percorso GTFS)");
     return out;
 }
 

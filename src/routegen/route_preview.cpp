@@ -58,7 +58,9 @@ bool wanted_way(const Tags& t) {
     if (!drivable(t)) return false;
     if (street_kind(t) != "service") return true;
     const std::string& s = tag(t, "service");
-    return s.empty() || !tag(t, "bus").empty() || !tag(t, "psv").empty();
+    // a bus bay / school terminus (Via Milano scuole, Pioltello): service=parking_aisle and the like, but signed for buses
+    return s.empty() || !tag(t, "bus").empty() || !tag(t, "psv").empty() || tag(t, "public_transport") == "platform" ||
+           tag(t, "public_transport") == "stop_area" || tag(t, "amenity") == "bus_station";
 }
 
 bool bus_route(const Tags& t) {
@@ -161,10 +163,17 @@ void fetch(Session& s, Got& g) {
         static const std::string kKinds = "way[highway~\"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|"
                                           "tertiary_link|unclassified|residential|living_street|busway|road|bus_guideway";
         if (g.b.rels) body += kKinds + "|service)$\"]" + x + ";";
-        else body += kKinds + "|cycleway)$\"]" + x + ";way[highway=service][!service]" + x + ";way[highway=service][~\"^(bus|psv)$\"~\".\"]" + x + ";";
+        // every service road, not only the unsigned ones: a bus bay / school terminus is often highway=service with
+        // service=parking_aisle|driveway|alley and no bus tag, and without it the line cannot be placed on the streets
+        // (965 -> Via Milano (scuole), Pioltello). wanted_way still keeps car-park lanes out of the drawn streets;
+        // the matcher sees them all and pays more for service roads. Platforms and bus stations come too.
+        else
+            body += kKinds + "|cycleway|service)$\"]" + x + ";way[public_transport=platform]" + x + ";way[amenity=bus_station]" + x +
+                    ";way[\"area:highway\"~\"^(service|busway)$\"][~\"^(bus|psv|public_transport)$\"~\".\"]" + x + ";";
     }
     char fn[64];
-    std::snprintf(fn, sizeof(fn), "preview_%016zx.json", std::hash<std::string>{}(at_all + (g.b.rels ? "r1" : "s1")));
+    // s2: the streets query grew (all service roads, platforms, bus stations); s1 cache files lack the bus bays
+    std::snprintf(fn, sizeof(fn), "preview_%016zx.json", std::hash<std::string>{}(at_all + (g.b.rels ? "r1" : "s2")));
     std::error_code ec;
     const fs::path file = s.cache.empty() ? fs::path{} : s.cache / fn;
     if (!file.empty() && fs::exists(file, ec)) {
@@ -512,6 +521,22 @@ void Work::match() {
         if (s->job.cancelled()) return;
         const auto& v = lines[i].v;
         nodes[i] = is_place(v) ? street_by(osm, fr, v.lat, v.lon) : match_shape(osm, fr, shape, v.ref);
+        if (nodes[i].size() < 2 && !is_place(v) && lines[i].stops.size() >= 2) {
+            // The drawn GTFS way could not be placed (a terminus in a bus bay the shape crosses away from any
+            // carriageway, say): try again from the stops alone, each snapped to a street within 130 m
+            // (way_by_stops), and lay that way over the streets. No long invented route: stops only, streets only.
+            std::vector<std::pair<double, double>> at;
+            for (const V2d p : lines[i].stops) {
+                double la = 0, lo = 0;
+                fr.to_latlon(p, la, lo);
+                at.emplace_back(la, lo);
+            }
+            const auto by_stops = way_by_stops(osm, at, left_hand ? 1 : 0, v.ref);
+            if (by_stops.size() >= 2) nodes[i] = match_shape(osm, fr, by_stops, v.ref);
+            log::info("preview: linea " + (v.ref.empty() ? v.name : v.ref) +
+                      (nodes[i].size() >= 2 ? ": percorso GTFS non agganciato, recuperata dalle fermate (snap entro 130 m, piazzole bus incluse)"
+                                            : ": neanche dalle fermate si aggancia alle strade (fermate " + std::to_string(at.size()) + ")"));
+        }
         lines[i].error.clear();
         if (nodes[i].size() < 2) nodes[i].clear(), lines[i].error = tr_lit("no se pudo ubicar sobre las calles");
     }

@@ -313,7 +313,13 @@ bool drivable(const Tags& t) {
     static const std::set<std::string> kOk = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link",
                                               "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified",
                                               "residential", "living_street", "service", "busway", "road", "bus_guideway"};
-    return kOk.count(tag(t, "highway")) > 0 && tag(t, "area") != "yes";
+    // a bus bay / school terminus mapped as an area (highway=service area=yes, area:highway=service, a platform):
+    // a bus does drive it, so it counts when it is signed for buses; a plain paved area still does not
+    const bool bay = tag(t, "bus") == "designated" || tag(t, "bus") == "yes" || tag(t, "psv") == "designated" || tag(t, "psv") == "yes" ||
+                     tag(t, "public_transport") == "platform" || tag(t, "public_transport") == "stop_area" || tag(t, "amenity") == "bus_station";
+    if (kOk.count(tag(t, "highway")) > 0) return tag(t, "area") != "yes" || bay;
+    const std::string& ah = tag(t, "area:highway");
+    return bay && (ah == "service" || ah == "busway" || ah == "residential" || ah == "unclassified");
 }
 
 bool bike_path(const Tags& t) {
