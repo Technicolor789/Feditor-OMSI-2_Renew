@@ -387,9 +387,9 @@
         A.clear();
         using L = std::vector<std::string>;
         const std::string a = emt_at(0.5f, 0.45f), b = emt_at(0.56f, 0.38f);
-        const auto fixed = [](L l) { return [l] { return l; }; };
+        const auto fixed = [](L l) -> std::function<L()> { return [l] { return l; }; };
         const auto drag = [&](const std::string& key) { return fixed({"move " + a, key, "move " + b, "wait 0.1", "click " + b}); };
-        const auto face = [&](const std::string& before, int k, const std::string& after) {
+        const auto face = [&](const std::string& before, int k, const std::string& after) -> std::function<L()> {
             return [&, before, k, after] {
                 L l;
                 if (!before.empty()) l.push_back(before);

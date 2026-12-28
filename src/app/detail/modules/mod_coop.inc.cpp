@@ -1783,7 +1783,6 @@
         }
     };
     auto draw_coop_ui = [&]() {
-        auto& st = panel.imgui_state();
         auto& ui = *coop_ui;
         auto& prof = coop.profile();
         if (!ui.profile_loaded) {
