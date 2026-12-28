@@ -8,7 +8,7 @@
 
 [![release](https://img.shields.io/github/v/release/FelixAyram/Feditor-OMSI-2?style=flat-square&label=release&color=D9A650)](https://github.com/FelixAyram/Feditor-OMSI-2/releases/latest) [![downloads](https://img.shields.io/github/downloads/FelixAyram/Feditor-OMSI-2/total?style=flat-square&label=downloads&color=4c9a6a)](https://github.com/FelixAyram/Feditor-OMSI-2/releases) [![license](https://img.shields.io/badge/license-AGPL--3.0-2f6fb5?style=flat-square)](LICENSE) ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-555?style=flat-square)
 
-**English** · [Español](README.es.md)
+**English** · [Español](README.es.md) · [Cambios Renew (es-AR)](docs/cambios-renew-es-ar.md)
 
 ### [Download for Windows](https://github.com/FelixAyram/Feditor-OMSI-2/releases/latest)
 
