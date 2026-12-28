@@ -259,7 +259,7 @@ if(WIN32)
         target_link_directories(omsi_core PUBLIC "${OMSI_ULTRALIGHT_ROOT}/lib")
         target_link_libraries(omsi_core PUBLIC AppCore Ultralight UltralightCore WebCore)
     else()
-        message(WARNING "Ultralight SDK not found at ${OMSI_ULTRALIGHT_ROOT} — map editor web UI disabled")
+        message(STATUS "Ultralight SDK opzionale non trovato: interfaccia web del map editor disattivata, la build continua normalmente. / Optional Ultralight SDK not found: map editor web UI disabled, build continues normally.")
     endif()
 endif()
 

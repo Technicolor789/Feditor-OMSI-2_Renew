@@ -3,8 +3,8 @@
 Controlli statici (la prova vera resta la build Windows):
 - Rust two_wheels.rs: lim0 senza valore iniziale morto, niente `st` inutilizzato
   in rider_near;
-- Rust rigid/body.rs: force senza valore iniziale morto (assegnato in entrambi
-  i rami), torque resta ZERO;
+- Rust rigid/body.rs: force senza valore iniziale morto e senza mut (assegnato una
+  sola volta in entrambi i rami, mai modificato dopo), torque resta ZERO;
 - C++ graph.cpp: niente `f` inutilizzato e niente shadowing dei nomi segnalati
   (d/at/ring/n) né degli altri trovati con -Wshadow nello stesso file.
 """
@@ -27,7 +27,8 @@ def test_rust_two_wheels_rider_near_no_unused_st():
 
 
 def test_rust_body_force_no_dead_initial_value():
-    assert "+        let mut force;\n+        let mut torque = Vec3::ZERO;" in PATCH
+    assert "+        let force;\n+        let mut torque = Vec3::ZERO;" in PATCH
+    assert "+        let mut force;" not in PATCH
     assert "let (mut force, mut torque) = (Vec3::ZERO, Vec3::ZERO);" not in PATCH.replace(
         "-        let (mut force, mut torque) = (Vec3::ZERO, Vec3::ZERO);", ""
     )

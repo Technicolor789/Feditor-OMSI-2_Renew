@@ -10511,7 +10511,7 @@ index a9375c621..ed74e73ee 100644
          // stay on the path: the lane locally, as wide as it is
          let (a, _) = leg.at(net, (walk.s - 2.0).max(0.0));
 diff --git a/crates/omsi-sim/src/rigid/body.rs b/crates/omsi-sim/src/rigid/body.rs
-index cc8a6e7f3..26ead9721 100644
+index cc8a6e7f3..ae13ac410 100644
 --- a/crates/omsi-sim/src/rigid/body.rs
 +++ b/crates/omsi-sim/src/rigid/body.rs
 @@ -52,7 +52,7 @@ impl RigidBody {
@@ -10561,7 +10561,7 @@ index cc8a6e7f3..26ead9721 100644
 +    pub(super) fn air_and_road(&mut self, rot: Quat, h: f32) -> (Vec3, Vec3) {
          let inv = rot.inverse();
 -        let (mut force, mut torque) = (Vec3::ZERO, Vec3::ZERO);
-+        let mut force;
++        let force;
 +        let mut torque = Vec3::ZERO;
          if self.realistic {
 @@ -577,7 +585,7 @@ impl RigidBody {
