@@ -6,7 +6,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <memory>
+#include <mutex>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 
 namespace omsi::safe_crt {
 
@@ -70,6 +75,71 @@ inline int scan_lat_lon(const char* text, double& lat, double& lon, char& rest) 
 #else
     return std::sscanf(text, " %lf , %lf %c", &lat, &lon, &rest);
 #endif
+}
+
+// getenv with the exact old contract (nullptr when unset, "" when set empty, pointer
+// stays valid), backed by _dupenv_s on Windows. Values are cached for the process,
+// as the environment switches read through this are startup/test switches.
+inline const char* env_cached(const char* name) {
+    static std::mutex mu;
+    static std::unordered_map<std::string, std::unique_ptr<std::string>> cache;
+    std::lock_guard<std::mutex> lock(mu);
+    const auto it = cache.find(name);
+    if (it != cache.end()) return it->second ? it->second->c_str() : nullptr;
+    std::unique_ptr<std::string> value;
+#ifdef _WIN32
+    char* buf = nullptr;
+    std::size_t len = 0;
+    if (_dupenv_s(&buf, &len, name) == 0 && buf) {
+        value = std::make_unique<std::string>(buf);
+        std::free(buf);
+    }
+#else
+    if (const char* e = std::getenv(name)) value = std::make_unique<std::string>(e);
+#endif
+    const char* out = value ? value->c_str() : nullptr;
+    cache.emplace(name, std::move(value));
+    return out;
+}
+
+// _wgetenv with the same contract, backed by _wdupenv_s (Windows only, as _wgetenv was).
+inline const wchar_t* env_cached_wide(const wchar_t* name) {
+#ifdef _WIN32
+    static std::mutex mu;
+    static std::unordered_map<std::wstring, std::unique_ptr<std::wstring>> cache;
+    std::lock_guard<std::mutex> lock(mu);
+    const auto it = cache.find(name);
+    if (it != cache.end()) return it->second ? it->second->c_str() : nullptr;
+    std::unique_ptr<std::wstring> value;
+    wchar_t* buf = nullptr;
+    std::size_t len = 0;
+    if (_wdupenv_s(&buf, &len, name) == 0 && buf) {
+        value = std::make_unique<std::wstring>(buf);
+        std::free(buf);
+    }
+    const wchar_t* out = value ? value->c_str() : nullptr;
+    cache.emplace(name, std::move(value));
+    return out;
+#else
+    (void)name;
+    return nullptr;
+#endif
+}
+
+// sscanf for numeric formats (no %s/%c buffers, which sscanf_s would need sizes for),
+// returning the conversion count exactly as sscanf did.
+template <typename... Args>
+inline int scan(const char* text, const char* fmt, Args... args) noexcept {
+#ifdef _WIN32
+    return ::sscanf_s(text, fmt, args...);
+#else
+    return std::sscanf(text, fmt, args...);
+#endif
+}
+
+// std::filesystem::u8path (deprecated in C++20): a path from UTF-8 text.
+inline std::filesystem::path u8_path(std::string_view utf8) {
+    return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));
 }
 
 } // namespace omsi::safe_crt

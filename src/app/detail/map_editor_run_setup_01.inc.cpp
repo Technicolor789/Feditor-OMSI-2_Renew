@@ -7,9 +7,9 @@
                                     omsi::crash_report::open_current_thread());
     // OMSI_SAMPLE_PROF=<file>: a sampling profiler of the main thread (every ~1 ms, its stack as module+offset per
     // line) - where the frame's time really goes, symbolized afterwards with the .pdb
-    if (const char* sp = std::getenv("OMSI_SAMPLE_PROF"); sp && *sp) {
+    if (const char* sp = omsi::safe_crt::env_cached("OMSI_SAMPLE_PROF"); sp && *sp) {
         std::thread([th = omsi::crash_report::open_current_thread(), path = std::string(sp)] {
-            std::FILE* f = std::fopen(path.c_str(), "wb");
+            std::FILE* f = omsi::safe_crt::fopen(path.c_str(), "wb");
             if (!f) return;
             timeBeginPeriod(1);
             char buf[1600];
@@ -36,9 +36,9 @@
                                        //  compiler at start-up deadlocked the two)
     };
     std::shared_ptr<SpikeProf> spike_prof;
-    if (const char* sp = std::getenv("OMSI_SPIKE_PROF"); sp && *sp) {
+    if (const char* sp = omsi::safe_crt::env_cached("OMSI_SPIKE_PROF"); sp && *sp) {
         spike_prof = std::make_shared<SpikeProf>();
-        spike_prof->f = std::fopen(sp, "wb");
+        spike_prof->f = omsi::safe_crt::fopen(sp, "wb");
         std::thread([th = omsi::crash_report::open_current_thread(), p = spike_prof] {
             timeBeginPeriod(1);
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL); // (or a busy PC hides what it is for)
@@ -339,7 +339,7 @@
     world::AsyncWorldLoader boot_job{};
     bool boot_job_started = false;
     const bool sync_boot_tiles = []() {
-        const char* e = std::getenv("OMSI_SYNC_BOOT");
+        const char* e = omsi::safe_crt::env_cached("OMSI_SYNC_BOOT");
         return e && e[0] && e[0] != '0';
     }();
     if (world.tiles().empty() && !sync_boot_tiles) {
@@ -366,7 +366,7 @@
     }
     boot_trace.mark("dx12_init");
     // saved preference (needs the renderer impl, so after initialize); OMSI_BENCH_NO_VSYNC=1: off (measures)
-    renderer.set_vsync(editor_ui_settings.vsync && !std::getenv("OMSI_BENCH_NO_VSYNC"));
+    renderer.set_vsync(editor_ui_settings.vsync && !omsi::safe_crt::env_cached("OMSI_BENCH_NO_VSYNC"));
     renderer.set_draw_shadow_decals(false); // scenery: skip shadow-decal pass (fewer draws → FPS)
 
     ui::ImGuiOverlay imgui_overlay{};
@@ -377,7 +377,7 @@
     ui::UltralightOverlay ultralight_overlay{};
     // ImGui panel: step ▲/▼, drag-scrub; UI prefs globales en omsi_f4_editor.cfg (junto al exe).
     // OMSI_ULTRALIGHT_PANEL=1 → UI HTML experimental (assets/ui/map_editor).
-    const char* ul_opt = std::getenv("OMSI_ULTRALIGHT_PANEL");
+    const char* ul_opt = omsi::safe_crt::env_cached("OMSI_ULTRALIGHT_PANEL");
     const bool want_ultralight = ul_opt && ul_opt[0] && ul_opt[0] != '0';
     const bool ultralight_ui =
         want_ultralight && imgui_overlay.active() && !renderer.is_opengl() && // (HTML panel: D3D12 only)
@@ -434,10 +434,10 @@
     float editor_cpu_radius_m = editor_visual_radius_m > 0.f ? editor_visual_radius_m : 0.f;
     // OMSI_BENCH_FLY=<seconds>: a measured flight (vsync off, 1 tile ring = 3x3, 2000 m visual radius, path rails
     // shown, the camera moving on across tiles), FPS windows to the log, then the editor closes
-    const double bench_fly_secs = std::getenv("OMSI_BENCH_FLY") ? std::atof(std::getenv("OMSI_BENCH_FLY")) : 0.0;
+    const double bench_fly_secs = omsi::safe_crt::env_cached("OMSI_BENCH_FLY") ? std::atof(omsi::safe_crt::env_cached("OMSI_BENCH_FLY")) : 0.0;
     if (bench_fly_secs > 0.0) {
         // (OMSI_BENCH_TILES: the tile radius of the test, 1 = 3x3, 2 = 5x5)
-        const char* bt = std::getenv("OMSI_BENCH_TILES");
+        const char* bt = omsi::safe_crt::env_cached("OMSI_BENCH_TILES");
         editor_tile_radius = (bt && *bt) ? (std::max)(1, std::atoi(bt)) : 1;
         editor_visual_radius_m = 2000.f;
         editor_cpu_radius_m = 2000.f;
@@ -754,7 +754,7 @@
     };
     std::vector<BootGpuItem> boot_gpu_queue;
     const bool defer_boot_gpu = [] {
-        const char* e = std::getenv("OMSI_SYNC_BOOT_GPU");
+        const char* e = omsi::safe_crt::env_cached("OMSI_SYNC_BOOT_GPU");
         return !(e && e[0] && e[0] != '0');
     }();
     struct TerrainChunk {
@@ -813,7 +813,7 @@
         std::chrono::nanoseconds tile_tab_ns{};
     } tile_dbg;
 #ifdef _WIN32
-    if (const char* tile_dbg_env = std::getenv("OMSI_TILE_DEBUG")) {
+    if (const char* tile_dbg_env = omsi::safe_crt::env_cached("OMSI_TILE_DEBUG")) {
         tile_dbg.enabled = tile_dbg_env[0] == '1' || tile_dbg_env[0] == 'y' || tile_dbg_env[0] == 'Y';
     }
 #endif
@@ -1380,7 +1380,6 @@
         meshes.reserve(world.meshes().size());
         for (const auto& pm : world.meshes()) {
             if (!pm.o3d || !pm.o3d->valid()) continue;
-            const map::MapObjectInst* obj0 = find_object(world, pm.object_id);
             MeshSnap m{};
             m.source = pm.source_path;
             for (const auto& mat : pm.o3d->mesh().parse_materials()) {
@@ -1437,8 +1436,8 @@
                     if (o.sco_path.empty()) continue;
                     if (seen_sco.insert(o.sco_path.lexically_normal().native()).second) scos.push_back(o.sco_path);
                 }
-                const char* hdd_env = std::getenv("OMSI_HDD_LOAD");
-                if (!hdd_env || !hdd_env[0]) hdd_env = std::getenv("OMSI_LOAD_HDD");
+                const char* hdd_env = omsi::safe_crt::env_cached("OMSI_HDD_LOAD");
+                if (!hdd_env || !hdd_env[0]) hdd_env = omsi::safe_crt::env_cached("OMSI_LOAD_HDD");
                 const bool hdd_mode = hdd_env && hdd_env[0] && hdd_env[0] != '0';
                 sco::preload_scos(scos, hdd_mode);
                 for (const auto& o : objs) {
@@ -3053,7 +3052,7 @@
                     if (dref.scene_index < scene_places.size())
                         texttex_chunk_place[scene_places[dref.scene_index].chunk] = dref.scene_index;
                 }
-                static const bool trace_ready = std::getenv("OMSI_TRACE_TEXTTEX") != nullptr;
+                static const bool trace_ready = omsi::safe_crt::env_cached("OMSI_TRACE_TEXTTEX") != nullptr;
                 const auto pit = texttex_chunk_place.find(item.chunk);
                 if (pit == texttex_chunk_place.end() || pit->second >= scene_places.size()) {
                     s_ttp_n = ~std::size_t{0}; // (rebuilt on the next text: the place may be new)
@@ -3128,7 +3127,7 @@
                 const auto t0 = std::chrono::steady_clock::now();
                 const bool visible = scenery_scripts.mesh_visible(*obj, sp.sco_mesh_index, *sco);
                 if (!sp.script_visible_known || sp.script_visible != visible) {
-                    static const bool trace_vis = std::getenv("OMSI_TRACE_SCRIPT_VIS") != nullptr;
+                    static const bool trace_vis = omsi::safe_crt::env_cached("OMSI_TRACE_SCRIPT_VIS") != nullptr;
                     if (trace_vis && sp.script_visible_known)
                         log::info("script visible: obj " + std::to_string(obj->id) + " " +
                                   omsi::path_text(obj->sco_path.filename()) + " mesh " + std::to_string(sp.sco_mesh_index) +
@@ -3201,7 +3200,7 @@
                         }
                         if (submit) {
                             ++n_bake_submit;
-                            static const bool trace_sub = std::getenv("OMSI_TRACE_TEXTTEX") != nullptr;
+                            static const bool trace_sub = omsi::safe_crt::env_cached("OMSI_TRACE_TEXTTEX") != nullptr;
                             if (trace_sub)
                                 log::info("texttex submit obj " + std::to_string(obj->id) + " font=" + tt.font_name +
                                           " \"" + txt + "\"");

@@ -384,12 +384,12 @@
 
         main_watchdog.mark("M.dispatch.L02_209");
         {
-            static bool n_was = false;
+            static bool n_was_in = false;
             const bool n_now = editor_keys_live && !panel.keyboard_captured() &&
                                glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
-            if (n_now && !n_was && sco_path_edit.active && edit_mode == EditMode::None)
+            if (n_now && !n_was_in && sco_path_edit.active && edit_mode == EditMode::None)
                 sco_start_new_path();
-            n_was = n_now;
+            n_was_in = n_now;
         }
         {
             // F1 opens Herramientas, F2 opens Vista, F3 turns the paths on / off (in the bus they are its cameras)
@@ -1227,8 +1227,8 @@
                 edit_mode = EditMode::GrabHeight;
                 grabbing = true;
                 {
-                    float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                    input::cursor_to_framebuffer(window, mx, my, fw, fh);
+                    float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                    input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
                     grab_height_my0 = my;
                 }
                 panel.set_status(omsi::ui::i18n::tr_lit("Z nodo: delta_h (mouse) — LMB coloca, Esc cancela"));
@@ -1283,8 +1283,8 @@
                 } else if (group_grab_active && !group_grab_start_z.empty()) {
                     grab_start_z = group_grab_start_z.front();
                 }
-                float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                input::cursor_to_framebuffer(window, mx, my, fw, fh);
+                float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
                 // walk-edit: the cursor is pinned to the crosshair, so looking up / down drives the height
                 grab_height_my0 = (coop_walk_active && coop_walk_edit) ? -walk.pitch * 400.f : my;
                 obj_grab_axis = -1;
@@ -2317,10 +2317,10 @@
                             // Start under mouse on ground (fallback: camera look target).
                             float hx = camera.target_x, hy = camera.target_y, hz = camera.target_z;
                             {
-                                float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                                input::cursor_to_framebuffer(window, mx, my, fw, fh);
+                                float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                                input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
                                 camera.ground_z = camera.target_z;
-                                if (const auto hit = camera.hit_ground_xy(mx, my, fw, fh)) {
+                                if (const auto hit = camera.hit_ground_xy(mx, my, fw, frame_h)) {
                                     hx = hit->x;
                                     hy = hit->y;
                                 }
@@ -2575,10 +2575,10 @@
                         }
                         float hx = camera.target_x, hy = camera.target_y;
                         {
-                            float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                            input::cursor_to_framebuffer(window, mx, my, fw, fh);
+                            float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                            input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
                             camera.ground_z = camera.target_z;
-                            if (const auto hit = camera.hit_ground_xy(mx, my, fw, fh)) {
+                            if (const auto hit = camera.hit_ground_xy(mx, my, fw, frame_h)) {
                                 hx = hit->x;
                                 hy = hit->y;
                             }

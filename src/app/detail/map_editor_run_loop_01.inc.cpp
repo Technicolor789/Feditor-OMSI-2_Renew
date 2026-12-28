@@ -11,7 +11,7 @@
             // here instead of rendering flat out, so the GPU / CPU go almost idle. Any input or message for
             // our windows wakes it at once. OMSI_NO_BG_THROTTLE=1 turns it off.
             static const bool s_no_bg_throttle = [] {
-                const char* e = std::getenv("OMSI_NO_BG_THROTTLE");
+                const char* e = omsi::safe_crt::env_cached("OMSI_NO_BG_THROTTLE");
                 return e && *e && *e != '0';
             }();
             // (nor while it is loading: with another window in front the start went at 10 pictures a second)
@@ -151,7 +151,7 @@
                                          world.tiles().size(), gt);
                 // "Mantener FPS"
                 static const bool s_keep_env = [] {
-                    const char* e = std::getenv("FEDITOR_KEEP_FPS");
+                    const char* e = omsi::safe_crt::env_cached("FEDITOR_KEEP_FPS");
                     return !(e && *e == '0');
                 }();
                 omsi::KeepFps::In in;
@@ -521,18 +521,18 @@
                 // Build a field index once. The previous any_of(terrain_fields) for every
                 // resident chunk made queue creation O(chunks * fields) before the 4 ms budget
                 // even started; large maps could therefore freeze despite the incremental loop.
-                auto tile_key = [](std::int32_t gx, std::int32_t gy) -> std::uint64_t {
+                auto make_tile_key = [](std::int32_t gx, std::int32_t gy) -> std::uint64_t {
                     return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(gx)) << 32) |
                            static_cast<std::uint32_t>(gy);
                 };
                 std::unordered_set<std::uint64_t> field_tiles;
                 field_tiles.reserve(terrain_fields.size() * 2 + 1);
-                for (const auto& tf : terrain_fields) field_tiles.insert(tile_key(tf.grid_x, tf.grid_y));
+                for (const auto& tf : terrain_fields) field_tiles.insert(make_tile_key(tf.grid_x, tf.grid_y));
                 std::unordered_set<std::uint64_t> queued_tiles;
                 queued_tiles.reserve(terrain_chunks.size() * 2 + 1);
                 for (const auto& tc : terrain_chunks) {
                     if (!tc.alive) continue;
-                    const auto key = tile_key(tc.tile_gx, tc.tile_gy);
+                    const auto key = make_tile_key(tc.tile_gx, tc.tile_gy);
                     if (!field_tiles.count(key) || !queued_tiles.insert(key).second) continue;
                     terrain_align_gpu_reload_tiles.emplace_back(tc.tile_gx, tc.tile_gy);
                 }
@@ -1326,7 +1326,7 @@
                 tour.depot_name = "Depot";
                 tour.day_mask = omsi::tt::kTourAllDays;
                 ln.tours.push_back(tour);
-                omsi::tt::save_line_ttl(ln);
+                (void)omsi::tt::save_line_ttl(ln);
             }
             ShellExecuteW(glfw_hwnd, L"open", line_path.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             panel.set_status(omsi::ui::i18n::tr_lit("Edit Timetable: ") + line_path.filename().string() + " ([newtour]/[addtrip])");
@@ -1348,15 +1348,15 @@
                             for (const auto& s : trip.stations)
                                 if (s.object_id == b.object_id) { used = true; break; }
                             if (used) continue;
-                            omsi::tt::TripStation st{};
-                            st.typ2 = trip.is_type2() || trip.track_name.empty();
-                            st.object_id = b.object_id;
-                            if (!st.typ2) {
-                                st.name = b.name;
-                                st.tile_index = b.tile_index;
+                            omsi::tt::TripStation st_in{};
+                            st_in.typ2 = trip.is_type2() || trip.track_name.empty();
+                            st_in.object_id = b.object_id;
+                            if (!st_in.typ2) {
+                                st_in.name = b.name;
+                                st_in.tile_index = b.tile_index;
                             }
-                            trip.stations.push_back(st);
-                            omsi::tt::save_trip_ttp(trip);
+                            trip.stations.push_back(st_in);
+                            (void)omsi::tt::save_trip_ttp(trip);
                             panel.set_status(omsi::ui::i18n::tr_lit("Add from List: +") + b.name + " id=" + std::to_string(b.object_id));
                             break;
                         }
@@ -1373,7 +1373,7 @@
                     if (!ev.tt_line.empty()) trip.line = ev.tt_line;
                     // train reverse: pending bool is "checked state" when toggled
                     trip.train_reversed = ev.tt_train_reversed;
-                    omsi::tt::save_trip_ttp(trip);
+                    (void)omsi::tt::save_trip_ttp(trip);
                     panel.set_status(omsi::ui::i18n::tr_lit("Trip actualizado: ") + trip.name);
                 }
             }
@@ -1846,7 +1846,7 @@
                                 entry.att.rotation_x += ev.group_delta_pb[0];
                                 entry.att.rotation_z += ev.group_delta_pb[1];
                             }
-                            map::spline_attach_from_panel(*sp, pc.x, pc.y, pc.z, entry.att);
+                            (void)map::spline_attach_from_panel(*sp, pc.x, pc.y, pc.z, entry.att);
                         } else {
                             continue;
                         }
@@ -2423,8 +2423,8 @@
             editor_log::event("GROUP_MARQUEE_ARM", session_state());
         }
         if (ev.save_selection_preset) {
-            auto& st = panel.imgui_state();
-            std::string pname = st.preset_name_buf;
+            auto& st_in = panel.imgui_state();
+            std::string pname = st_in.preset_name_buf;
             if (pname.empty()) pname = "preset";
             ui::EditorSidePanelImGuiState::EditorPreset pr;
             pr.name = pname;
@@ -2489,23 +2489,23 @@
             if (pr.items.empty()) {
                 panel.set_status(omsi::ui::i18n::tr_lit("Save seleccion: grupo vacio"));
             } else {
-                st.presets.push_back(std::move(pr));
-                ui::save_editor_docks(st);
+                st_in.presets.push_back(std::move(pr));
+                ui::save_editor_docks(st_in);
                 panel.set_status(omsi::ui::i18n::tr_lit("Preset guardado: ") + pname);
             }
         }
         if (ev.spawn_preset_index >= 0) {
-            auto& st = panel.imgui_state();
-            if (static_cast<std::size_t>(ev.spawn_preset_index) < st.presets.size() &&
+            auto& st_in = panel.imgui_state();
+            if (static_cast<std::size_t>(ev.spawn_preset_index) < st_in.presets.size() &&
                 edit_mode == EditMode::None && marquee.phase == MarqueePhase::None) {
-                const auto& pr = st.presets[static_cast<std::size_t>(ev.spawn_preset_index)];
+                const auto& pr = st_in.presets[static_cast<std::size_t>(ev.spawn_preset_index)];
                 push_undo("preset_place");
                 const float ax = camera.target_x;
                 const float ay = camera.target_y;
                 marquee = {};
                 marquee.anchor_x = ax;
                 marquee.anchor_y = ay;
-                auto& bst = st;
+                auto& bst = st_in;
                 bst.busy_overlay = true;
                 bst.busy_spinner = true;
                 bst.busy_title = "Preset";
@@ -4307,7 +4307,7 @@
         path_rails_forced_by_tool = ev.tool == ui::EditorTool::TrafficRules ||
                                     ev.tool == ui::EditorTool::TracksTrips ||
                                     ev.tool == ui::EditorTool::StationLinks;
-        show_path_rails = ev.show_path_rails || path_rails_forced_by_tool || bus_ai_paths_visible || (bench_fly_secs > 0.0 && !std::getenv("OMSI_BENCH_NO_PATHS"));
+        show_path_rails = ev.show_path_rails || path_rails_forced_by_tool || bus_ai_paths_visible || (bench_fly_secs > 0.0 && !omsi::safe_crt::env_cached("OMSI_BENCH_NO_PATHS"));
         if (show_path_rails) {
             // Only rebuild when turning ON or user toggles markers — NOT every frame while
             // uploads are still empty (!any_alive). That was re-kicking CPU forever.

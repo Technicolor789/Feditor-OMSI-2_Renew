@@ -120,7 +120,7 @@
             ep.name = o.strings[0];
         else
             ep.name = o.sco_path.stem().string();
-        map::upsert_global_entrypoint(cfg.global, ep);
+        (void)map::upsert_global_entrypoint(cfg.global, ep);
         entrypoints_dirty = true;
         panel.set_entrypoints(cfg.global.entrypoints);
         log::info("entrypoint sync (mem) id=" + std::to_string(ep.id) + " cat=" + std::to_string(ep.category) +
@@ -187,7 +187,7 @@
                 if (!live_dir.empty()) live_cfg = live_dir / "global.cfg";
             }
             if (!live_cfg.empty() && live_cfg != cfg.global.global_cfg_path) {
-                map::backup_file_timestamped_bak(live_cfg);
+                (void)map::backup_file_timestamped_bak(live_cfg);
                 if (!map::save_global_entrypoints(live_cfg, cfg.global.entrypoints)) {
                     log::warn("global.cfg live entrypoints save failed: " + live_cfg.string());
                     ok = false;
@@ -320,7 +320,7 @@
     };
     // (diagnostics, FEDITOR_WATCH_SCO=1: they go over every object, six times a load - with their names paged out to the
     //  disk the first of them held a picture up for 190 ms)
-    static const bool s_watch_scos = std::getenv("FEDITOR_WATCH_SCO") != nullptr;
+    static const bool s_watch_scos = omsi::safe_crt::env_cached("FEDITOR_WATCH_SCO") != nullptr;
     auto log_watch_scos = [&](std::string_view tag) {
         if (!s_watch_scos) return;
         for (const auto& o : edit_objects) {
@@ -2135,8 +2135,8 @@
             apply_spline_gpu_meshes(*sp, r.meshes, false, true);
             // Unconditional WF off after async commit (preview remesh may have left strips wire).
             if (auto* gpu = find_spline_gpu(sp->id)) {
-                for (auto c : gpu->chunks)
-                    if (c < renderer.chunk_count()) renderer.set_chunk_wireframe(c, false);
+                for (auto c_in : gpu->chunks)
+                    if (c_in < renderer.chunk_count()) renderer.set_chunk_wireframe(c_in, false);
             }
             const double dt =
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

@@ -3,6 +3,7 @@
 // and how much of it ran on the main thread (a read there is a frame stutter). One summary line every
 // few seconds via disk_stats::maybe_log (DISK ... in logfile.log, next to MAPPERF_SPIKE).
 #include <algorithm>
+#include "omsi/safe_crt.hpp"
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -48,7 +49,7 @@ inline void io_acquire() {
     if (std::this_thread::get_id() == g_main_thread) return;
     std::unique_lock<std::mutex> lk(g_io.mu);
     if (g_io.free < 0) {
-        const char* e = std::getenv("OMSI_IO_SLOTS");
+        const char* e = omsi::safe_crt::env_cached("OMSI_IO_SLOTS");
         g_io.free = (e && *e) ? (std::max)(1, std::atoi(e)) : 3;
     }
     g_io.cv.wait(lk, [] { return g_io.free > 0; });

@@ -1757,7 +1757,6 @@
     bool sel_filter_dismissed = false;
     int sel_filter_mode = 0;
     bool sel_filter_minimized = false;
-    float sel_filter_anim = 1.f;
     std::vector<std::int32_t> sel_snap_obj_ids;
     std::vector<std::int32_t> sel_snap_spl_ids;
     struct SelPathRow {

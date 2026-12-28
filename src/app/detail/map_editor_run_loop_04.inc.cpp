@@ -475,19 +475,19 @@
                                                 q.sco_path.filename().string().rfind("people_standing", 0) == 0;
                                     std::error_code crowd_ec;
                                     if (!have && std::filesystem::exists(crowd, crowd_ec)) {
-                                        const float h = o.rotation_deg.x * 0.017453292f;
-                                        map::MapObjectInst w{};
-                                        w.id = next_object_id();
-                                        w.sco_path = crowd;
-                                        w.position = o.position;
-                                        w.position.x += std::cos(h) * 1.6f - std::sin(h) * 4.f;
-                                        w.position.y += -std::sin(h) * 1.6f - std::cos(h) * 4.f;
-                                        w.rotation_deg.x = o.rotation_deg.x;
-                                        fill_sco_map_extras(w);
-                                        edit_objects.push_back(w);
+                                        const float h_in = o.rotation_deg.x * 0.017453292f;
+                                        map::MapObjectInst w_in{};
+                                        w_in.id = next_object_id();
+                                        w_in.sco_path = crowd;
+                                        w_in.position = o.position;
+                                        w_in.position.x += std::cos(h_in) * 1.6f - std::sin(h_in) * 4.f;
+                                        w_in.position.y += -std::sin(h_in) * 1.6f - std::cos(h_in) * 4.f;
+                                        w_in.rotation_deg.x = o.rotation_deg.x;
+                                        fill_sco_map_extras(w_in);
+                                        edit_objects.push_back(w_in);
                                         spawn_editor_object_gpu(edit_objects.back());
                                         upsert_transient_object(edit_objects.back());
-                                        persist_editor_xy(w.position.x, w.position.y);
+                                        persist_editor_xy(w_in.position.x, w_in.position.y);
                                         refresh_editor_lists();
                                         panel.set_status(omsi::ui::i18n::tr_lit("Parada puesta, con lugar para que espere la gente"));
                                     }
@@ -1300,9 +1300,9 @@
                                         mini.length = (std::max)(0.05f, std::abs(sp.length));
                                         for (int e = 0; e < 2; ++e) {
                                             const auto lp = spline::evaluate_spline(mini, e ? mini.length : 0.f);
-                                            DirectX::XMFLOAT3 w{};
-                                            DirectX::XMStoreFloat3(&w, xform_point(awm, lp.x, lp.y, lp.z));
-                                            const float d = screen_dist2(w.x, w.y, w.z,
+                                            DirectX::XMFLOAT3 w_in{};
+                                            DirectX::XMStoreFloat3(&w_in, xform_point(awm, lp.x, lp.y, lp.z));
+                                            const float d = screen_dist2(w_in.x, w_in.y, w_in.z,
                                                                          static_cast<float>(lmb_down_x),
                                                                          static_cast<float>(lmb_down_y), fw, fh, wvp_af);
                                             if (d < bd) {
@@ -1312,9 +1312,9 @@
                                                 pick.from_object = true;
                                                 pick.path_index = pi;
                                                 pick.is_start = (e == 0);
-                                                pick.x = w.x;
-                                                pick.y = w.y;
-                                                pick.z = w.z;
+                                                pick.x = w_in.x;
+                                                pick.y = w_in.y;
+                                                pick.z = w_in.z;
                                                 pick.heading_deg = lp.heading_rad * (180.f / 3.14159265f) +
                                                                    aobj->rotation_deg.x;
                                             }
@@ -1799,9 +1799,9 @@
             path_align_hover_marker = -1;
             // (driving the bus: no hover on objects / splines / paths - the cursor is for the cab's [mouseevent]s)
             if (!over_ui && !bus_drive_active) {
-                float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                input::cursor_to_framebuffer(window, mx, my, fw, fh);
-                const float aspect = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
+                const float aspect = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                 float wvp_pick[16]{};
                 camera.build_world_view_proj(aspect, wvp_pick);
                 // [PERF] Object hover pick throttle. pick_object_index runs a full ray/triangle pass
@@ -1856,7 +1856,7 @@
                     if (valid && now_rh - s_rh_t < std::chrono::milliseconds(still ? 250 : 33)) return s_rh_res;
                     s_rh_t = now_rh;
                     std::memcpy(s_rh_in, rh_in, sizeof rh_in);
-                    s_rh_res = pick_path_rail(mx, my, fw, fh, wvp_pick, true);
+                    s_rh_res = pick_path_rail(mx, my, fw, frame_h, wvp_pick, true);
                     if (s_rh_res >= 0) s_rh_chunk = path_rails[static_cast<std::size_t>(s_rh_res)].chunk;
                     return s_rh_res;
                 };
@@ -1866,13 +1866,13 @@
                 // Native path drag tick (G / R / RR): follow the mouse on the ground plane.
                 if (sco_path_edit.active &&
                     (sco_path_edit.moving || sco_path_edit.rotating || sco_path_edit.following) && !cam_drag) {
-                    if (const auto hit = camera.hit_ground_xy(mx, my, fw, fh)) {
+                    if (const auto hit = camera.hit_ground_xy(mx, my, fw, frame_h)) {
                         // Editor space (same as the loop_03 drag tick); apply_sco_path_hit expects it.
                         apply_sco_path_hit(hit->x, hit->y, hit->z);
                     }
                 }
                 if (autofill_spline_ends && selected_spline >= 0 && ev.tool == ui::EditorTool::Spline) {
-                    autofill_hover_marker = pick_spline_end_marker(mx, my, fw, fh, wvp_pick);
+                    autofill_hover_marker = pick_spline_end_marker(mx, my, fw, frame_h, wvp_pick);
                     if (autofill_hover_marker >= 0 && hand_cursor)
                         glfwSetCursor(window, hand_cursor);
                     else
@@ -1880,7 +1880,7 @@
                 } else if (edit_mode == EditMode::Grab && ctrl_held &&
                            (selected_spline >= 0 || selected_object >= 0)) {
                     path_align_hover_marker =
-                        pick_path_marker_index_near_mouse(mx, my, fw, fh, wvp_pick);
+                        pick_path_marker_index_near_mouse(mx, my, fw, frame_h, wvp_pick);
                     if (path_align_hover_marker >= 0 && hand_cursor)
                         glfwSetCursor(window, hand_cursor);
                     else
@@ -1902,7 +1902,7 @@
                             hover_path_rail = pick_path_rail_throttled(true);
                             if (hover_path_rail >= 0 && hand_cursor) glfwSetCursor(window, hand_cursor);
                         } else if (tt_s && !cam_drag) {
-                            const int hb = pick_object_index_throttled(mx, my, fw, fh, wvp_pick);
+                            const int hb = pick_object_index_throttled(mx, my, fw, frame_h, wvp_pick);
                             if (hb >= 0 && static_cast<std::size_t>(hb) < edit_objects.size()) {
                                 const auto sm = sco::load_sco(edit_objects[static_cast<std::size_t>(hb)].sco_path);
                                 if (sm && sm->special == sco::ScoSpecial::Busstop) {
@@ -1933,7 +1933,7 @@
                             if (now_hs - s_hs_t >= std::chrono::milliseconds(33) || s_hs_n != edit_splines.size()) {
                                 s_hs_t = now_hs;
                                 s_hs_n = edit_splines.size();
-                                s_hs_res = pick_spline_index(mx, my, fw, fh, wvp_pick);
+                                s_hs_res = pick_spline_index(mx, my, fw, frame_h, wvp_pick);
                             }
                             hover_spline = (s_hs_res >= 0 && static_cast<std::size_t>(s_hs_res) < edit_splines.size()) ? s_hs_res : -1;
                         }
@@ -1943,7 +1943,7 @@
                                 (ev.tool == ui::EditorTool::Object && edit_mode != EditMode::Mesh &&
                                  !sco_path_edit.active)) {
                         if (!cam_drag)
-                            hover_object = pick_object_index_throttled(mx, my, fw, fh, wvp_pick);
+                            hover_object = pick_object_index_throttled(mx, my, fw, frame_h, wvp_pick);
                         // The throttled pick can return a cached index up to 3 frames old. While a stream
                         // diff runs (PrepLists) edit_objects is moved into the bg job and is EMPTY, so a stale
                         // index read edit_objects[idx] from a null buffer -> the recurring AV at PrepLists begin.
@@ -1957,11 +1957,11 @@
                 }
                 if (!cam_drag && ev.tool == ui::EditorTool::Spline && !sco_path_edit.active && !bus_drive_active &&
                     edit_mode != EditMode::Mesh && !autofill_path_mode)
-                    endpeg_spline = pick_spline_index(mx, my, fw, fh, wvp_pick);
+                    endpeg_spline = pick_spline_index(mx, my, fw, frame_h, wvp_pick);
                 if (autofill_path_mode) {
                     autofill_hover_path_marker =
-                        pick_path_marker_index_near_mouse(mx, my, fw, fh, wvp_pick);
-                    const auto pp = pick_path_endpoint_near_mouse(mx, my, fw, fh, wvp_pick);
+                        pick_path_marker_index_near_mouse(mx, my, fw, frame_h, wvp_pick);
+                    const auto pp = pick_path_endpoint_near_mouse(mx, my, fw, frame_h, wvp_pick);
                     if ((autofill_hover_path_marker >= 0 || pp.valid) && hand_cursor)
                         glfwSetCursor(window, hand_cursor);
                 }
@@ -2568,13 +2568,13 @@
                         cg = tint[1];
                         cb = tint[2];
                     }
-                    float br, bg, bb;
+                    float rail_r, rail_g, rail_b;
                     if (in_traffic && (hover_path_rail == static_cast<int>(ri) ||
                                       rail_in_traffic_chain(static_cast<int>(ri))) &&
-                        brush_preview_rgb(br, bg, bb)) {
-                        cr = br;
-                        cg = bg;
-                        cb = bb;
+                        brush_preview_rgb(rail_r, rail_g, rail_b)) {
+                        cr = rail_r;
+                        cg = rail_g;
+                        cb = rail_b;
                     }
                     place_node(sx, sy, sz, cr, cg, cb, true);
                     place_node(ex, ey, ez, cr, cg, cb, false);
@@ -2583,12 +2583,6 @@
             }
             // Traffic rules inspector (bottom-right): hover or Alt-selected path.
             if (in_traffic) {
-                const int panel_rail =
-                    (selected_path_rail >= 0 && (GetAsyncKeyState(VK_MENU) & 0x8000) == 0 &&
-                     hover_path_rail < 0)
-                        ? selected_path_rail
-                        : (hover_path_rail >= 0 ? hover_path_rail
-                                               : (selected_path_rail >= 0 ? selected_path_rail : -1));
                 // Prefer live hover; keep sticky selection when not hovering.
                 const int show_rail = (hover_path_rail >= 0) ? hover_path_rail : selected_path_rail;
                 if (show_rail >= 0 && static_cast<std::size_t>(show_rail) < path_rails.size()) {
@@ -2821,8 +2815,8 @@
                 if (tile_dbg.enabled) {
                     ++tile_dbg.tile_tab_frames;
                     tile_dbg.tile_tab_ns += std::chrono::steady_clock::now() - tile_t0;
-                    const auto now = std::chrono::steady_clock::now();
-                    if (now - tile_dbg.last_report >= std::chrono::seconds(1)) {
+                    const auto now_in = std::chrono::steady_clock::now();
+                    if (now_in - tile_dbg.last_report >= std::chrono::seconds(1)) {
                         const double avg_ms =
                             tile_dbg.tile_tab_frames > 0
                                 ? std::chrono::duration<double, std::milli>(tile_dbg.tile_tab_ns).count() /
@@ -2837,7 +2831,7 @@
                                   " valid=" + std::to_string(centerkachel.valid));
                         tile_dbg.tile_tab_frames = 0;
                         tile_dbg.tile_tab_ns = {};
-                        tile_dbg.last_report = now;
+                        tile_dbg.last_report = now_in;
                     }
                 }
             } else {
@@ -2878,7 +2872,7 @@
                 if (ev.tool == ui::EditorTool::TracksTrips && ttm.loaded && ttm.selected_trip >= 0 &&
                     ttm.selected_trip < static_cast<int>(ttm.data.trips.size())) {
                     const auto& tp = ttm.data.trips[static_cast<std::size_t>(ttm.selected_trip)];
-                    for (const auto& st : tp.stations) paint_obj(st.object_id, 0.85f, 0.85f, 0.02f, 0.02f);
+                    for (const auto& st_in : tp.stations) paint_obj(st_in.object_id, 0.85f, 0.85f, 0.02f, 0.02f);
                 }
                 if (ev.tool == ui::EditorTool::StationLinks && ttm.loaded && ttm.selected_stnlink >= 0 &&
                     ttm.selected_stnlink < static_cast<int>(ttm.data.stn_links.size())) {
@@ -2994,9 +2988,9 @@
             // Live red tint while dragging Recuadro/Lazo (circle already mutates group_sel).
             if (kMeshTintHighlight && marquee.phase == MarqueePhase::Select && marquee.dragging &&
                 sel_shape != SelShapeMode::Circle && !over_ui) {
-                float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                input::cursor_to_framebuffer(window, mx, my, fw, fh);
-                const float aspect = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
+                const float aspect = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                 float wvp_live[16]{};
                 camera.build_world_view_proj(aspect, wvp_live);
                 const float minx = (std::min)(marquee.sx0, marquee.sx1);
@@ -3022,7 +3016,7 @@
                 for (const auto& sp : scene_places) {
                     if (!sp.alive) continue;
                     float sx = 0.f, sy = 0.f;
-                    if (!world_to_screen(sp.tx, sp.ty, sp.tz, 0.f, 0.f, fw, fh, wvp_live, sx, sy)) continue;
+                    if (!world_to_screen(sp.tx, sp.ty, sp.tz, 0.f, 0.f, fw, frame_h, wvp_live, sx, sy)) continue;
                     if (!in_preview(sx, sy)) continue;
                     renderer.set_chunk_highlight(sp.chunk, kSelAmt, kSelR, kSelG, kSelB);
                 }
@@ -3030,7 +3024,7 @@
                     const auto& s = edit_splines[i];
                     const auto samp = spline::evaluate_spline(s, s.length * 0.5f);
                     float sx = 0.f, sy = 0.f;
-                    if (!world_to_screen(samp.x, samp.y, samp.z, 0.f, 0.f, fw, fh, wvp_live, sx, sy)) continue;
+                    if (!world_to_screen(samp.x, samp.y, samp.z, 0.f, 0.f, fw, frame_h, wvp_live, sx, sy)) continue;
                     if (!in_preview(sx, sy)) continue;
                     if (auto* g = find_spline_gpu(s.id)) highlight_chunks(g->chunks, kSelAmt, kSelR, kSelG, kSelB);
                 }
@@ -3038,14 +3032,14 @@
             // Circle: hover preview of exactly what a click / stroke takes (red when Ctrl/Shift removes)
             if (marquee.phase == MarqueePhase::Select && sel_shape == SelShapeMode::Circle && !over_ui &&
                 edit_mode == EditMode::None) {
-                float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                input::cursor_to_framebuffer(window, mx, my, fw, fh);
-                const float aspect = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
+                const float aspect = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                 float wvp_c[16]{};
                 camera.build_world_view_proj(aspect, wvp_c);
                 static std::vector<int> s_ch_o, s_ch_s;
                 static std::vector<std::size_t> s_ch_p;
-                circle_hits(mx, my, fw, fh, wvp_c, s_ch_o, s_ch_s, &s_ch_p);
+                circle_hits(mx, my, fw, frame_h, wvp_c, s_ch_o, s_ch_s, &s_ch_p);
                 const bool rem = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0 || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
                 const float hr = rem ? 1.f : 0.55f, hg = rem ? 0.3f : 0.95f, hb = rem ? 0.25f : 1.f;
                 for (const std::size_t pi : s_ch_p)
@@ -3064,7 +3058,7 @@
                 // wrote when ghost/hide was true, so a lowered opacity or a stream hide could leave
                 // splines transparent/invisible until a click remeshed them.
                 {
-                    auto _watch = main_watchdog.phase("sco_visibility");
+                    auto _watch_in = main_watchdog.phase("sco_visibility");
                     auto _perf = frame_profiler.scope(MapEditorFrameProfiler::ScoVisibility);
                     if (g_editor_frame_id <= 2) omsi::crash_report::note("frame load: pre_sco_visibility");
                     // Apply script-driven visibility exactly once, after UI/input events, then let
@@ -3142,7 +3136,7 @@
                 }
                 // Re-apply OMSI-style cull after any hide/opacity pass.
                 {
-                    auto _watch = main_watchdog.phase("distance_cull");
+                    auto _watch_in = main_watchdog.phase("distance_cull");
                     auto _perf = frame_profiler.scope(MapEditorFrameProfiler::DistanceCull);
                     apply_editor_visual_distance_cull();
                 }
@@ -3150,10 +3144,10 @@
             // .sco path editor: view toggles must win over the distance cull above, otherwise the
             // hidden model/path reappears every frame.
             if (sco_path_edit.active) {
-                const auto& st = panel.imgui_state();
+                const auto& st_in = panel.imgui_state();
                 for (auto& sp : scene_places) {
                     if (sp.alive && sp.object_id == sco_path_edit.object_id)
-                        renderer.set_chunk_visible(sp.chunk, !st.sco_path_hide_model);
+                        renderer.set_chunk_visible(sp.chunk, !st_in.sco_path_hide_model);
                 }
                 if (sco_path_edit.temp_first >= 0) {
                     // Keep the path-width spline visible and clickable even when the width/rail
@@ -3183,7 +3177,7 @@
             s_status_tick = 0;
             s_status_t = glfwGetTime();
             auto _watch = main_watchdog.phase("frame_status_hud");
-            std::ostringstream st;
+            std::ostringstream st_in;
             float mmx = 0.f, mmy = 0.f, mfw = 1.f, mfh = 1.f;
             input::cursor_to_framebuffer(window, mmx, mmy, mfw, mfh);
             camera.ground_z = camera.target_z;
@@ -3195,42 +3189,42 @@
                 hz = sample_terrain_editor_xy(hit->x, hit->y);
                 have_hit = true;
             }
-            st << "tool=" << static_cast<int>(ev.tool) << " target=(" << camera.target_x << "," << camera.target_y
+            st_in << "tool=" << static_cast<int>(ev.tool) << " target=(" << camera.target_x << "," << camera.target_y
                << "," << camera.target_z << ") r=" << camera.radius << " obj=" << selected_object
                << " sli=" << selected_spline;
             if (have_hit)
-                st << " mouse=(" << hx << "," << hy << "," << hz << ") world=(" << (hx + tile_ox) << ","
+                st_in << " mouse=(" << hx << "," << hy << "," << hz << ") world=(" << (hx + tile_ox) << ","
                    << (hy + tile_oy) << "," << hz << ")";
             if (edit_mode == EditMode::Grab) {
-                st << " [GRAB]";
+                st_in << " [GRAB]";
                 if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
                     (selected_spline >= 0 || selected_object >= 0)) {
                     const int pc = path_align_path_count();
-                    st << " align path " << path_align_path_index;
-                    if (pc > 1) st << "/" << (pc - 1) << " F9=cycle";
+                    st_in << " align path " << path_align_path_index;
+                    if (pc > 1) st_in << "/" << (pc - 1) << " F9=cycle";
                 }
             }
-            else if (edit_mode == EditMode::GrabHeight) st << " [HEIGHT]";
-            else if (edit_mode == EditMode::GrabLength) st << " [LEN]";
-            else if (edit_mode == EditMode::Radius) st << " [RAD]";
-            else if (edit_mode == EditMode::Rotate) st << (group_rotate_active ? " [ROT GRUPO]" : " [ROT]");
-            else if (edit_mode == EditMode::AttachPickParent) st << " [ATTACH OBJ]";
-            else if (edit_mode == EditMode::AttachPickSpline) st << " [ATTACH SPL]";
-            else if (edit_mode == EditMode::PickSplineGrad) st << " [PICK GRAD]";
-            else if (edit_mode == EditMode::EditSplineGrad) st << " [GRAD]";
-            else if (edit_mode == EditMode::SplineFollow) st << " [FOLLOW R]";
-            else if (edit_mode == EditMode::NewGrab) st << " [NEW grab 10m]";
+            else if (edit_mode == EditMode::GrabHeight) st_in << " [HEIGHT]";
+            else if (edit_mode == EditMode::GrabLength) st_in << " [LEN]";
+            else if (edit_mode == EditMode::Radius) st_in << " [RAD]";
+            else if (edit_mode == EditMode::Rotate) st_in << (group_rotate_active ? " [ROT GRUPO]" : " [ROT]");
+            else if (edit_mode == EditMode::AttachPickParent) st_in << " [ATTACH OBJ]";
+            else if (edit_mode == EditMode::AttachPickSpline) st_in << " [ATTACH SPL]";
+            else if (edit_mode == EditMode::PickSplineGrad) st_in << " [PICK GRAD]";
+            else if (edit_mode == EditMode::EditSplineGrad) st_in << " [GRAD]";
+            else if (edit_mode == EditMode::SplineFollow) st_in << " [FOLLOW R]";
+            else if (edit_mode == EditMode::NewGrab) st_in << " [NEW grab 10m]";
             else if (edit_mode == EditMode::NewFollow)
-                st << " [NEW sli len=" << new_spline_draft.length << " r=" << new_spline_draft.radius
+                st_in << " [NEW sli len=" << new_spline_draft.length << " r=" << new_spline_draft.radius
                    << " skew=" << new_spline_draft.skew_start << ".." << new_spline_draft.skew_end << "]";
-            else if (edit_mode == EditMode::NewScoFollow) st << " [NEW sco]";
-            else if (edit_mode == EditMode::TrimSpline) st << " [TRIM " << trim_along << "m]";
+            else if (edit_mode == EditMode::NewScoFollow) st_in << " [NEW sco]";
+            else if (edit_mode == EditMode::TrimSpline) st_in << " [TRIM " << trim_along << "m]";
             if (save_job_active)
-                st << " | Guardando " << save_job_i << "/" << save_job_n;
-            else if (stream_busy()) st << " | " << stream_status;
+                st_in << " | Guardando " << save_job_i << "/" << save_job_n;
+            else if (stream_busy()) st_in << " | " << stream_status;
             else if (sa_spawn_active)
-                st << " | SA spawn pend=" << sa_spawn_queue.size();
-            const std::string status = st.str();
+                st_in << " | SA spawn pend=" << sa_spawn_queue.size();
+            const std::string status = st_in.str();
             static std::string last_status;
             if (status != last_status) {
                 panel.set_status(status);
@@ -3367,7 +3361,7 @@
             static int s_cam_i = -1;
             if (!s_cam_init) {
                 s_cam_init = true;
-                if (const char* env = std::getenv("OMSI_SHOT_CAM")) {
+                if (const char* env = omsi::safe_crt::env_cached("OMSI_SHOT_CAM")) {
                     std::string all(env);
                     std::size_t p = 0;
                     while (p < all.size()) {
@@ -3384,9 +3378,9 @@
                         s_cams.push_back(v);
                         p = e + 1;
                     }
-                    if (const char* d = std::getenv("OMSI_SHOT_CAM_DT")) s_cam_dt = (std::max)(1.f, static_cast<float>(std::atof(d)));
+                    if (const char* d = omsi::safe_crt::env_cached("OMSI_SHOT_CAM_DT")) s_cam_dt = (std::max)(1.f, static_cast<float>(std::atof(d)));
                     s_cam_t0 = 40.f;
-                    if (const char* t = std::getenv("OMSI_SHOT_CAM_T0")) s_cam_t0 = (std::max)(0.f, static_cast<float>(std::atof(t)));
+                    if (const char* t = omsi::safe_crt::env_cached("OMSI_SHOT_CAM_T0")) s_cam_t0 = (std::max)(0.f, static_cast<float>(std::atof(t)));
                 }
             }
             if (!s_cams.empty() && elapsed >= s_cam_t0) {
@@ -3412,7 +3406,7 @@
                 // OMSI_SHOT_CAM_SPIN=<rad/s>: the view keeps turning (benchmarks: a still camera reuses the last
                 // frame's scene and measures nothing)
                 static const float s_cam_spin = [] {
-                    const char* e = std::getenv("OMSI_SHOT_CAM_SPIN");
+                    const char* e = omsi::safe_crt::env_cached("OMSI_SHOT_CAM_SPIN");
                     return e && *e ? static_cast<float>(std::atof(e)) : 0.f;
                 }();
                 static float s_cam_last = -1.f;
@@ -3422,7 +3416,7 @@
                 }
                 s_cam_last = elapsed;
                 // OMSI_SHOT_CAM_QUIT=1: close once the last view had its OMSI_SHOT_CAM_DT (benchmarks)
-                static const bool s_cam_quit = std::getenv("OMSI_SHOT_CAM_QUIT") != nullptr;
+                static const bool s_cam_quit = omsi::safe_crt::env_cached("OMSI_SHOT_CAM_QUIT") != nullptr;
                 if (s_cam_quit && elapsed >= s_cam_t0 + s_cam_dt * static_cast<float>(s_cams.size()))
                     glfwSetWindowShouldClose(window, GLFW_TRUE);
             }
@@ -3430,9 +3424,9 @@
         // Test hook (OMSI_TEST_SLI_BAKE="folder|id,id,..."): bakes those splines there once their tile is loaded and
         // puts the result next to them (6 m to the side) - on screen only, nothing is saved.
         {
-            static int s_bake_test = std::getenv("OMSI_TEST_SLI_BAKE") ? 1 : 0;
+            static int s_bake_test = omsi::safe_crt::env_cached("OMSI_TEST_SLI_BAKE") ? 1 : 0;
             if (s_bake_test == 1 && elapsed > 20.f) {
-                const std::string all = std::getenv("OMSI_TEST_SLI_BAKE");
+                const std::string all = omsi::safe_crt::env_cached("OMSI_TEST_SLI_BAKE");
                 const auto bar = all.find('|');
                 std::vector<map::SplineInst> pack;
                 std::size_t want = 0;
@@ -3485,7 +3479,7 @@
             static float s_t = 0.f;
             if (!s_tour_init) {
                 s_tour_init = true;
-                if (const char* env = std::getenv("OMSI_SHOT_TOUR")) {
+                if (const char* env = omsi::safe_crt::env_cached("OMSI_SHOT_TOUR")) {
                     std::string all(env);
                     std::size_t p = 0;
                     while (p < all.size()) {
@@ -3502,30 +3496,30 @@
                             q = c + 1;
                         }
                         if (f.size() < 8) continue;
-                        ShotStop st{};
+                        ShotStop st_in{};
                         try {
-                            st.label = f[0];
-                            st.gx = std::stoi(f[1]);
-                            st.gy = std::stoi(f[2]);
-                            st.lx = std::stof(f[3]);
-                            st.ly = std::stof(f[4]);
-                            st.id = std::stoi(f[5]);
-                            st.hour = std::stof(f[6]);
-                            st.radius = std::stof(f[7]);
-                            if (f.size() > 8) st.theta = std::stof(f[8]);
-                            if (f.size() > 9) st.phi = std::stof(f[9]);
-                            if (f.size() > 10) st.dz = std::stof(f[10]);
+                            st_in.label = f[0];
+                            st_in.gx = std::stoi(f[1]);
+                            st_in.gy = std::stoi(f[2]);
+                            st_in.lx = std::stof(f[3]);
+                            st_in.ly = std::stof(f[4]);
+                            st_in.id = std::stoi(f[5]);
+                            st_in.hour = std::stof(f[6]);
+                            st_in.radius = std::stof(f[7]);
+                            if (f.size() > 8) st_in.theta = std::stof(f[8]);
+                            if (f.size() > 9) st_in.phi = std::stof(f[9]);
+                            if (f.size() > 10) st_in.dz = std::stof(f[10]);
                         } catch (...) {
                             continue;
                         }
-                        s_tour.push_back(st);
+                        s_tour.push_back(st_in);
                     }
                     log::info("shot tour stops=" + std::to_string(s_tour.size()));
                 }
             }
             if (!s_tour.empty() && elapsed > 8.f) {
                 ui::set_hide_all_ui(true);
-                static const bool s_tour_rails = std::getenv("OMSI_SHOT_RAILS") != nullptr;
+                static const bool s_tour_rails = omsi::safe_crt::env_cached("OMSI_SHOT_RAILS") != nullptr;
                 if (!s_tour_rails)
                     for (auto& r : path_rails)
                         if (r.alive) renderer.set_chunk_visible(r.chunk, false);
@@ -3537,38 +3531,38 @@
                         glfwSetWindowShouldClose(window, GLFW_TRUE);
                     }
                 } else {
-                    auto& st = s_tour[s_ti];
-                    const auto [wx, wy] = world_from_tile_local(st.lx, st.ly, st.gx, st.gy);
+                    auto& st_in = s_tour[s_ti];
+                    const auto [wx, wy] = world_from_tile_local(st_in.lx, st_in.ly, st_in.gx, st_in.gy);
                     if (s_stage == 0) {
-                        panel.imgui_state().sim_hour = st.hour;
+                        panel.imgui_state().sim_hour = st_in.hour;
                         map::EntryPoint ep{};
                         ep.position.x = wx;
                         ep.position.y = wy;
                         ep.position.z = camera.target_z;
                         ep.position_local = ep.position;
                         ep.rotation_quat.w = 1.f;
-                        ep.name = st.label;
+                        ep.name = st_in.label;
                         // (id -1: the test bus, OMSI_TEST_SPAWN_BUS, wherever it stands)
                         // (id -2: the test bus from its driver's seat camera)
                         // (the bus stops wait for the bus where it spawns: moving the camera first moved its spawn too)
-                        if (st.id != -1 && st.id != -2 && st.id != -3) teleport_camera_to_entrypoint(ep, "shot_tour");
+                        if (st_in.id != -1 && st_in.id != -2 && st_in.id != -3) teleport_camera_to_entrypoint(ep, "shot_tour");
                         // (OMSI_TOUR_DRIVE_AI: the bus drives itself as an AI bus - its lanes, lights, stops)
-                        static const bool s_tour_drive_ai = std::getenv("OMSI_TOUR_DRIVE_AI") != nullptr;
+                        static const bool s_tour_drive_ai = omsi::safe_crt::env_cached("OMSI_TOUR_DRIVE_AI") != nullptr;
                         if (s_tour_drive_ai && omsi_bus) panel.imgui_state().drive_ai_bus = true;
                         s_stage = 1;
                         s_t = elapsed;
                     } else if (s_stage == 1) {
                         // wait for the object (its tile streams in), then frame it
                         float oz = -1.e9f;
-                        const bool in_cab = st.id == -2;
-                        const bool follow = st.id == -3; // (id -3: the bus's outside camera, riding along)
-                        const bool on_bus = st.id == -1 || in_cab || follow;
+                        const bool in_cab = st_in.id == -2;
+                        const bool follow = st_in.id == -3; // (id -3: the bus's outside camera, riding along)
+                        const bool on_bus = st_in.id == -1 || in_cab || follow;
                         if (on_bus) {
-                            if (omsi_bus && omsi_bus->age > 8.f) oz = omsi_bus->z + 1.6f + st.dz;
+                            if (omsi_bus && omsi_bus->age > 8.f) oz = omsi_bus->z + 1.6f + st_in.dz;
                         } else
                             for (const auto& sp2 : scene_places)
-                                if (sp2.alive && sp2.object_id == st.id) {
-                                    oz = sp2.tz + sp2.height * 0.4f + st.dz;
+                                if (sp2.alive && sp2.object_id == st_in.id) {
+                                    oz = sp2.tz + sp2.height * 0.4f + st_in.dz;
                                     break;
                                 }
                         if (oz > -1.e8f || elapsed - s_t > (on_bus ? 90.f : 45.f)) {
@@ -3580,10 +3574,10 @@
                                 bus_cam_mode = 2;
                                 bus_cam_need_snap = true;
                                 apply_bus_camera(*omsi_bus);
-                                if (st.radius > 1.f) camera.radius = st.radius;
+                                if (st_in.radius > 1.f) camera.radius = st_in.radius;
                                 // theta: turned that far from behind the bus; phi: the view's height angle
-                                if (st.theta >= 0.f) bus_cam_look_dth = st.theta;
-                                if (st.phi >= 0.f) bus_cam_look_dph = st.phi - 1.2f;
+                                if (st_in.theta >= 0.f) bus_cam_look_dth = st_in.theta;
+                                if (st_in.phi >= 0.f) bus_cam_look_dph = st_in.phi - 1.2f;
                                 apply_bus_camera(*omsi_bus);
                             } else if (in_cab && omsi_bus) {
                                 // the driver's seat (the bus's standard driver camera), as the bus starts
@@ -3599,21 +3593,21 @@
                                 camera.target_y = on_bus && omsi_bus ? omsi_bus->y : wy - tile_oy;
                                 if (oz > -1.e8f) camera.target_z = oz;
                                 camera.ground_z = camera.target_z;
-                                camera.radius = st.radius;
-                                if (st.theta >= 0.f) camera.theta = st.theta;
-                                if (st.phi >= 0.f) camera.phi = st.phi;
+                                camera.radius = st_in.radius;
+                                if (st_in.theta >= 0.f) camera.theta = st_in.theta;
+                                if (st_in.phi >= 0.f) camera.phi = st_in.phi;
                                 camera.reset_mouse();
                             }
-                            log::info("shot tour " + st.label + (oz > -1.e8f ? " found" : " NOT FOUND") + " id=" +
-                                      std::to_string(st.id));
+                            log::info("shot tour " + st_in.label + (oz > -1.e8f ? " found" : " NOT FOUND") + " id=" +
+                                      std::to_string(st_in.id));
                             {
                                 // diagnostics for the test shots: script vars, attachments of this object
                                 std::string dv;
                                 for (const char* vn : {"clock_hand_hour", "clock_hand_minute", "Werbung"})
-                                    dv += std::string(" ") + vn + "=" + std::to_string(scenery_scripts.float_var(st.id, vn));
+                                    dv += std::string(" ") + vn + "=" + std::to_string(scenery_scripts.float_var(st_in.id, vn));
                                 int kids = 0, kids_alive = 0;
                                 for (const auto& a : edit_attachments) {
-                                    if (a.parent_id != st.id) continue;
+                                    if (a.parent_id != st_in.id) continue;
                                     ++kids;
                                     for (const auto& sp3 : scene_places)
                                         if (sp3.alive && sp3.object_id == a.child_id) {
@@ -3629,18 +3623,18 @@
                                           std::to_string(edit_attachments.size()) + " tiles=" +
                                           std::to_string(world.tiles().size()));
                                 for (const auto& t : world.tiles())
-                                    if (t.grid_x == st.gx && t.grid_y == st.gy)
+                                    if (t.grid_x == st_in.gx && t.grid_y == st_in.gy)
                                         log::info("shot tour tile (" + std::to_string(t.grid_x) + "," + std::to_string(t.grid_y) +
                                                   ") objects=" + std::to_string(t.objects.size()) + " attachments=" +
                                                   std::to_string(t.attachments.size()));
                                 for (const auto& t : world.tiles())
                                     for (const auto& a : t.attachments)
-                                        if (a.parent_id == st.id || a.child_id == st.id + 1)
+                                        if (a.parent_id == st_in.id || a.child_id == st_in.id + 1)
                                             log::info("shot tour tile-att child=" + std::to_string(a.child_id) + " parent=" +
                                                       std::to_string(a.parent_id) + " ap=" + std::to_string(a.attach_point_index) +
                                                       " inst=" + std::to_string(a.extra_rot_y) + " sco=" + a.sco_path.filename().string());
                                 for (const auto& a : edit_attachments)
-                                    if (a.child_id == st.id + 1)
+                                    if (a.child_id == st_in.id + 1)
                                         log::info("shot tour edit-att child=" + std::to_string(a.child_id) + " parent=" +
                                                   std::to_string(a.parent_id));
                             }
@@ -3649,16 +3643,16 @@
                         }
                     } else if (s_stage == 2 && elapsed - s_t > 9.f) {
                         for (const auto& sp4 : scene_places)
-                            if (sp4.alive && sp4.object_id == st.id)
+                            if (sp4.alive && sp4.object_id == st_in.id)
                                 log::info("shot tour chunk " + renderer.chunk_debug_line(sp4.chunk) + " applied=" +
                                           std::to_string(sp4.text_applied.size()));
-                        log::info("shot tour capture " + st.label + " script=" +
-                                  std::to_string(scenery_scripts.script_state(st.id)) + " hour=" +
-                                  std::to_string(scenery_scripts.float_var(st.id, "clock_hand_hour")) + " werbung=" +
-                                  std::to_string(scenery_scripts.float_var(st.id, "Werbung")));
+                        log::info("shot tour capture " + st_in.label + " script=" +
+                                  std::to_string(scenery_scripts.script_state(st_in.id)) + " hour=" +
+                                  std::to_string(scenery_scripts.float_var(st_in.id, "clock_hand_hour")) + " werbung=" +
+                                  std::to_string(scenery_scripts.float_var(st_in.id, "Werbung")));
                         std::error_code mec;
                         std::filesystem::create_directories("shots", mec);
-                        renderer.set_pending_screenshot(std::filesystem::path("shots") / (st.label + ".bmp"));
+                        renderer.set_pending_screenshot(std::filesystem::path("shots") / (st_in.label + ".bmp"));
                         s_stage = 3;
                         s_t = elapsed;
                     } else if (s_stage == 3 && elapsed - s_t > 1.f) {
@@ -3728,15 +3722,15 @@
                 auto _w_sh = main_watchdog.phase("imgui.spline_handles");
                 auto _perf_sh = frame_profiler.scope(MapEditorFrameProfiler::SplineHandles);
                 // Project in framebuffer space (same as pickers), then map to ImGui display coords.
-                float mx = 0.f, my = 0.f, fw = 1.f, fh = 1.f;
-                input::cursor_to_framebuffer(window, mx, my, fw, fh);
+                float mx = 0.f, my = 0.f, fw = 1.f, frame_h = 1.f;
+                input::cursor_to_framebuffer(window, mx, my, fw, frame_h);
                 const ImGuiIO& io = ImGui::GetIO();
                 const float disp_w = (io.DisplaySize.x > 1.f) ? io.DisplaySize.x : fw;
-                const float disp_h = (io.DisplaySize.y > 1.f) ? io.DisplaySize.y : fh;
+                const float disp_h = (io.DisplaySize.y > 1.f) ? io.DisplaySize.y : frame_h;
                 const float sx_to_imgui = (fw > 1.f) ? (disp_w / fw) : 1.f;
-                const float sy_to_imgui = (fh > 1.f) ? (disp_h / fh) : 1.f;
+                const float sy_to_imgui = (frame_h > 1.f) ? (disp_h / frame_h) : 1.f;
 
-                const float aspect_h = (fw > 0.f && fh > 0.f) ? fw / fh : 16.f / 9.f;
+                const float aspect_h = (fw > 0.f && frame_h > 0.f) ? fw / frame_h : 16.f / 9.f;
                 float wvp_h[16]{};
                 camera.build_world_view_proj(aspect_h, wvp_h);
 
@@ -3754,8 +3748,8 @@
                     !bus_drive_active; // (nor at the wheel: 6 ms a picture on a big map)
                 // __try/SEH no usable aqui (C2712 con objetos C++). Collect endurecido + logs.
                 if (spline_tool) try {
-                    const int hover_idx = pick_spline_index(mx, my, fw, fh, wvp_h);
-                    collect_spline_handles(handles, fw, fh, wvp_h, hover_idx,
+                    const int hover_idx = pick_spline_index(mx, my, fw, frame_h, wvp_h);
+                    collect_spline_handles(handles, fw, frame_h, wvp_h, hover_idx,
                                            editor_ui_settings.union_ball_screen_pct,
                                            editor_ui_settings.grad_circle_screen_pct);
                     hit = pick_spline_handle(mx, my, handles);
@@ -3852,22 +3846,22 @@
 
                 if (ImDrawList* dl = ImGui::GetBackgroundDrawList()) {
                     for (int i = 0; i < static_cast<int>(handles.size()); ++i) {
-                        const auto& h = handles[static_cast<std::size_t>(i)];
+                        const auto& h_in = handles[static_cast<std::size_t>(i)];
                         const bool is_hit = (i == hit);
                         // Nodo: solo la bola azul (sel) / naranja (hover). Nunca resaltar el body.
                         const bool is_sel =
                             chain_sel_handle_kind != 0 &&
-                            ((chain_sel_handle_kind == 1 && h.kind == SplineHandleHit::Kind::UnionBall &&
-                              ((h.spline_id == chain_sel_handle_spline &&
-                                h.is_start_side == chain_sel_handle_start_side) ||
-                               (h.partner_id == chain_sel_handle_spline &&
-                                h.spline_id == chain_sel_handle_partner) ||
-                               (h.spline_id == chain_sel_handle_partner &&
-                                h.partner_id == chain_sel_handle_spline))) ||
-                             (chain_sel_handle_kind == 2 && h.kind == SplineHandleHit::Kind::GradCircle &&
-                              h.spline_id == chain_sel_handle_spline));
+                            ((chain_sel_handle_kind == 1 && h_in.kind == SplineHandleHit::Kind::UnionBall &&
+                              ((h_in.spline_id == chain_sel_handle_spline &&
+                                h_in.is_start_side == chain_sel_handle_start_side) ||
+                               (h_in.partner_id == chain_sel_handle_spline &&
+                                h_in.spline_id == chain_sel_handle_partner) ||
+                               (h_in.spline_id == chain_sel_handle_partner &&
+                                h_in.partner_id == chain_sel_handle_spline))) ||
+                             (chain_sel_handle_kind == 2 && h_in.kind == SplineHandleHit::Kind::GradCircle &&
+                              h_in.spline_id == chain_sel_handle_spline));
                         ImU32 col = IM_COL32(255, 255, 255, 180);
-                        if (h.kind == SplineHandleHit::Kind::GradCircle) {
+                        if (h_in.kind == SplineHandleHit::Kind::GradCircle) {
                             // Nodo medio: idle naranja, hover amarillo, seleccionado rojo.
                             col = is_sel ? IM_COL32(255, 60, 60, 255)
                                          : (is_hit ? IM_COL32(255, 240, 90, 240)
@@ -3878,8 +3872,8 @@
                                          : (is_hit ? IM_COL32(255, 240, 90, 240)
                                                    : IM_COL32(255, 255, 255, 180));
                         }
-                        const ImVec2 c = to_imgui(h.screen_x, h.screen_y);
-                        const float r = h.radius_px * 0.5f * (sx_to_imgui + sy_to_imgui);
+                        const ImVec2 c = to_imgui(h_in.screen_x, h_in.screen_y);
+                        const float r = h_in.radius_px * 0.5f * (sx_to_imgui + sy_to_imgui);
                         dl->AddCircleFilled(c, r, col, 24);
                         dl->AddCircle(c, r, IM_COL32(0, 0, 0, 160), 24, 1.5f);
                     }
@@ -4028,7 +4022,7 @@
                 }
                 if (spl_ok && s_gz_drag < 0 && ImGui::GetFrameCount() - s_pc_frame <= 12) {
                     s_pc_frame = -1000;
-                    const float gmx = s_pc_x, gmy = s_pc_y;
+                    const float gmx_in = s_pc_x, gmy_in = s_pc_y;
                     const auto& s = edit_splines[static_cast<std::size_t>(selected_spline)];
                     const float ts[3] = {0.f, s.length * 0.5f, s.length};
                     int hit = -1;
@@ -4037,7 +4031,7 @@
                         const auto e = spline::evaluate_spline(s, ts[k]);
                         float sx = 0.f, sy = 0.f;
                         if (!world_xy_to_screen(e.x, e.y, e.z, gfw, gfh, gwvp, sx, sy)) continue;
-                        const float d2 = (sx - gmx) * (sx - gmx) + (sy - gmy) * (sy - gmy);
+                        const float d2 = (sx - gmx_in) * (sx - gmx_in) + (sy - gmy_in) * (sy - gmy_in);
                         if (d2 < best) {
                             best = d2;
                             hit = k;
@@ -4139,19 +4133,19 @@
                                                          centerkachel.gy + gst.tile_hover_dy);
                         float x0 = ra.origin_x + ra.width_m * static_cast<float>(gst.tile_hover_dx);
                         float y0 = ra.origin_y + ra.height_m * static_cast<float>(gst.tile_hover_dy);
-                        float w = ra.width_m, h = ra.height_m;
+                        float w_in = ra.width_m, h_in = ra.height_m;
                         if (rn.resolved) {
                             x0 = rn.origin_x;
                             y0 = rn.origin_y;
-                            w = rn.width_m;
-                            h = rn.height_m;
+                            w_in = rn.width_m;
+                            h_in = rn.height_m;
                         }
                         x0 -= tile_ox;
                         y0 -= tile_oy;
                         const float gz = camera.target_z;
                         // edges subdivided so the parts in front of the camera still draw when a corner is behind
-                        const float cx[5] = {x0, x0 + w, x0 + w, x0, x0};
-                        const float cy[5] = {y0, y0, y0 + h, y0 + h, y0};
+                        const float cx[5] = {x0, x0 + w_in, x0 + w_in, x0, x0};
+                        const float cy[5] = {y0, y0, y0 + h_in, y0 + h_in, y0};
                         ImDrawList* tdl = ImGui::GetBackgroundDrawList();
                         std::vector<ImVec2> poly;
                         bool all_ok = true;
@@ -4181,7 +4175,7 @@
                         }
                         if (all_ok && poly.size() == 4) tdl->AddConvexPolyFilled(poly.data(), 4, IM_COL32(120, 230, 120, 50));
                         float lx = 0.f, ly = 0.f;
-                        const float mx = x0 + w * 0.5f, my = y0 + h * 0.5f;
+                        const float mx = x0 + w_in * 0.5f, my = y0 + h_in * 0.5f;
                         if (world_xy_to_screen(mx, my, sample_terrain_editor_xy(mx, my) + 2.f, gfw, gfh, gwvp, lx, ly)) {
                             char lab[64];
                             std::snprintf(lab, sizeof(lab), "Nuevo tile (%d, %d)", centerkachel.gx + gst.tile_hover_dx,
@@ -5030,9 +5024,9 @@
                 {
                     float pmx = 0.f, pmy = 0.f, pfw = 1.f, pfh = 1.f;
                     input::cursor_to_framebuffer(window, pmx, pmy, pfw, pfh);
-                    const float aspect = (pfw > 0.f && pfh > 0.f) ? pfw / pfh : 16.f / 9.f;
+                    const float aspect_in = (pfw > 0.f && pfh > 0.f) ? pfw / pfh : 16.f / 9.f;
                     float wvp[16]{};
-                    camera.build_world_view_proj(aspect, wvp);
+                    camera.build_world_view_proj(aspect_in, wvp);
                     place_fx.draw_imgui([&](float wx, float wy, float wz, float& sx, float& sy) {
                         return world_to_screen(wx, wy, wz, 0.f, 0.f, pfw, pfh, wvp, sx, sy);
                     });
@@ -5125,7 +5119,7 @@
                                                                ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize);
                         ui::float_slot_end();
                         if (ai_win_drawn) {
-                            const std::string pf = omsi::path_text(std::filesystem::u8path(part).filename());
+                            const std::string pf = omsi::path_text(omsi::safe_crt::u8_path(part).filename());
                             s_card_type = pf;
                             s_card_kmh = kmh;
                             ImGui::Text(omsi::ui::i18n::tr_lit("Tipo: %s"), pf.c_str());
@@ -5247,8 +5241,8 @@
                             if (ImGui::Button(omsi::ui::i18n::tr_lit("Abrir carpeta")) && part[0]) {
                                 std::string err;
                                 const HWND owner = panel.hwnd() ? panel.hwnd() : glfwGetWin32Window(window);
-                                if (win32::shell_open_folder_select_file(std::filesystem::u8path(part), owner, &err))
-                                    panel.set_status(omsi::ui::i18n::tr_lit("Carpeta: ") + omsi::path_text(std::filesystem::u8path(part).parent_path().filename()));
+                                if (win32::shell_open_folder_select_file(omsi::safe_crt::u8_path(part), owner, &err))
+                                    panel.set_status(omsi::ui::i18n::tr_lit("Carpeta: ") + omsi::path_text(omsi::safe_crt::u8_path(part).parent_path().filename()));
                                 else
                                     panel.set_status(omsi::ui::i18n::tr_lit("Error carpeta: ") + err);
                             }
@@ -5283,7 +5277,7 @@
                     using omsi::updater::State;
                     // (FEDITOR_UPDATE_AUTO=1: accept by itself - for testing the update path)
                     static const bool s_upd_auto = [] {
-                        const char* e = std::getenv("FEDITOR_UPDATE_AUTO");
+                        const char* e = omsi::safe_crt::env_cached("FEDITOR_UPDATE_AUTO");
                         return e && *e == '1';
                     }();
                     if (s_upd_auto && omsi::updater::status().state == State::Available)
@@ -5368,8 +5362,8 @@
                     const ImVec2 bs = ImVec2(ImGui::CalcTextSize(big).x * scale, ImGui::GetFontSize() * scale);
                     const ImVec2 ss = ImGui::CalcTextSize(sub_line);
                     const float cx = vp->Pos.x + vp->Size.x * 0.5f, top = vp->Pos.y + 70.f;
-                    const float w = (std::max)(bs.x, ss.x) + 28.f;
-                    fg->AddRectFilled(ImVec2(cx - w * 0.5f, top - 8.f), ImVec2(cx + w * 0.5f, top + bs.y + ss.y + 14.f),
+                    const float w_in = (std::max)(bs.x, ss.x) + 28.f;
+                    fg->AddRectFilled(ImVec2(cx - w_in * 0.5f, top - 8.f), ImVec2(cx + w_in * 0.5f, top + bs.y + ss.y + 14.f),
                                       IM_COL32(0, 0, 0, 160), 8.f);
                     fg->AddText(font, ImGui::GetFontSize() * scale, ImVec2(cx - bs.x * 0.5f, top), IM_COL32(255, 210, 60, 255), big);
                     fg->AddText(ImVec2(cx - ss.x * 0.5f, top + bs.y + 4.f), IM_COL32(255, 255, 255, 230), sub_line);
@@ -5465,8 +5459,8 @@
                         }
                         auto it = s_sco_stats.find(o.sco_path.native());
                         if (it == s_sco_stats.end()) {
-                            ScoStats st;
-                            st.name = omsi::path_text(o.sco_path.filename());
+                            ScoStats st_in;
+                            st_in.name = omsi::path_text(o.sco_path.filename());
                             if (const sco::SceneryObject* so = cached_sco(o.sco_path)) {
                                 std::set<std::string> all_tex;
                                 auto add_mat = [&](ScoModel& md, const std::string& tex, const std::filesystem::path& file) {
@@ -5474,11 +5468,11 @@
                                     bool dup = false;
                                     for (const auto& m : md.mats) dup |= m.name == tex;
                                     if (!dup) md.mats.push_back({tex, file});
-                                    if (all_tex.insert(tex).second) st.textures.push_back({tex, file});
+                                    if (all_tex.insert(tex).second) st_in.textures.push_back({tex, file});
                                 };
                                 for (const auto& m : so->meshes) {
-                                    ++st.meshes;
-                                    auto& lb0 = st.lods[m.lod_index];
+                                    ++st_in.meshes;
+                                    auto& lb0 = st_in.lods[m.lod_index];
                                     ++lb0.meshes;
                                     lb0.screensize = m.lod_screensize;
                                     lb0.models.push_back({});
@@ -5486,7 +5480,7 @@
                                     lb.file = omsi::path_text(m.mesh_file.filename());
                                     lb.is_x = !m.is_o3d;
                                     if (!m.is_o3d) {
-                                        ++st.x;
+                                        ++st_in.x;
                                         auto xf = xfile::load_x_file(m.mesh_file);
                                         if (!xf || xf->parts.empty()) {
                                             const auto alt = o.sco_path.parent_path() / "model" / m.mesh_file.filename();
@@ -5502,7 +5496,7 @@
                                         }
                                         continue;
                                     }
-                                    ++st.o3d;
+                                    ++st_in.o3d;
                                     if (const auto mp = o3d::load_mapped_shared(m.mesh_file); mp && mp->valid()) {
                                         lb.verts += mp->mesh().vertex_count;
                                         lb.tris += mp->mesh().triangle_count;
@@ -5518,39 +5512,39 @@
                                 }
                                 // (the window listed every texture twice: under each model and again in
                                 //  "Materiales"; that list now only holds [matl] textures no model names)
-                                st.textures.clear();
+                                st_in.textures.clear();
                                 for (const auto& t : so->material_textures)
                                     if (!t.empty() && all_tex.insert(t).second) {
                                         std::filesystem::path file;
                                         if (const auto r = gfx::dx12::resolve_texture_path_day(o.sco_path, t, cfg.omsi_root))
                                             file = *r;
-                                        st.textures.push_back({t, file});
+                                        st_in.textures.push_back({t, file});
                                     }
-                                for (auto& [li, lb] : st.lods) {
+                                for (auto& [li, lb] : st_in.lods) {
                                     for (const auto& md : lb.models) {
                                         lb.verts += md.verts;
                                         lb.tris += md.tris;
                                     }
-                                    st.verts += lb.verts;
-                                    st.tris += lb.tris;
+                                    st_in.verts += lb.verts;
+                                    st_in.tris += lb.tris;
                                 }
                                 if (so->has_boundingbox) {
-                                    st.bw = so->bbox_w;
-                                    st.bl = so->bbox_l;
-                                    st.bh = so->bbox_h;
+                                    st_in.bw = so->bbox_w;
+                                    st_in.bl = so->bbox_l;
+                                    st_in.bh = so->bbox_h;
                                 }
-                                if (so->fixed) st.flags += "[fixed] ";
-                                if (so->surface) st.flags += "[surface] ";
-                                if (so->no_collision) st.flags += "[nocollision] ";
-                                if (so->only_editor_mesh) st.flags += "[onlyeditor] ";
-                                if (so->tree.valid) st.flags += "[tree] ";
-                                if (so->special == sco::ScoSpecial::Carpark) st.flags += "[carpark_p] ";
+                                if (so->fixed) st_in.flags += "[fixed] ";
+                                if (so->surface) st_in.flags += "[surface] ";
+                                if (so->no_collision) st_in.flags += "[nocollision] ";
+                                if (so->only_editor_mesh) st_in.flags += "[onlyeditor] ";
+                                if (so->tree.valid) st_in.flags += "[tree] ";
+                                if (so->special == sco::ScoSpecial::Carpark) st_in.flags += "[carpark_p] ";
                             }
                             if (s_sco_stats.size() > 512) s_sco_stats.clear();
-                            it = s_sco_stats.emplace(o.sco_path.native(), std::move(st)).first;
+                            it = s_sco_stats.emplace(o.sco_path.native(), std::move(st_in)).first;
                         }
                         if (s_info_open) {
-                            const auto& st = it->second;
+                            const auto& st_in = it->second;
                             // a material row: its texture's preview while hovered
                             auto mat_row = [&](const ScoMat& m, const char* id_suffix) {
                                 ImGui::PushID(id_suffix);
@@ -5583,13 +5577,13 @@
                             const bool info_drawn =
                                 ui::inspector_section_begin("Info .sco###sco_info_sec", &s_info_open, IM_COL32(90, 180, 220, 255));
                             if (info_drawn) {
-                                ImGui::TextUnformatted(st.name.c_str());
-                                ImGui::Text(omsi::ui::i18n::tr_lit("Id %d   Mallas: %d (%d .o3d, %d .x)"), o.id, st.meshes, st.o3d, st.x);
-                                ImGui::Text(omsi::ui::i18n::tr_lit("Vertices: %llu   Triangulos: %llu"), static_cast<unsigned long long>(st.verts),
-                                            static_cast<unsigned long long>(st.tris));
+                                ImGui::TextUnformatted(st_in.name.c_str());
+                                ImGui::Text(omsi::ui::i18n::tr_lit("Id %d   Mallas: %d (%d .o3d, %d .x)"), o.id, st_in.meshes, st_in.o3d, st_in.x);
+                                ImGui::Text(omsi::ui::i18n::tr_lit("Vertices: %llu   Triangulos: %llu"), static_cast<unsigned long long>(st_in.verts),
+                                            static_cast<unsigned long long>(st_in.tris));
                                 // the band the distance cull draws right now (setup_06 keeps it per object; one
                                 // lookup, nothing recomputed)
-                                int lod_now = st.lods.empty() ? 0 : st.lods.begin()->first;
+                                int lod_now = st_in.lods.empty() ? 0 : st_in.lods.begin()->first;
                                 if (const auto ds = s_dc_obj_slot.find(o.id); ds != s_dc_obj_slot.end() &&
                                                                               ds->second < s_dc_objs.size() &&
                                                                               s_dc_objs[ds->second].bands.size() > 1)
@@ -5612,12 +5606,12 @@
                                     return 2.f * lod_radius / (thr * lod_detail * kLodFov);
                                 };
                                 ImGui::SeparatorText("LODs");
-                                if (st.lods.size() > 1 && lod_radius > 0.f)
+                                if (st_in.lods.size() > 1 && lod_radius > 0.f)
                                     ImGui::TextDisabled(omsi::ui::i18n::tr_lit("radio %.1f m  ·  detail %.2f  ·  FOV 45"), lod_radius, lod_detail);
                                 float prev_far = 0.f;
-                                for (const auto& [li, lb] : st.lods) {
+                                for (const auto& [li, lb] : st_in.lods) {
                                     char range[96]{};
-                                    if (st.lods.size() > 1) {
+                                    if (st_in.lods.size() > 1) {
                                         const float far_m = lod_dist(lb.screensize);
                                         if (far_m < 0.f)
                                             std::snprintf(range, sizeof(range), "  [%g = %.0f%% pantalla · desde %.0f m]", lb.screensize,
@@ -5631,12 +5625,12 @@
                                     std::snprintf(hdr, sizeof(hdr), "LOD %d%s  -  %llu v, %llu t, %d malla(s)%s###lod%d", li, range,
                                                   static_cast<unsigned long long>(lb.verts),
                                                   static_cast<unsigned long long>(lb.tris), lb.meshes,
-                                                  li == lod_now && st.lods.size() > 1 ? "   << visible" : "", li);
-                                    if (li == lod_now && st.lods.size() > 1)
+                                                  li == lod_now && st_in.lods.size() > 1 ? "   << visible" : "", li);
+                                    if (li == lod_now && st_in.lods.size() > 1)
                                         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.45f, 0.95f, 0.5f, 1.f));
                                     const bool lod_open =
-                                        ImGui::TreeNodeEx(hdr, li == st.lods.begin()->first ? ImGuiTreeNodeFlags_DefaultOpen : 0);
-                                    if (li == lod_now && st.lods.size() > 1) ImGui::PopStyleColor();
+                                        ImGui::TreeNodeEx(hdr, li == st_in.lods.begin()->first ? ImGuiTreeNodeFlags_DefaultOpen : 0);
+                                    if (li == lod_now && st_in.lods.size() > 1) ImGui::PopStyleColor();
                                     if (ImGui::IsItemHovered() && lb.screensize > 0.f)
                                         ImGui::SetTooltip("screensize %.3f", lb.screensize);
                                     if (lod_open) {
@@ -5657,9 +5651,9 @@
                                     }
                                 }
                                 char mh[64]{};
-                                std::snprintf(mh, sizeof(mh), "Otras texturas [matl] (%zu)###sco_mats", st.textures.size());
-                                if (!st.textures.empty() && ImGui::CollapsingHeader(mh)) {
-                                    for (const auto& m : st.textures) mat_row(m, "all");
+                                std::snprintf(mh, sizeof(mh), "Otras texturas [matl] (%zu)###sco_mats", st_in.textures.size());
+                                if (!st_in.textures.empty() && ImGui::CollapsingHeader(mh)) {
+                                    for (const auto& m : st_in.textures) mat_row(m, "all");
                                 }
                                 // a parking space: the OMSI vehicle that really spawned on it
                                 if (const auto pk = parked_cars.find(o.id); pk != parked_cars.end() && !pk->second.car.empty()) {
@@ -5686,9 +5680,9 @@
                                     const std::wstring args = L"/select,\"" + o.sco_path.wstring() + L"\"";
                                     ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
                                 }
-                                if (st.bw > 0.f || st.bl > 0.f || st.bh > 0.f)
-                                    ImGui::Text("Bounding box: %.2f x %.2f x %.2f m", st.bw, st.bl, st.bh);
-                                if (!st.flags.empty()) ImGui::TextWrapped("%s", st.flags.c_str());
+                                if (st_in.bw > 0.f || st_in.bl > 0.f || st_in.bh > 0.f)
+                                    ImGui::Text("Bounding box: %.2f x %.2f x %.2f m", st_in.bw, st_in.bl, st_in.bh);
+                                if (!st_in.flags.empty()) ImGui::TextWrapped("%s", st_in.flags.c_str());
                                 ImGui::Text("Pos: %.2f, %.2f, %.2f  Rot: %.1f", o.position.x, o.position.y, o.position.z,
                                             o.rotation_deg.x);
                             }
@@ -5833,14 +5827,14 @@
                     static bool s_chrono_ui = false;
                     if (!s_chrono_ui) {
                         s_chrono_ui = true;
-                        std::vector<std::pair<int, std::string>> ev;
+                        std::vector<std::pair<int, std::string>> ev_in;
                         for (const auto& sc : chrono_scenarios)
                             if (sc.start_date != 0 || sc.end_date != 0)
-                                ev.push_back({sc.start_date != 0 ? sc.start_date : sc.end_date, sc.name});
-                        std::stable_sort(ev.begin(), ev.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                                ev_in.push_back({sc.start_date != 0 ? sc.start_date : sc.end_date, sc.name});
+                        std::stable_sort(ev_in.begin(), ev_in.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
                         stw.chrono_event_dates.clear();
                         stw.chrono_event_names.clear();
-                        for (auto& e : ev) {
+                        for (auto& e : ev_in) {
                             stw.chrono_event_dates.push_back(e.first);
                             stw.chrono_event_names.push_back(std::move(e.second));
                         }
@@ -5885,8 +5879,8 @@
                 }
                 // Vista sim time → sky / season / sun (no openOMSI lighting port).
                 {
-                    const auto& st = panel.imgui_state();
-                    const int doy = omsi::sky::day_of_year(st.sim_month, st.sim_day);
+                    const auto& st_in = panel.imgui_state();
+                    const int doy = omsi::sky::day_of_year(st_in.sim_month, st_in.sim_day);
                     // Where the map lies on the Earth: a [worldcoordinates] map's tiles are Web-Mercator z16
                     // tiles (map_geo_tools), so its first tile gives latitude / longitude; any other map keeps
                     // evaluate's default, Berlin (OMSI's home - its stock maps carry no position).
@@ -5910,7 +5904,7 @@
                                   " lon " + std::to_string(s_lat == 0.f && s_lon == 0.f ? 13.2782f : s_lon));
                     }
                     const auto sky =
-                        omsi::sky::evaluate(doy, st.sim_hour, s_lat, s_lon, st.timezone_h, st.weather_id);
+                        omsi::sky::evaluate(doy, st_in.sim_hour, s_lat, s_lon, st_in.timezone_h, st_in.weather_id);
                     omsi::gfx::set_texture_season(sky.season_dir, sky.prefer_night, sky.night_blend);
                     static std::uint64_t s_season_gen = 0;
                     const std::uint64_t gen = [&]() {
@@ -5930,13 +5924,13 @@
                     {
                         static int s_wind_wid = -1;
                         static const float kWindMs[4] = {1.5f, 3.5f, 6.0f, 4.5f}; // clear, cloudy, rain, snow
-                        const int wid = (st.weather_id >= 0 && st.weather_id < 4) ? st.weather_id : 0;
+                        const int wid = (st_in.weather_id >= 0 && st_in.weather_id < 4) ? st_in.weather_id : 0;
                         if (wid != s_wind_wid) {
                             s_wind_wid = wid;
                             omsi::wind::set(0.8f, 0.6f, kWindMs[wid]);
                         }
-                        const auto w = omsi::wind::snapshot();
-                        renderer.set_scene_night_wind(sky.night_blend, w.dir_x * w.strength_ms, w.dir_y * w.strength_ms);
+                        const auto w_in = omsi::wind::snapshot();
+                        renderer.set_scene_night_wind(sky.night_blend, w_in.dir_x * w_in.strength_ms, w_in.dir_y * w_in.strength_ms);
                         // (the AI traffic switches its cars' lights on with the street lights: openOMSI's `night`,
                         //  its AI_Light - at dusk already, as openOMSI does below 3/4 of the daylight)
                         ai_traffic_night = sky.night_blend > 0.25f; // (handed over before its next tick)
@@ -6016,15 +6010,15 @@
                                                   o2.position.z == ml.position.z && o2.radius == ml.radius;
                                         }
                                         if (dup) continue;
-                                        DirectX::XMFLOAT3 w{};
-                                        DirectX::XMStoreFloat3(&w, xform_point(wm, ml.position.x, ml.position.y, ml.position.z));
+                                        DirectX::XMFLOAT3 w_in{};
+                                        DirectX::XMStoreFloat3(&w_in, xform_point(wm, ml.position.x, ml.position.y, ml.position.z));
                                         // (openOMSI Enhanced picture: a [maplight] of up to 25 m - street lamps 8-20,
                                         //  a canopy 10-20, a floodlight mast 20 - fills its declared core at full
                                         //  colour; only a building's window glow, 60 / 120 m, is held to 15 m at a
                                         //  fifth. x2: the night picture is lit by these pools)
                                         const bool window_glow = ml.radius > 25.f;
                                         const float glow = (window_glow ? 0.2f * 0.75f : 0.75f) * 2.f;
-                                        ce.v.push_back({w.x, w.y, w.z, window_glow ? 15.f : (std::max)(ml.radius, 0.5f),
+                                        ce.v.push_back({w_in.x, w_in.y, w_in.z, window_glow ? 15.f : (std::max)(ml.radius, 0.5f),
                                                         ml.color.x * glow, ml.color.y * glow, ml.color.z * glow, -1});
                                     }
                                     // [light_enh] coronas of an object without [maplight]s (traffic lights, signs):
@@ -6032,10 +6026,10 @@
                                     if (sc->maplights.empty()) {
                                         for (std::size_t k = 0; k < sc->lights.size(); ++k) {
                                             const auto& le = sc->lights[k];
-                                            DirectX::XMFLOAT3 w{};
-                                            DirectX::XMStoreFloat3(&w, xform_point(wm, le.position.x, le.position.y,
+                                            DirectX::XMFLOAT3 w_in{};
+                                            DirectX::XMStoreFloat3(&w_in, xform_point(wm, le.position.x, le.position.y,
                                                                                    le.position.z));
-                                            ce.v.push_back({w.x, w.y, w.z, (std::clamp)(le.size * 3.f, 0.4f, 4.f),
+                                            ce.v.push_back({w_in.x, w_in.y, w_in.z, (std::clamp)(le.size * 3.f, 0.4f, 4.f),
                                                             le.color.x * 1.5f, le.color.y * 1.5f, le.color.z * 1.5f,
                                                             le.variable.empty() ? -2 : static_cast<int>(k)});
                                         }
@@ -6238,12 +6232,12 @@
                                     for (const auto& le : lamps) {
                                         if (g.v.size() >= 24) break;
                                         const bool lamp = !sc->maplights.empty() || le.variable.empty() || is_nightlight_var(le.variable);
-                                        DirectX::XMFLOAT3 w{}, a{};
-                                        DirectX::XMStoreFloat3(&w, xform_point(wm, le.position.x, le.position.y, le.position.z));
+                                        DirectX::XMFLOAT3 w_in{}, a{};
+                                        DirectX::XMStoreFloat3(&w_in, xform_point(wm, le.position.x, le.position.y, le.position.z));
                                         if (!le.omni)
                                             DirectX::XMStoreFloat3(&a, DirectX::XMVector3TransformNormal(
                                                                            DirectX::XMVectorSet(le.direction.x, le.direction.y, le.direction.z, 0.f), wm));
-                                        g.v.push_back({w.x, w.y, w.z, a.x, a.y, a.z,
+                                        g.v.push_back({w_in.x, w_in.y, w_in.z, a.x, a.y, a.z,
                                                        lamp ? 200.f + (std::clamp)(le.size * 0.5f, 0.12f, 0.6f)
                                                             : 300.f + (std::clamp)(le.size * 0.5f, 0.10f, 0.35f),
                                                        le.color.x, le.color.y, le.color.z,
@@ -6261,11 +6255,11 @@
                                             if (!is_lamp || g.v.size() >= 8) break;
                                             if (ml.radius > 25.f || ml.position.z < 2.f) continue;
                                             bool dup = false;
-                                            DirectX::XMFLOAT3 w{};
-                                            DirectX::XMStoreFloat3(&w, xform_point(wm, ml.position.x, ml.position.y, ml.position.z));
-                                            for (const auto& q : g.v) dup = dup || std::hypot(q.x - w.x, q.y - w.y, q.z - w.z) < 0.3f;
+                                            DirectX::XMFLOAT3 w_in{};
+                                            DirectX::XMStoreFloat3(&w_in, xform_point(wm, ml.position.x, ml.position.y, ml.position.z));
+                                            for (const auto& q : g.v) dup = dup || std::hypot(q.x - w_in.x, q.y - w_in.y, q.z - w_in.z) < 0.3f;
                                             if (dup) continue;
-                                            g.v.push_back({w.x, w.y, w.z, 0.f, 0.f, 0.f, 200.3f, ml.color.x, ml.color.y, ml.color.z, {}});
+                                            g.v.push_back({w_in.x, w_in.y, w_in.z, 0.f, 0.f, 0.f, 200.3f, ml.color.x, ml.color.y, ml.color.z, {}});
                                         }
                                     }
                                 }
@@ -6322,10 +6316,10 @@
                                 float* at = s_corona_buf.data() + nco * 10;
                                 std::memcpy(at, s_glow_lit.data(), more * 10 * sizeof(float));
                                 // (the last ones there was room for fade: none pops in as the camera moves on)
-                                const float* last = at + (more - 1) * 10;
+                                const float* last_in = at + (more - 1) * 10;
                                 float vx = 0.f, vy = 0.f, vz = 0.f;
                                 camera.eye_position(vx, vy, vz);
-                                const float edge = more < glows ? std::hypot(last[0] - vx, last[1] - vy, last[2] - vz) : 700.f;
+                                const float edge = more < glows ? std::hypot(last_in[0] - vx, last_in[1] - vy, last_in[2] - vz) : 700.f;
                                 for (std::size_t i = 0; i < more; ++i) {
                                     float* q = at + i * 10;
                                     const float d = std::hypot(q[0] - vx, q[1] - vy, q[2] - vz);
@@ -6450,7 +6444,7 @@
                         const double nr = glfwGetTime();
                         const float dtr = static_cast<float>((std::min)(0.5, (std::max)(0.0, nr - s_rain_t)));
                         s_rain_t = nr;
-                        const auto& wpr = omsi::sky::weather_preset(st.weather_id);
+                        const auto& wpr = omsi::sky::weather_preset(st_in.weather_id);
                         const float goal = wpr.precip == 1 ? (std::clamp)(0.4f + 0.6f * wpr.precip_intensity, 0.f, 1.f) : 0.f;
                         s_rain_k = goal > s_rain_k ? (std::min)(goal, s_rain_k + dtr / 15.f) : (std::max)(goal, s_rain_k - dtr / 30.f);
                     }
@@ -6493,32 +6487,32 @@
                             const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy2;
                             return era * 146097 + doe - 719468;
                         };
-                        const double days = static_cast<double>(days_from_civil(st.sim_year, st.sim_month, st.sim_day) -
+                        const double days = static_cast<double>(days_from_civil(st_in.sim_year, st_in.sim_month, st_in.sim_day) -
                                                                 days_from_civil(2000, 1, 6)) +
-                                            (static_cast<double>(st.sim_hour) - static_cast<double>(st.timezone_h)) / 24.0 -
+                                            (static_cast<double>(st_in.sim_hour) - static_cast<double>(st_in.timezone_h)) / 24.0 -
                                             18.23 / 24.0;
                         double age = std::fmod(days, 29.530589);
                         if (age < 0.0) age += 29.530589;
                         const double frac = age / 29.530589;
                         moon_illum = static_cast<float>(0.5 * (1.0 - std::cos(frac * 6.283185307)));
-                        float mh = st.sim_hour - static_cast<float>(frac * 24.0);
+                        float mh = st_in.sim_hour - static_cast<float>(frac * 24.0);
                         while (mh < 0.f) mh += 24.f;
-                        const int doy_m = omsi::sky::day_of_year(st.sim_month, st.sim_day);
-                        const auto msky = omsi::sky::evaluate(doy_m, mh, s_lat, s_lon, st.timezone_h, st.weather_id);
+                        const int doy_m = omsi::sky::day_of_year(st_in.sim_month, st_in.sim_day);
+                        const auto msky = omsi::sky::evaluate(doy_m, mh, s_lat, s_lon, st_in.timezone_h, st_in.weather_id);
                         moon_x = msky.sun_x;
                         moon_y = msky.sun_y;
                         moon_z = msky.sun_z;
                     }
                     const float moon_up = (std::clamp)((moon_z - 0.02f) / 0.2f, 0.f, 1.f);
                     const float moon_str = 0.24f * (0.3f + 0.7f * moon_illum) * moon_up *
-                                           (std::max)(0.f, 1.f - 0.85f * omsi::sky::weather_preset(st.weather_id).cover) *
+                                           (std::max)(0.f, 1.f - 0.85f * omsi::sky::weather_preset(st_in.weather_id).cover) *
                                            sky.night_blend;
                     // (test override OMSI_SHADOW_SIZE=<px>, 0 = no sun shadows: what the cascades cost the GPU)
                     static const int s_shadow_env = [] {
-                        const char* e = std::getenv("OMSI_SHADOW_SIZE");
+                        const char* e = omsi::safe_crt::env_cached("OMSI_SHADOW_SIZE");
                         return e && *e ? std::atoi(e) : -1;
                     }();
-                    const bool shadows_on = s_shadow_env == 0 ? false : st.show_sun_shadows;
+                    const bool shadows_on = s_shadow_env == 0 ? false : st_in.show_sun_shadows;
                     {
                         // moving one or more .sco / .sli (G / R / length / radius / follow, group move, Shift+S,
                         // XYZ arrows, marquee paste): shadows are not recalculated until placed
@@ -6535,9 +6529,9 @@
                         renderer.set_shadow_updates_paused(moving);
                     }
                     const std::uint32_t shadows_size =
-                        s_shadow_env > 0 ? static_cast<std::uint32_t>(s_shadow_env) : st.shadow_map_size;
+                        s_shadow_env > 0 ? static_cast<std::uint32_t>(s_shadow_env) : st_in.shadow_map_size;
                     {
-                        omsi::GraphicsSettings gs = st.gfx;
+                        omsi::GraphicsSettings gs = st_in.gfx;
                         gs.shadow_size = static_cast<int>(shadows_size);
                         // ("Mantener FPS": the reflections and the mirrors at longer intervals while the PC falls behind)
                         if (keep_now.reflect_every > 1) gs.reflect_every *= keep_now.reflect_every;
@@ -6561,11 +6555,11 @@
                     {
                         // Ajustes > Graficos > Distancia de sombras (0 = the visual radius)
                         const float csm_far = cfg.beamng ? bng_shadow_distance
-                                              : st.shadow_distance_m > 0.f
-                                                  ? st.shadow_distance_m
+                                              : st_in.shadow_distance_m > 0.f
+                                                  ? st_in.shadow_distance_m
                                                   : (editor_visual_radius_m > 0.f ? editor_visual_radius_m : 300.f);
                         renderer.set_csm_far_distance(csm_far);
-                        renderer.set_fog_scale(st.fog_enabled ? 1.f + 2.5f * rain_k : 0.f); // (rain: denser air)
+                        renderer.set_fog_scale(st_in.fog_enabled ? 1.f + 2.5f * rain_k : 0.f); // (rain: denser air)
                     }
                     renderer.set_clear_color(sky.sky_r, sky.sky_g, sky.sky_b);
                     // OpenOMSI-style gradient dome: zenith from sky RGB, warmer/brighter horizon + sun disk.
@@ -6595,7 +6589,7 @@
                                              true);
                     {
                         // OMSI environment (himmel day/dusk/night, clouds, stars, sun/moon, weather preset).
-                        const auto& wp = omsi::sky::weather_preset(st.weather_id);
+                        const auto& wp = omsi::sky::weather_preset(st_in.weather_id);
                         omsi::gfx::dx12::HelloO3dRenderer::SkyEnvironment env{};
                         env.asset_root = cfg.omsi_root;
                         env.sun_dir[0] = sky.sun_x;
@@ -6678,11 +6672,11 @@
                             }
                         }
                         // Light shafts sample the CSM, so they follow the sun-shadow toggle.
-                        env.god_ray_strength = st.show_sun_shadows ? sun_str : 0.f;
+                        env.god_ray_strength = st_in.show_sun_shadows ? sun_str : 0.f;
                         // OMSI_SHAFT_PLUS=1 forces Plus for testing without changing the saved cfg.
-                        static const char* const shaft_env = std::getenv("OMSI_SHAFT_PLUS");
-                        env.shaft_plus = st.shaft_plus || (shaft_env && shaft_env[0] == '1');
-                        static const char* const shaft_dbg = std::getenv("OMSI_SHAFT_DEBUG");
+                        static const char* const shaft_env = omsi::safe_crt::env_cached("OMSI_SHAFT_PLUS");
+                        env.shaft_plus = st_in.shaft_plus || (shaft_env && shaft_env[0] == '1');
+                        static const char* const shaft_dbg = omsi::safe_crt::env_cached("OMSI_SHAFT_DEBUG");
                         env.shaft_debug = shaft_dbg && shaft_dbg[0] == '1';
                         {
                             // the terrain under the EYE (the camera's ground_z is the look target's)
@@ -6699,9 +6693,9 @@
                             const double now_w = glfwGetTime();
                             const float dtw = static_cast<float>((std::min)(0.5, (std::max)(0.0, now_w - s_wet_t)));
                             s_wet_t = now_w;
-                            const float goal = (st.wet_roads && env.precip_type == 1) ? (std::clamp)(env.precip_intensity * 1.4f, 0.f, 1.f) : 0.f;
+                            const float goal = (st_in.wet_roads && env.precip_type == 1) ? (std::clamp)(env.precip_intensity * 1.4f, 0.f, 1.f) : 0.f;
                             s_wet = goal > s_wet ? (std::min)(goal, s_wet + dtw / 20.f) : (std::max)(goal, s_wet - dtw / 90.f);
-                            if (!st.wet_roads) s_wet = 0.f;
+                            if (!st_in.wet_roads) s_wet = 0.f;
                             renderer.set_rain_wetness(s_wet);
                         }
                     }
@@ -6760,22 +6754,22 @@
             }
             // (outside the try: a frame that failed counts too, or the window would never appear)
             if (boot_hidden_frames == 2 && !boot_wait.over) {
-                auto& w = boot_wait;
-                const auto now = std::chrono::steady_clock::now();
-                if (w.since == std::chrono::steady_clock::time_point{}) w.since = w.moved = now;
-                w.placed = w.placed || !stream_busy();
-                const std::size_t things = !w.placed && stream_i < stream_new_objects.size() ? stream_new_objects.size() - stream_i : 0;
+                auto& w_in = boot_wait;
+                const auto now_in = std::chrono::steady_clock::now();
+                if (w_in.since == std::chrono::steady_clock::time_point{}) w_in.since = w_in.moved = now_in;
+                w_in.placed = w_in.placed || !stream_busy();
+                const std::size_t things = !w_in.placed && stream_i < stream_new_objects.size() ? stream_new_objects.size() - stream_i : 0;
                 const std::size_t left = things + async_remesh_open.size();
-                if (left < w.least) w.least = left, w.moved = now;
-                w.most = (std::max)(w.most, left);
-                const auto secs = [&](auto t) { return std::chrono::duration<double>(now - t).count(); };
-                w.over = (w.placed && left == 0) || secs(w.moved) > 20 || secs(w.since) > 180;
-                if (w.over)
-                    log::info("boot window: shown after " + std::to_string(secs(w.since)) + " s of waiting for " + std::to_string(w.most) +
+                if (left < w_in.least) w_in.least = left, w_in.moved = now_in;
+                w_in.most = (std::max)(w_in.most, left);
+                const auto secs = [&](auto t) { return std::chrono::duration<double>(now_in - t).count(); };
+                w_in.over = (w_in.placed && left == 0) || secs(w_in.moved) > 20 || secs(w_in.since) > 180;
+                if (w_in.over)
+                    log::info("boot window: shown after " + std::to_string(secs(w_in.since)) + " s of waiting for " + std::to_string(w_in.most) +
                               " streets and objects, " + std::to_string(left) + " still to come");
                 else
-                    report_boot(0.86f + 0.13f * (1.f - static_cast<float>(left) / static_cast<float>((std::max)(w.most, std::size_t{1}))),
-                                omsi::ui::i18n::tr_lit("Colocando calles y objetos: ") + std::to_string(w.most - left) + " / " + std::to_string(w.most));
+                    report_boot(0.86f + 0.13f * (1.f - static_cast<float>(left) / static_cast<float>((std::max)(w_in.most, std::size_t{1}))),
+                                omsi::ui::i18n::tr_lit("Colocando calles y objetos: ") + std::to_string(w_in.most - left) + " / " + std::to_string(w_in.most));
             }
             if (boot_hidden_frames > 0 && (boot_hidden_frames != 2 || boot_wait.over)) {
                 const HWND hwnd_boot = glfwGetWin32Window(window);
@@ -6895,7 +6889,7 @@
         std::scoped_lock settings_lock(ui_settings_writer.mu, geo_settings_writer.mu);
         ++ui_settings_writer.asked; // (what a worker still had to write is older than this)
         ++geo_settings_writer.asked;
-        map::save_editor_geo_settings(cfg.global.root, geo_settings);
+        (void)map::save_editor_geo_settings(cfg.global.root, geo_settings);
         // BUGFIX (settings "always reset"): this used to save a default-constructed EditorUiSettings that
         // collect_ui_settings() only partly fills, so every exit / map switch wrote tile radius=1, visual
         // radius=300, min screen 6 %, VSync on, union/grad defaults... over the user's choices. Collect into
@@ -6904,7 +6898,7 @@
         editor_ui_settings.editor_tile_radius = editor_tile_radius;
         editor_ui_settings.editor_visual_radius_m = editor_visual_radius_m;
         if (!panel.imgui_state().gfx.vrr) editor_ui_settings.vsync = renderer.vsync(); // (else off whatever was chosen)
-        map::save_editor_ui_settings(cfg.global.root, editor_ui_settings);
+        (void)map::save_editor_ui_settings(cfg.global.root, editor_ui_settings);
     }
     // only tiles with edits: rewriting every loaded tile changed files nobody touched, and the edit copy is
     // compared with the map on exit to offer saving what really changed

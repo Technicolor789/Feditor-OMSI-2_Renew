@@ -1,6 +1,7 @@
 #pragma once
 
 #include "omsi/load_governor.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include <cstdlib>
 
@@ -13,7 +14,7 @@ namespace omsi {
 /// MSAA/SMAA defaults, or pairing with OMSI_LOAD_TURBO Idle/Loading slice semantics.
 inline bool visual_quality_enabled() {
     static const bool on = [] {
-        const char* e = std::getenv("OMSI_VISUAL_QUALITY");
+        const char* e = omsi::safe_crt::env_cached("OMSI_VISUAL_QUALITY");
         if (e && e[0]) return e[0] != '0';
         return load_turbo_enabled();
     }();
@@ -30,7 +31,7 @@ inline bool visual_quality_native_textures() {
 inline unsigned visual_quality_msaa_samples() {
     if (!visual_quality_enabled()) return 1u;
     static const unsigned n = [] {
-        const char* e = std::getenv("OMSI_MSAA");
+        const char* e = omsi::safe_crt::env_cached("OMSI_MSAA");
         if (e && e[0]) {
             const int v = std::atoi(e);
             if (v <= 1) return 1u;
@@ -47,7 +48,7 @@ inline unsigned visual_quality_msaa_samples() {
 /// Small positive bias picks a slightly blurrier mip far away → less shimmer/noise on roads.
 /// Negative bias sharpens but moirés lane markings. Override: OMSI_MIP_LOD_BIAS.
 inline float visual_quality_mip_lod_bias() {
-    const char* e = std::getenv("OMSI_MIP_LOD_BIAS");
+    const char* e = omsi::safe_crt::env_cached("OMSI_MIP_LOD_BIAS");
     if (e && e[0]) {
         const double v = std::atof(e);
         if (v >= -2.0 && v <= 2.0) return static_cast<float>(v);
@@ -61,8 +62,8 @@ inline float visual_quality_mip_lod_bias() {
 inline bool visual_quality_fxaa_enabled() {
     if (!visual_quality_enabled()) return false;
     static const bool on = [] {
-        if (const char* e = std::getenv("OMSI_SMAA"); e && e[0]) return e[0] != '0';
-        if (const char* e = std::getenv("OMSI_FXAA"); e && e[0]) return e[0] != '0';
+        if (const char* e = omsi::safe_crt::env_cached("OMSI_SMAA"); e && e[0]) return e[0] != '0';
+        if (const char* e = omsi::safe_crt::env_cached("OMSI_FXAA"); e && e[0]) return e[0] != '0';
         return visual_quality_msaa_samples() <= 1u;
     }();
     return on;

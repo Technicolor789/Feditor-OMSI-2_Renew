@@ -1,6 +1,7 @@
 #pragma once
 
 #include "omsi/frame_budget.hpp"
+#include "omsi/safe_crt.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +17,7 @@ namespace omsi {
 /// OMSI_LOAD_TURBO=1: 60 Hz frame target, larger idle/loading slices (still capped for 60 FPS).
 inline bool load_turbo_enabled() {
     static const bool on = [] {
-        const char* e = std::getenv("OMSI_LOAD_TURBO");
+        const char* e = omsi::safe_crt::env_cached("OMSI_LOAD_TURBO");
         return e && e[0] && e[0] != '0';
     }();
     return on;
@@ -27,7 +28,7 @@ inline bool load_turbo_enabled() {
 inline double stream_spline_gpu_burst_ms() {
     // Streaming now runs while the user keeps moving (no blocking overlay), so a 30-52 ms burst per frame was a
     // visible hitch on every tile crossing. Default to a normal 8 ms slice; OMSI_SPLINE_BURST_MS still overrides.
-    const char* e = std::getenv("OMSI_SPLINE_BURST_MS");
+    const char* e = omsi::safe_crt::env_cached("OMSI_SPLINE_BURST_MS");
     if (e && e[0]) {
         try {
             const double v = std::stod(e);
