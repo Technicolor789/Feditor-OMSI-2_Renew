@@ -30,6 +30,13 @@ rem directory". The reset --hard + clean -fd below run only inside
 rem third_party\openOMSI and remove those leftovers first. Warning: that
 rem also discards any local edits and untracked files inside the
 rem submodule (never anything outside it).
+rem The patch is LF-only (.gitattributes: patches/*.patch text eol=lf).
+rem A CRLF copy of it (checked out before .gitattributes existed) makes
+rem git apply report every added line as "trailing whitespace" -- the CR
+rem is read as content. --whitespace=nowarn below keeps an old CRLF copy
+rem from flooding the build log; the patch in the repo has no trailing
+rem whitespace on added lines (tests/test_patch_whitespace.py guards it).
+rem To refresh an old CRLF copy once: git checkout -- patches/openOMSI-feditor.patch
 set "OPENOMSI_PATCH=%~dp0patches\openOMSI-feditor.patch"
 git -C third_party\openOMSI apply --check "%OPENOMSI_PATCH%" 2>nul
 if not errorlevel 1 goto apply_patch
@@ -46,7 +53,7 @@ git -C third_party\openOMSI clean -fd
 if errorlevel 1 goto patch_fail
 goto apply_patch
 :apply_patch
-git -C third_party\openOMSI apply "%OPENOMSI_PATCH%"
+git -C third_party\openOMSI apply --whitespace=nowarn "%OPENOMSI_PATCH%"
 if errorlevel 1 goto patch_fail
 goto patch_ok
 :patch_fail

@@ -1,0 +1,11 @@
+# Patch files must stay LF on every platform, Windows included.
+# With core.autocrlf=true (Git for Windows default) a .patch checked out
+# as CRLF makes "git apply" report every added line as trailing
+# whitespace (10159 warnings for patches/openOMSI-feditor.patch),
+# because the CR at end of line is read as patch content.
+# LF patch + autocrlf still applies cleanly to CRLF working trees:
+# git converts the applied result to CRLF itself.
+patches/*.patch text eol=lf
+
+# Batch files are the opposite: cmd.exe wants CRLF.
+*.bat text eol=crlf
