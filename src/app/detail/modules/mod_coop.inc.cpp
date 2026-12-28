@@ -1179,7 +1179,8 @@
             // at the wheel - "Ignorar avisos" turns it off with the others
             static bool drive_was = false;
             static double last_hint_t = -1.e9;
-                const double now_t = glfwGetTime();
+            auto& stp = panel.imgui_state(); // (the F7 block above has its own; this block is its sibling)
+            const double now_t = glfwGetTime();
             const bool due = (bus_drive_active && !drive_was && now_t - last_hint_t > 120.0) ||
                              (bus_drive_active && now_t - last_hint_t > 1200.0);
             if (due && !stp.hints_ignore && !(stp.hint_visible && stp.hint_id == 2)) {

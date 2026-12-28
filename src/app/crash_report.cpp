@@ -267,7 +267,7 @@ LONG WINAPI unhandled_seh_filter(EXCEPTION_POINTERS* ep) {
                 const ULONG_PTR thrown_obj = ep->ExceptionRecord->ExceptionInformation[1];
                 char extra[64];
                 std::snprintf(extra, sizeof(extra), " thrown_obj=%p", reinterpret_cast<void*>(thrown_obj));
-                std::strncat(msg, extra, sizeof(msg) - std::strlen(msg) - 1);
+                omsi::safe_crt::append_cstr(msg, sizeof(msg), extra);
             }
             log_fatal(msg, msg);
             describe_cpp_exception(ep);
@@ -298,7 +298,7 @@ LONG WINAPI unhandled_seh_filter(EXCEPTION_POINTERS* ep) {
     if (fault_addr) {
         char extra[64];
         std::snprintf(extra, sizeof(extra), " addr=%p", fault_addr);
-        std::strncat(msg, extra, sizeof(msg) - std::strlen(msg) - 1);
+        omsi::safe_crt::append_cstr(msg, sizeof(msg), extra);
     }
     {
         // Which thread faulted: breadcrumbs only describe the main loop, so a fault on a worker thread
@@ -308,7 +308,7 @@ LONG WINAPI unhandled_seh_filter(EXCEPTION_POINTERS* ep) {
         std::snprintf(extra, sizeof(extra), " tid=%lu %s rip=%p", static_cast<unsigned long>(tid),
                       tid == g_main_tid ? "MAIN_THREAD" : "WORKER_THREAD",
                       (ep && ep->ContextRecord) ? reinterpret_cast<void*>(ep->ContextRecord->Rip) : nullptr);
-        std::strncat(msg, extra, sizeof(msg) - std::strlen(msg) - 1);
+        omsi::safe_crt::append_cstr(msg, sizeof(msg), extra);
     }
     log_fatal(msg, msg);
     write_symbolized_stack(ep, "fatal");
