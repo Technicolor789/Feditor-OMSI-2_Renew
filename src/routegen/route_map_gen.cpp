@@ -344,7 +344,7 @@ struct Gen {
     std::uint64_t photo_use = 0;
     Photo close_photo(TileKey k) {
         if (!photo_file || (!tile_order.count(k) && !ctx.count(k))) return {};
-        std::promise<Photo> made;
+        std::promise<Photo> made_photo;
         std::shared_future<Photo> f;
         bool mine = false;
         {
@@ -352,7 +352,7 @@ struct Gen {
             const auto it = photo_kept.find(k);
             mine = it == photo_kept.end();
             auto& v = mine ? photo_kept[k] : it->second;
-            if (mine) v.first = made.get_future().share();
+            if (mine) v.first = made_photo.get_future().share();
             v.second = ++photo_use;
             f = v.first;
             while (photo_kept.size() > static_cast<std::size_t>(workers()) + 6) {
@@ -368,7 +368,7 @@ struct Gen {
                 *im = half_image(load_image(photo_file(k)), 4096);
             } catch (...) { // (no memory for it: the small one does)
             }
-            made.set_value(std::move(im));
+            made_photo.set_value(std::move(im));
         }
         return f.get();
     }

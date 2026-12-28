@@ -472,10 +472,10 @@ void Gen::sample_palette() {
 void Gen::write_library() {
     write_road_base(lib_dir, pal);
     std::map<RoadClass, std::set<int>> cls;
-    bool decks = false;
+    bool has_decks = false;
     for (const auto& e : net.edges)
         if (!e.inner)
-            for (const auto& pc : e.pieces) cls[e.cls].insert(pc.kind), decks |= pc.kind == 1;
+            for (const auto& pc : e.pieces) cls[e.cls].insert(pc.kind), has_decks |= pc.kind == 1;
     std::vector<std::pair<RoadClass, std::set<int>>> v(cls.begin(), cls.end());
     std::set<std::string> drawn;
     std::vector<char> paint;
@@ -483,7 +483,7 @@ void Gen::write_library() {
     parallel(static_cast<int>(v.size()) + 1, workers(), job, [&](int i) {
         if (i == 0) {
             write_house_textures(sco_dir / "texture");
-            if (decks) write_pillar_sco(sco_dir);
+            if (has_decks) write_pillar_sco(sco_dir);
             if (opt.trees || british) write_place_scos(sco_dir);
             if (british) write_british_scos(sco_dir);
             if (std::any_of(v.begin(), v.end(), [](const auto& c) { return c.first.bus_lane; }))
@@ -588,20 +588,20 @@ void Gen::index_roads() {
             double z, h, w; // w: its sidewalk
         };
         std::vector<End> ends;
-        int walks = 0, rank = 0;
+        int walks_n = 0, rank = 0;
         for (const int ei : cl.edges) {
             const auto& e = net.edges[static_cast<std::size_t>(ei)];
             if (e.pieces.empty()) continue;
             if (e.a == static_cast<int>(c)) ends.push_back({e.pieces.front().p, e.pieces.front().z, e.cls.half(), 0.1 * e.cls.side_dm()});
             if (e.b == static_cast<int>(c)) ends.push_back({e.line.back(), e.pieces.back().z1, e.cls.half(), 0.1 * e.cls.side_dm()});
-            walks += e.cls.side_dm() >= 10;
+            walks_n += e.cls.side_dm() >= 10;
             rank = (std::max)(rank, e.cls.rank);
         }
         for (const auto& q : ends) z += q.z, n += 1;
         if (n == 0) continue;
         cl.z = z / n;
         const bool hung = is_hung(cl);
-        const bool paved = rank < 3 && walks >= 2; // (add_crossing gives it sidewalks)
+        const bool paved = rank < 3 && walks_n >= 2; // (add_crossing gives it sidewalks)
         if (!hung && cl.lift >= -1.2) {
             double far_ = 0;
             for (const auto& q : ends) far_ = (std::max)(far_, len(q.p - cl.c));
@@ -1275,9 +1275,9 @@ bool Gen::build_crossing(int ci, editor::JunctionResult& r, V2d& at, bool* fitte
     // (two neighbourhood streets that cross have no islands, however round their corners)
     if (rank < 2 && arms.size() <= 4) p.refuges = p.turn_islands = false;
     // where motorways or bus lanes split there is no corner to walk round: a sidewalk there ran across the lanes
-    int walks = 0;
-    for (const int ei : c.edges) walks += net.edges[static_cast<std::size_t>(ei)].cls.side_dm() >= 10 ? 1 : 0;
-    p.sidewalks = rank < 3 && walks >= 2;
+    int walks_n = 0;
+    for (const int ei : c.edges) walks_n += net.edges[static_cast<std::size_t>(ei)].cls.side_dm() >= 10 ? 1 : 0;
+    p.sidewalks = rank < 3 && walks_n >= 2;
     p.crossings = p.sidewalks && arms.size() >= 3; // (also where a bus lane or a street with no sidewalk of its own comes in)
     // zebras where there are some: on the roads the map has none on, none
     if (p.crossings)
@@ -1377,10 +1377,10 @@ bool Gen::build_crossing(int ci, editor::JunctionResult& r, V2d& at, bool* fitte
         if (pl.ok && opt.aerials) {
             if (opt.aerial_crossings && has_aerial(c.c)) p.corner_radii
  = read_aerial_cross(pl.arms, seen, p.corner_radius).radii;
-            const auto fit = std::count_if(p.corner_radii.begin(), p.corner_radii.end(), [](float x) { return x > 0; });
+            const auto fit_n = std::count_if(p.corner_radii.begin(), p.corner_radii.end(), [](float x) { return x > 0; });
             n_corner += static_cast<int>(p.corner_radii.size());
-            n_seen += static_cast<int>(fit);
-            if (fit == 0) p.corner_radii.clear();
+            n_seen += static_cast<int>(fit_n);
+            if (fit_n == 0) p.corner_radii.clear();
             off_max = pl.off;
         }
         p.lane_rules = std::move(pl.rules);
@@ -2466,19 +2466,19 @@ void Gen::write_timetable() {
             for (std::size_t k = 0; k < best->a; ++k)
                 if (r.steps[k].edge >= 0) before += edge(k).length;
             const double whole = (std::max)({r.whole, before + total, 1.0});
-            const double part = total / whole > 0.93 ? 1.0 : total / whole, lead = part == 1.0 ? 0.0 : before / whole;
+            const double part_frac = total / whole > 0.93 ? 1.0 : total / whole, lead = part_frac == 1.0 ? 0.0 : before / whole;
             for (auto& x : q.t.v) {
                 x.at += static_cast<int>(x.run * lead);
                 for (; x.at >= 86400; x.at -= 86400) x.days = ((x.days << 1) | (x.days >> 6)) & 0x7F;
-                x.run = (std::max)(60, static_cast<int>(x.run * part));
+                x.run = (std::max)(60, static_cast<int>(x.run * part_frac));
             }
             std::sort(q.t.v.begin(), q.t.v.end(), [](const Departure& x, const Departure& y) { return std::tie(x.at, x.run, x.days) < std::tie(y.at, y.run, y.days); });
             if (r.crossing) { // (a corner crossed: not each of the hundreds of buses of the day)
                 std::array<int, 7> had;
                 had.fill(-100000);
                 for (auto& x : q.t.v)
-                    for (int d = 0; d < 7; ++d)
-                        if (x.days >> d & 1) (x.at - had[static_cast<std::size_t>(d)] < 600 ? x.days &= ~(1 << d) : had[static_cast<std::size_t>(d)] = x.at);
+                    for (int day_i = 0; day_i < 7; ++day_i)
+                        if (x.days >> day_i & 1) (x.at - had[static_cast<std::size_t>(day_i)] < 600 ? x.days &= ~(1 << day_i) : had[static_cast<std::size_t>(day_i)] = x.at);
                 std::erase_if(q.t.v, [](const Departure& x) { return !x.days; });
             }
             // how long it takes changes along the day: a profile for each, some ten of them
@@ -2552,8 +2552,8 @@ void Gen::write_timetable() {
             };
             for (const int days : day_kinds(of)) {
                 const int mask = (days & 0x7F) | (days & 0x40 ? 0x80 : 0) | 0x300; // (holidays as Sundays)
-                const auto part = [&](int a, int b) { return goes_on.count({timed[static_cast<std::size_t>(a)], timed[static_cast<std::size_t>(b)]}) > 0; };
-                for (const auto& bus : plan_tours(of, std::countr_zero(static_cast<unsigned>(days)), follows, line_nearby[line] ? 86400 : 5400, part)) {
+                const auto part_of_way = [&](int a, int b) { return goes_on.count({timed[static_cast<std::size_t>(a)], timed[static_cast<std::size_t>(b)]}) > 0; };
+                for (const auto& bus : plan_tours(of, std::countr_zero(static_cast<unsigned>(days)), follows, line_nearby[line] ? 86400 : 5400, part_of_way)) {
                     int free = 0; // (the parts of a way follow each other to the minute)
                     tt::Tour t;
                     t.number = std::to_string(num++);
@@ -2601,12 +2601,12 @@ void Gen::write_timetable() {
             // there and back again, 5 minutes at each end
             const double lap = mm[0] + mm[1] + 10.0;
             const int buses = (std::max)(1, static_cast<int>(std::ceil(lap / hw)));
-            const double real = lap > buses * hw ? lap : buses * static_cast<double>(hw);
+            const double real_lap = lap > buses * hw ? lap : buses * static_cast<double>(hw);
             for (int b = 0; b < buses; ++b) {
                 tt::Tour t;
                 t.number = std::to_string(num++);
                 t.depot_name = line_depot[line];
-                for (double at = from + b * hw; at < to; at += real) {
+                for (double at = from + b * hw; at < to; at += real_lap) {
                     t.trips.push_back({d.trips[static_cast<std::size_t>(trips[0])].name, 0, static_cast<float>(std::floor(at))});
                     t.trips.push_back({d.trips[static_cast<std::size_t>(trips[1])].name, 0, static_cast<float>(std::floor(at + mm[0] + 5.0))});
                 }

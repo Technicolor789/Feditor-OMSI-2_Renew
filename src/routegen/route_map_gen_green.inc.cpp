@@ -82,7 +82,7 @@ void Gen::load_multi_areas() {
         Use use{};
         const int kind = kind_of(rel.tags, use);
         if (kind <= 0) continue;
-        std::vector<std::vector<std::int64_t>> outer, inner;
+        std::vector<std::vector<std::int64_t>> outer, inner_rings;
         for (const auto& m : rel.members) {
             if (m.type != 'w') continue;
             const auto it = osm.ways.find(m.ref);
@@ -90,7 +90,7 @@ void Gen::load_multi_areas() {
             const auto& w = it->second;
             const bool hole = m.role == "inner";
             if (Use u{}; !hole && w.nodes.front() == w.nodes.back() && kind_of(w.tags, u) == kind) continue; // (an area by itself already)
-            (hole ? inner : outer).push_back(w.nodes);
+            (hole ? inner_rings : outer).push_back(w.nodes);
         }
         const auto rings = [&](std::vector<std::vector<std::int64_t>> v) {
             std::vector<std::vector<V2d>> out;
@@ -116,14 +116,14 @@ void Gen::load_multi_areas() {
             }
             return out;
         };
-        const auto holes = rings(std::move(inner));
-        int part = 0;
+        const auto holes = rings(std::move(inner_rings));
+        int part_no = 0;
         for (auto& r : rings(std::move(outer))) {
             Area a;
             a.kind = kind;
             a.use = use;
             a.tags = &rel.tags;
-            a.id = -(id * 64 + (part++ & 63)); // (no way has that)
+            a.id = -(id * 64 + (part_no++ & 63)); // (no way has that)
             a.lo = a.hi = r.front();
             for (const auto& p : r) {
                 a.lo = {(std::min)(a.lo.x, p.x), (std::min)(a.lo.y, p.y)};
@@ -276,7 +276,7 @@ void Gen::find_squares() {
     constexpr double kStep = 4;
     const double span = fr.tile_span();
     std::map<std::pair<int, int>, std::uint8_t> grid; // 1 open ground, 2 also green, 4 a building or something mapped, 8 a tree
-    std::vector<std::vector<std::pair<std::pair<int, int>, std::uint8_t>>> part(tiles.size());
+    std::vector<std::vector<std::pair<std::pair<int, int>, std::uint8_t>>> tile_parts(tiles.size());
     parallel(static_cast<int>(tiles.size()), workers(), job, [&](int i) {
         const auto k = tiles[static_cast<std::size_t>(i)];
         const V2d o = fr.tile_origin(k.first, k.second);
@@ -293,11 +293,11 @@ void Gen::find_squares() {
                     const auto& q = areas[static_cast<std::size_t>(a)];
                     v = static_cast<std::uint8_t>(q.kind == 2 && q.use == Use::none ? v | 2 : v | 4);
                 }
-                part[static_cast<std::size_t>(i)].push_back({{x, y}, v});
+                tile_parts[static_cast<std::size_t>(i)].push_back({{x, y}, v});
             }
     });
     if (job.cancelled()) return;
-    for (const auto& v : part) grid.insert(v.begin(), v.end());
+    for (const auto& v : tile_parts) grid.insert(v.begin(), v.end());
     static const Tags none;
     std::set<std::pair<int, int>> done;
     int found = 0, parts = 0, lines = 0;
@@ -1006,14 +1006,14 @@ void Gen::add_parked(map::MapTileData& t) {
     const V2d org = fr.tile_origin(t.grid_x, t.grid_y);
     const double span = fr.tile_span(), side_m = span * fr.scale(t.grid_y), k = fr.scale(t.grid_y);
     Photo photo;
-    bool asked = false;
+    bool photo_asked = false;
     struct Place {
         V2d p;
         double z, heading, pitch;
         unsigned h;
     };
     std::vector<Place> v;
-    int told = 0, cars = 0;
+    int photo_told = 0, cars = 0;
     for (std::size_t ei = 0; ei < net.edges.size(); ++ei) {
         const auto& e = net.edges[ei];
         if (e.inner || e.pieces.empty() || e.length < 24) continue;
@@ -1036,14 +1036,14 @@ void Gen::add_parked(map::MapTileData& t) {
                     stop |= ahead > -24 && ahead < 12;
                 }
                 if (stop) continue;
-                if (!asked) {
-                    asked = true;
+                if (!photo_asked) {
+                    photo_asked = true;
                     photo = close_photo({t.grid_x, t.grid_y});
                     if (photo && (!photo->ok() || photo->w < side_m * 3.5)) photo.reset(); // (a car is a few dots on it)
                 }
                 const int seen = photo ? car_seen(*photo, side_m, (p - org) * k, s.d, right_of(s.d) * static_cast<double>(-side), strip * 0.05 + 1.6) : -1;
                 const unsigned h = hash_of(static_cast<std::int64_t>(ei) * 4093 + n / 3 * 7 + (side > 0 ? 3 : 0));
-                told += seen >= 0, cars += seen == 1;
+                photo_told += seen >= 0, cars += seen == 1;
                 if (seen == 0 || (seen < 0 && (h % 100 >= 55 || (h / 100 + static_cast<unsigned>(n)) % 3 == 0))) continue;
                 // on the asphalt (0.10 over the spline), leaning as the street does under it
                 const double rise = (spot(e, q + 1.5).z - spot(e, q - 1.5).z) / 3.0;
@@ -1064,7 +1064,7 @@ void Gen::add_parked(map::MapTileData& t) {
     }
     n_parked += static_cast<int>(v.size());
     // the car parks: two rows nose to nose on every lane of 6 m
-    std::size_t lots = 0;
+    std::size_t lots_made = 0;
     for (const auto& a : areas) {
         if (a.use != Use::parking || a.hi.x < org.x || a.hi.y < org.y || a.lo.x > org.x + span || a.lo.y > org.y + span) continue;
         const auto& ty = tag(*a.tags, "parking");
@@ -1072,7 +1072,7 @@ void Gen::add_parked(map::MapTileData& t) {
         const Turned b = box_of(a.p);
         const V2d r = right_of(b.d);
         for (int i = 0; i * 8.0 + 3.0 < b.w; ++i) // rows at 3, 13 | 19, 29 | ...: lanes of 5 m between their fronts
-            for (int j = 0; j * 2.7 + 2 < b.l && lots < kLots; ++j) {
+            for (int j = 0; j * 2.7 + 2 < b.l && lots_made < kLots; ++j) {
                 const double across = (i / 2) * 16.0 + (i % 2 ? 13.0 : 3.0);
                 if (across + 2.4 > b.w) break;
                 const V2d p = b.c + r * (across - b.w / 2) + b.d * (j * 2.7 + 2 - b.l / 2);
@@ -1084,10 +1084,10 @@ void Gen::add_parked(map::MapTileData& t) {
                 const V2d ahead = r * (i % 2 ? 1.0 : -1.0);
                 put(t, sco, p, 0.03, heading_of(ahead));
                 t.objects.back().rotation_deg.y = static_cast<float>(-std::atan((terrain(p + ahead * 1.5) - terrain(p - ahead * 1.5)) / 3.0) * 180.0 / kPi);
-                ++lots, ++n_parked;
+                ++lots_made, ++n_parked;
             }
     }
-    if (!v.empty() || lots)
+    if (!v.empty() || lots_made)
         log::info("routegen: tile " + std::to_string(t.grid_x) + " " + std::to_string(t.grid_y) + ": " + std::to_string(v.size()) + " cars parked (the photo told " +
-                  std::to_string(told) + " places, " + std::to_string(cars) + " with one), " + std::to_string(lots) + " in car parks");
+                  std::to_string(photo_told) + " places, " + std::to_string(cars) + " with one), " + std::to_string(lots_made) + " in car parks");
 }
