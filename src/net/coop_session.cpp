@@ -551,27 +551,27 @@ struct Session::Impl {
                a == 127;
     }
     // runs on upnp_thread
-    void upnp_map(std::uint16_t port, std::string local_ip) {
+    void upnp_map(std::uint16_t map_port, std::string local_ip) {
         const HRESULT hi = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        std::string status, ext;
+        std::string upnp_msg, ext;
         bool mapped = false;
         IUPnPNAT* nat = nullptr;
         if (SUCCEEDED(CoCreateInstance(__uuidof(UPnPNAT), nullptr, CLSCTX_ALL, __uuidof(IUPnPNAT),
                                        reinterpret_cast<void**>(&nat))) && nat) {
             IStaticPortMappingCollection* col = nullptr;
             if (SUCCEEDED(nat->get_StaticPortMappingCollection(&col)) && col) {
-                std::wstring wl(local_ip.begin(), local_ip.end());
+                const std::wstring wl = omsi::utf8_to_wide(local_ip);
                 BSTR proto = SysAllocString(L"TCP");
                 BSTR client = SysAllocString(wl.c_str());
                 BSTR desc = SysAllocString(omsi::ui::i18n::tr_litw(L"Feditor - sala cooperativa"));
-                col->Remove(port, proto); // a stale mapping of an earlier run
+                col->Remove(map_port, proto); // a stale mapping of an earlier run
                 IStaticPortMapping* m = nullptr;
-                if (SUCCEEDED(col->Add(port, proto, port, client, VARIANT_TRUE, desc, &m)) && m) {
+                if (SUCCEEDED(col->Add(map_port, proto, map_port, client, VARIANT_TRUE, desc, &m)) && m) {
                     mapped = true;
                     BSTR e = nullptr;
                     if (SUCCEEDED(m->get_ExternalIPAddress(&e)) && e) {
                         const std::wstring we(e);
-                        ext.assign(we.begin(), we.end());
+                        ext = omsi::wide_to_utf8(we);
                         SysFreeString(e);
                     }
                     m->Release();
@@ -581,37 +581,37 @@ struct Session::Impl {
                 SysFreeString(desc);
                 col->Release();
             } else {
-                status = omsi::ui::i18n::tr_lit("Tu router no tiene UPnP activo");
+                upnp_msg = omsi::ui::i18n::tr_lit("Tu router no tiene UPnP activo");
             }
             nat->Release();
         } else {
-            status = omsi::ui::i18n::tr_lit("UPnP no disponible en Windows");
+            upnp_msg = omsi::ui::i18n::tr_lit("UPnP no disponible en Windows");
         }
         if (SUCCEEDED(hi)) CoUninitialize();
         std::lock_guard<std::recursive_mutex> lk(mu);
         upnp_mapped = mapped;
-        upnp_port = mapped ? port : 0;
+        upnp_port = mapped ? map_port : 0;
         if (mapped && !ext.empty() && !is_private_v4(ext)) {
             public_ip = ext;
-            upnp_status = omsi::ui::i18n::tr_lit("Internet listo: puerto ") + std::to_string(port) + omsi::ui::i18n::tr_lit(" abierto en el router, IP publica ") + ext;
+            upnp_status = omsi::ui::i18n::tr_lit("Internet listo: puerto ") + std::to_string(map_port) + omsi::ui::i18n::tr_lit(" abierto en el router, IP publica ") + ext;
         } else if (mapped) {
             public_ip.clear();
             upnp_status = omsi::ui::i18n::tr_lit("El router abrio el puerto pero su IP (") + (ext.empty() ? std::string("?") : ext) +
                           omsi::ui::i18n::tr_lit(") no es publica: tu proveedor usa CGNAT. Usa una VPN (Tailscale / ZeroTier / Radmin).");
         } else {
             public_ip.clear();
-            upnp_status = (status.empty() ? std::string(omsi::ui::i18n::tr_lit("El router no acepto abrir el puerto")) : status) +
-                          omsi::ui::i18n::tr_lit(". Para internet: abri el puerto ") + std::to_string(port) +
+            upnp_status = (upnp_msg.empty() ? std::string(omsi::ui::i18n::tr_lit("El router no acepto abrir el puerto")) : upnp_msg) +
+                          omsi::ui::i18n::tr_lit(". Para internet: abri el puerto ") + std::to_string(map_port) +
                           omsi::ui::i18n::tr_lit(" TCP en el router hacia esta PC, o usa Tailscale / ZeroTier / Radmin.");
         }
         log::info("coop: upnp " + upnp_status);
     }
     void upnp_unmap_sync() {
-        std::uint16_t port = 0;
+        std::uint16_t unmap_port = 0;
         {
             std::lock_guard<std::recursive_mutex> lk(mu);
             if (!upnp_mapped) return;
-            port = upnp_port;
+            unmap_port = upnp_port;
             upnp_mapped = false;
             upnp_port = 0;
             public_ip.clear();
@@ -623,7 +623,7 @@ struct Session::Impl {
             IStaticPortMappingCollection* col = nullptr;
             if (SUCCEEDED(nat->get_StaticPortMappingCollection(&col)) && col) {
                 BSTR proto = SysAllocString(L"TCP");
-                col->Remove(port, proto);
+                col->Remove(unmap_port, proto);
                 SysFreeString(proto);
                 col->Release();
             }

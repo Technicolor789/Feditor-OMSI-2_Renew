@@ -788,7 +788,7 @@ static void run_pack_impl(const PackOptions& opt, PackProgress& pr) {
     std::error_code ec;
     fs::create_directories(opt.out_zip.parent_path(), ec);
 #ifdef _WIN32
-    FILE* fp = _wfopen(opt.out_zip.wstring().c_str(), L"wb");
+    FILE* fp = omsi::safe_crt::wfopen(opt.out_zip.wstring().c_str(), L"wb");
 #else
     FILE* fp = omsi::safe_crt::fopen(opt.out_zip.string().c_str(), "wb");
 #endif

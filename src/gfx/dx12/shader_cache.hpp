@@ -12,6 +12,8 @@
 #include <filesystem>
 #include <string>
 
+#include "omsi/safe_crt.hpp"
+
 namespace omsi::gfx::dx12::shader_cache {
 
 constexpr std::uint64_t kSeed = 1469598103934665603ull;
@@ -41,7 +43,7 @@ inline std::filesystem::path file_of(std::uint64_t key) {
 }
 
 inline bool read(std::uint64_t key, ID3DBlob** out) {
-    std::FILE* f = _wfopen(file_of(key).c_str(), L"rb");
+    std::FILE* f = omsi::safe_crt::wfopen(file_of(key).c_str(), L"rb");
     if (!f) return false;
     std::fseek(f, 0, SEEK_END);
     const long n = std::ftell(f);
@@ -70,7 +72,7 @@ inline void write(std::uint64_t key, ID3DBlob* blob) {
     const std::filesystem::path path = file_of(key);
     std::filesystem::path tmp = path;
     tmp += L"." + std::to_wstring(GetCurrentThreadId()) + L".tmp";
-    std::FILE* f = _wfopen(tmp.c_str(), L"wb");
+    std::FILE* f = omsi::safe_crt::wfopen(tmp.c_str(), L"wb");
     if (!f) return;
     const bool ok = std::fwrite(blob->GetBufferPointer(), 1, blob->GetBufferSize(), f) == blob->GetBufferSize();
     std::fclose(f);

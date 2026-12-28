@@ -12,6 +12,7 @@
 #include "gfx/dx12/o3d/temporal.hpp"
 #include "gfx/dx12/o3d/terrain_lod.hpp"
 
+#include "omsi/safe_crt.hpp"
 #include "omsi/model_cfg_types.hpp"
 #include "omsi/model_cfg.hpp"
 #include "omsi/o3d_format.hpp"
@@ -555,7 +556,7 @@ ComPtr<ID3DBlob> compile_shader(const char* source, const char* entry, const cha
     std::snprintf(name, sizeof(name), "%016llx.cso", static_cast<unsigned long long>(h));
     const std::filesystem::path path = shader_cache_dir() / name;
     {
-        std::FILE* f = _wfopen(path.c_str(), L"rb");
+        std::FILE* f = omsi::safe_crt::wfopen(path.c_str(), L"rb");
         if (f) {
             std::fseek(f, 0, SEEK_END);
             const long n = std::ftell(f);
@@ -579,7 +580,7 @@ ComPtr<ID3DBlob> compile_shader(const char* source, const char* entry, const cha
     {
         std::filesystem::path tmp = path;
         tmp += L".tmp";
-        if (std::FILE* f = _wfopen(tmp.c_str(), L"wb")) {
+        if (std::FILE* f = omsi::safe_crt::wfopen(tmp.c_str(), L"wb")) {
             const bool ok = std::fwrite(blob->GetBufferPointer(), 1, blob->GetBufferSize(), f) == blob->GetBufferSize();
             std::fclose(f);
             std::error_code ec;

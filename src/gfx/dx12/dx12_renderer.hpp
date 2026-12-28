@@ -108,7 +108,13 @@ private:
 
         f4f23ma::ma4 object;
 
+        // Explicit tail padding to the 256-byte constant-buffer stride: same GPU
+        // layout as before (view_proj/object first), no implicit alignas padding.
+        char pad[256 - 2 * sizeof(f4f23ma::ma4)]{};
+
     };
+
+    static_assert(sizeof(DrawCB) == 256, "DrawCB must fill one 256-byte CB slot");
 
 
 

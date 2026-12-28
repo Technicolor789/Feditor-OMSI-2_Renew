@@ -56,6 +56,21 @@ inline std::FILE* fopen(const char* path, const char* mode) noexcept {
 #endif
 }
 
+// _wfopen with the same contract, backed by _wfopen_s on Windows (wide paths keep
+// working for names outside the ANSI code page, as _wfopen allowed).
+inline std::FILE* wfopen(const wchar_t* path, const wchar_t* mode) noexcept {
+#ifdef _WIN32
+    std::FILE* f = nullptr;
+    return ::_wfopen_s(&f, path, mode) == 0 ? f : nullptr;
+#else
+    char narrow_path[4096]{}, narrow_mode[16]{};
+    if (std::wcstombs(narrow_path, path, sizeof(narrow_path) - 1) == static_cast<std::size_t>(-1) ||
+        std::wcstombs(narrow_mode, mode, sizeof(narrow_mode) - 1) == static_cast<std::size_t>(-1))
+        return nullptr;
+    return std::fopen(narrow_path, narrow_mode);
+#endif
+}
+
 // Append src to the NUL-terminated dst (dst_size includes the terminator), truncating
 // exactly as strncat(dst, src, dst_size - strlen(dst) - 1) did.
 inline void append_cstr(char* dst, std::size_t dst_size, const char* src) noexcept {
