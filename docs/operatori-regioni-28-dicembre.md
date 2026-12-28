@@ -90,3 +90,15 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   ripubblicati su GitHub.
 - AllTransUA route 14450: pagina non leggibile in verifica testuale,
   registrata solo come candidata da verificare, non fonte dati.
+
+
+- Arriva Italia Bergamo: Swagger Origami/Aesys segnalato da Ovi
+  https://arriva.origami.aesys.com/swagger/index.html mostra
+  `GET /api/Transits/getNextStopTransitsBERGAMO` con parametri
+  `stopId`, `platform`, `from`, `to`, `maxTransits`. La pagina è
+  raggiungibile, ma controllo 2026-12-29 non ha trovato
+  documentazione/termini pubblici Arriva/Aesys che autorizzino uso
+  da terzi; sembra integrazione dispositivi Origami come Dolomiti
+  Bus. Quindi NON usato in Feditor: nessun pulsante API, nessuna
+  chiamata automatica, nessuno scraping. Resta sito ufficiale
+  Arriva; se Arriva/Aesys pubblicano termini chiari, si rivaluta.

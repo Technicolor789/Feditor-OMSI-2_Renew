@@ -67,3 +67,15 @@ def test_z509_dataset_extracted_not_republished():
     assert opreg.LINE_DATASETS["z509"]["dataset"] == "tools/z509_star_dataset.json"
     assert "Fermate principali: Trivolzio-Paese" in SRC
     assert "AllTransUA route 14450: fonte candidata da verificare" in SRC
+
+
+def test_arriva_bergamo_origami_swagger_not_used():
+    op = next(o for o in opreg.LOMBARDIA if o.id == "arriva-bergamo")
+    assert "arriva.origami.aesys.com/swagger" in op.notes
+    assert "getNextStopTransitsBERGAMO" in op.notes
+    assert "NON usato" in op.notes
+    assert "origami.aesys.com" not in op.site
+    assert "origami.aesys.com" not in op.gtfs
+    assert "origami.aesys.com" not in SRC
+    d = (ROOT / "docs/operatori-regioni-28-dicembre.md").read_text(encoding="utf-8")
+    assert "getNextStopTransitsBERGAMO" in d and "NON usato" in d

@@ -66,7 +66,7 @@ LOMBARDIA = [
    notes="Orari PDF ufficiali sul sito. GTFS diretto ufficiale non verificato."),
  Operator("arriva-bergamo", "Arriva Italia Bergamo (ex SAL/SAB)", "Lombardia",
    "Bergamo, Lecco", site="https://arriva.it/",
-   notes="SAL e SAB confluiti in Arriva Bergamo-Lecco. GTFS diretto non verificato."),
+   notes="SAL e SAB confluiti in Arriva Bergamo-Lecco. GTFS diretto non verificato. Swagger Origami/Aesys segnalato da Ovi https://arriva.origami.aesys.com/swagger/index.html con GET /api/Transits/getNextStopTransitsBERGAMO (stopId/platform/from/to/maxTransits): pagina raggiungibile ma nessun termine/documentazione pubblica per terzi trovato (controllo 2026-12-29), sembra integrazione dispositivi come Dolomiti Bus, quindi NON usato in Feditor, nessuna chiamata automatica/scraping."),
  Operator("arriva-brescia", "Arriva Italia Brescia", "Lombardia", "Brescia",
    site="https://arriva.it/", notes="GTFS diretto ufficiale non verificato."),
  Operator("arriva-cremona", "Arriva Italia Cremona", "Lombardia", "Cremona",
