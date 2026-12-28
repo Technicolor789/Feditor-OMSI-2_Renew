@@ -6392,6 +6392,7 @@ void build_map_editor_imgui_ui(const MapEditorImGuiArgs& args) {
                 if (ImGui::MenuItem(i18n::tr_lit("Explorar mapas…"))) map_hub::open_browser();
                 if (ImGui::MenuItem(i18n::tr_lit("Crear mapa nuevo…"))) map_hub::open_new_map();
                 if (ImGui::MenuItem(i18n::tr_lit("Mapa desde una línea de colectivo…"))) map_hub::open_route_import();
+                if (ImGui::MenuItem("Linea storica: anno + città…")) map_hub::open_historical_create();
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("%s", i18n::tr_lit("Desde la plantilla que trae OMSI (template\\NewMap), ficticio o en un lugar real."));
                 if (ImGui::MenuItem(i18n::tr_lit("Coordenadas a WorldCoordinates…"))) map_hub::open_coords();

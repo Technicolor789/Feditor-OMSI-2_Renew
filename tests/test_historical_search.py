@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import historical_search as hs  # noqa: E402
 import timetable_extract as te  # noqa: E402
 import map_plan as mp  # noqa: E402
+import osm_tile_plan as otp  # noqa: E402
 
 
 class TestQueries(unittest.TestCase):
@@ -133,3 +134,23 @@ class TestRealMapPlan(unittest.TestCase):
         self.assertIn("CC BY", r["licences"]["aerial_regione_toscana"])
         self.assertIn("never baked", r["licences"]["google_bing_aerial"])
         self.assertIn("labelled exactly that", r["honest_note"])
+
+class TestOsmTilePlan(unittest.TestCase):
+    def test_classify_and_tiles(self):
+        data = {"elements": [
+            {"type": "way", "center": {"lat": 43.867, "lon": 10.245},
+             "tags": {"highway": "tertiary", "name": "Via Roma"}},
+            {"type": "way", "center": {"lat": 43.868, "lon": 10.246},
+             "tags": {"building": "residential"}},
+            {"type": "node", "lat": 43.8671, "lon": 10.2451,
+             "tags": {"highway": "bus_stop", "name": "Piazza Mazzini"}},
+            {"type": "way", "center": {"lat": 44.5, "lon": 11.0},
+             "tags": {"highway": "primary"}},
+        ]}
+        r = otp.tile_plan(data, 43.867, 10.245, 900, "Viareggio", 2005)
+        self.assertEqual(r["feature_totals"],
+                         {"roads": 1, "buildings": 1, "stops": 1})
+        self.assertEqual(r["omsi_tiles"]["grid"], "6x6")
+        self.assertIn("ODbL", r["licence"])
+        self.assertIn("today", r["honest_note"])
+        self.assertIn("Piazza Mazzini", r["sample_stop_names_today"])

@@ -59,3 +59,19 @@ in silenzio.
 `tools/map_plan.py --lat <lat> --lon <lon> --radius-m 1500` calcola
 bbox, tile, query Overpass per layer e note licenza. Non scarica
 nulla: download/cache OSM e generazione tile sono il passo C++ dopo.
+
+## Prova Viareggio 2005 (28 dicembre 2026)
+
+- `tools/osm_tile_plan.py`: download/cache Overpass (cache locale, raw non
+  committato), classificazione strade/edifici-strutture/fermate/ferrovia/
+  acqua/parchi, assegnazione tile OMSI 300 m.
+- Risultato centro Viareggio raggio 900 m: griglia 6x6 = 36 tile (30 con
+  elementi), 530 strade, 10.063 edifici, 20 fermate, 21 ferrovia, 1 acqua,
+  25 parchi. Dettaglio: `docs/viareggio-2005-osm-tile-plan.json`.
+- Licenza OSM ODbL, attribuzione © OpenStreetMap contributors.
+- Finestra C++ `src/ui/historical_create_window.cpp`: menu Mappe →
+  "Linea storica: anno + città…", anno+città+Crea, verde Viareggio 2005
+  Lazzi, pulsante verso generazione mappa reale esistente (OSM oggi).
+- Non ancora: ricerca Wayback dentro C++, applicazione automatica orari
+  storici alla mappa generata, build Windows verificata (serve workflow
+  manuale / PC Windows).

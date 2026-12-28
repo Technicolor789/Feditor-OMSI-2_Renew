@@ -682,6 +682,7 @@ void draw() {
     if (s.geo_win) draw_geo_ref();
     if (s.restore) draw_restore();
     draw_hof_window();
+    draw_historical_create();
 }
 
 Request take_request() {
