@@ -1,6 +1,7 @@
 #include "routegen/osm_data.hpp"
 #include "omsi/safe_crt.hpp"
 #include "routegen/local_region.hpp"
+#include "routegen/netex_import.hpp"
 
 #include "../../third_party/miniz/miniz.h"
 #include "omsi/http_client.hpp"
@@ -1641,6 +1642,10 @@ bool hay_has(const std::string& hay, std::initializer_list<const char*> words) {
 // (Autoguidovie OrariPaline/infoOrari.aspx?p=CODICE) serve a PDF with no .pdf in the address.
 std::string resource_kind(const std::string& url, const std::string& label) {
     const std::string path = url_path_lower(url), hay = lower(url + " " + label);
+    // NeTEx Italian profile (CCISS NAP): .xml, .xml.gz, or a .gz named netex
+    if (path.ends_with(".xml") || path.ends_with(".xml.gz") ||
+        (path.ends_with(".gz") && hay_has(hay, {"netex", "cciss", "nap", "dataset"})))
+        return "netex";
     if (path.ends_with(".zip")) return "gtfs_zip";
     const bool stop_pdf = hay_has(hay, {"oraripaline", "infoorari", "palina", "paline", "singola fermata", "orari fermata", "stop timetable"});
     if (path.ends_with(".pdf")) return stop_pdf || hay_has(hay, {"fermata"}) ? "pdf_fermata" : "pdf_completi";
@@ -1649,7 +1654,7 @@ std::string resource_kind(const std::string& url, const std::string& label) {
 }
 int resource_score(const PortalResource& r) {
     const std::string hay = lower(r.url + " " + r.label);
-    int score = r.kind == "gtfs_zip" ? 300 : r.kind == "pdf_completi" ? 200 : 100;
+    int score = r.kind == "gtfs_zip" ? 300 : r.kind == "netex" ? 280 : r.kind == "pdf_completi" ? 200 : 100;
     for (const char* word : {"gtfs", "orari", "orario", "timetable", "trasport", "bus", "linee", "completo", "completi", "palina", "fermata"})
         if (hay.find(word) != std::string::npos) score += 10;
     return score;
@@ -1661,7 +1666,7 @@ int page_score(const HtmlLink& l) {
     if (hay_has(hay, {"login", "logout", "accedi", "registr", "carrello", "checkout", "wp-admin", "privacy", "cookie", "facebook", "instagram", "youtube", "twitter", "linkedin"}))
         return -1;
     int score = 0;
-    for (const char* word : {"orari", "orario", "linee", "linea", "fermate", "fermata", "palina", "paline", "timetable", "schedule", "gtfs", "open-data", "opendata", "open_data", "download", "trasport", "autobus", "bus"})
+    for (const char* word : {"orari", "orario", "linee", "linea", "fermate", "fermata", "palina", "paline", "timetable", "schedule", "gtfs", "netex", "cciss", "dataset", "open-data", "opendata", "open_data", "download", "trasport", "autobus", "bus"})
         if (hay.find(word) != std::string::npos) score += 10;
     return score;
 }
@@ -1820,9 +1825,33 @@ bool validate_gtfs_zip(GtfsUrlPreview& out) {
     }
     return true;
 }
+bool preview_netex_downloaded(GtfsUrlPreview& out, const fs::path& netex_file, const fs::path& cache) {
+    const fs::path gtfs = cache / "imported" / (url_hash(out.source_url) + "_netex_gtfs.zip");
+    const NetexPreview got = convert_netex_file(netex_file, gtfs);
+    out.error = got.error;
+    if (!got.error.empty()) return false;
+    out.file = got.gtfs_zip;
+    out.agency = got.agency;
+    out.period = got.period;
+    out.sample_routes = got.sample_routes;
+    out.operators = got.operators;
+    out.routes = got.routes;
+    out.stops = got.stops;
+    out.trips = got.trips;
+    out.notes = got.notes;
+    out.is_netex = true;
+    return true;
+}
 bool preview_downloaded(GtfsUrlPreview& out, const std::string& url, const fs::path& cache,
                         const std::shared_ptr<std::atomic<std::uint64_t>>& progress) {
     const std::string kind = resource_kind(url, "");
+    if (kind == "netex") {
+        const fs::path file = imported_file(url, cache, url_path_lower(url).ends_with(".gz") ? ".xml.gz" : ".xml");
+        if (!download_limited(url, file, 400ull << 20, progress, out.error)) return false;
+        std::error_code ec;
+        out.bytes = fs::file_size(file, ec);
+        return preview_netex_downloaded(out, file, cache);
+    }
     const bool pdf = kind == "pdf_completi" || kind == "pdf_fermata";
     out.file = imported_file(url, cache, pdf ? ".pdf" : ".zip");
     out.is_pdf = pdf;
@@ -1960,6 +1989,25 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
         } else validate_gtfs_zip(out);
         return out;
     }
+    const bool gz_body = page.body.size() > 2 && static_cast<unsigned char>(page.body[0]) == 0x1f &&
+                         static_cast<unsigned char>(page.body[1]) == 0x8b;
+    const std::string head(page.body.begin(), page.body.begin() + (std::min<std::size_t>)(page.body.size(), 4096));
+    const bool xml_body = head.find("PublicationDelivery") != std::string::npos ||
+                          (head.find("<?xml") != std::string::npos && lower(head).find("netex") != std::string::npos);
+    if (gz_body || xml_body) { // the URL itself serves NeTEx (CCISS-style, no .xml in the address)
+        const fs::path file = imported_file(url, cache, gz_body ? ".xml.gz" : ".xml");
+        std::error_code ec;
+        fs::path part = file;
+        part += ".part";
+        std::ofstream f(part, std::ios::binary);
+        f.write(reinterpret_cast<const char*>(page.body.data()), static_cast<std::streamsize>(page.body.size()));
+        f.close();
+        fs::remove(file, ec);
+        fs::rename(part, file, ec);
+        out.bytes = page.body.size();
+        preview_netex_downloaded(out, file, cache);
+        return out;
+    }
     // No direct file on this page: understand the site - bounded same-domain crawl of its
     // orari/linee/fermate/palina pages (Autoguidovie-style), classifying what turns up.
     const auto scan = scan_portal_site(url, std::string(page.body.begin(), page.body.end()));
@@ -1967,8 +2015,32 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
     out.pages_scanned = scan.pages;
     if (out.resources.empty())
         out.error = "Ho letto " + std::to_string(scan.pages) +
-                    " pagine del sito (orari/linee/fermate) e non ho trovato gtfs.zip né PDF orari completi o di singola fermata. "
+                    " pagine del sito (orari/linee/fermate) e non ho trovato gtfs.zip, NeTEx (.xml/.xml.gz) né PDF orari completi o di singola fermata. "
                     "Forse gli orari sono solo in una app o dietro login: prova a incollare il link diretto al gtfs.zip o al PDF.";
+    return out;
+}
+
+GtfsUrlPreview preview_netex_path(const fs::path& input, const fs::path& cache) {
+    GtfsUrlPreview out;
+    out.source_url = input.string();
+    std::error_code ec;
+    fs::create_directories(cache / "imported", ec);
+    out.bytes = fs::file_size(input, ec);
+    const fs::path gtfs = cache / "imported" / (url_hash(input.string()) + "_netex_gtfs.zip");
+    const NetexPreview got = convert_netex_file(input, gtfs);
+    out.error = got.error;
+    if (got.error.empty()) {
+        out.file = got.gtfs_zip;
+        out.agency = got.agency;
+        out.period = got.period;
+        out.sample_routes = got.sample_routes;
+        out.operators = got.operators;
+        out.routes = got.routes;
+        out.stops = got.stops;
+        out.trips = got.trips;
+        out.notes = got.notes;
+        out.is_netex = true;
+    }
     return out;
 }
 

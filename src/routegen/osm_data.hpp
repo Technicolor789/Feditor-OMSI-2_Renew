@@ -91,7 +91,7 @@ struct IndexLine {
 // GTFS zip, complete-timetable PDF or single-stop PDF for the user to pick. Importing the
 // previewed zip into the line search happens only on the user's explicit OK in the UI.
 struct PortalResource {
-    std::string url, label, kind; // kind: "gtfs_zip", "pdf_completi" or "pdf_fermata"
+    std::string url, label, kind; // kind: "gtfs_zip", "pdf_completi", "pdf_fermata" or "netex"
 };
 struct GtfsUrlPreview {
     std::filesystem::path file; // cached .zip (or .pdf) on disk, empty when only resources were found
@@ -102,10 +102,16 @@ struct GtfsUrlPreview {
     int routes = 0, stops = 0, trips = 0;
     int pages_scanned = 0; // site pages read by the bounded same-domain crawl
     bool is_pdf = false;
+    bool is_netex = false; // converted NeTEx: file is the internal GTFS zip
+    int operators = 0;
+    std::string notes; // honest conversion limits, Italian
 };
 // Blocking (call it on a worker thread). progress receives bytes downloaded so far.
 [[nodiscard]] GtfsUrlPreview preview_gtfs_url(const std::string& url, const std::filesystem::path& cache,
                                               const std::shared_ptr<std::atomic<std::uint64_t>>& progress);
+// A NeTEx .xml/.xml.gz file already on disk: converted to internal GTFS and previewed.
+[[nodiscard]] GtfsUrlPreview preview_netex_path(const std::filesystem::path& input,
+                                                const std::filesystem::path& cache);
 
 [[nodiscard]] std::vector<LineVariant> search_gtfs(const std::filesystem::path& zip, const std::string& line, const CityHit* near_, std::string& err, const IndexLine* of = nullptr);
 // Everything there is about a line in a city: the files of all its agencies (GTFS, fetched when they are not here yet) and

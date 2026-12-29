@@ -15,3 +15,24 @@ Fonte segnalata da Ovi: https://www.cciss.it/nap/mmtis/public/catalog/Dataset/54
 Verifica: **non è GTFS**. È il dataset TPL Regione Lombardia del National Access Point italiano (CCISS, Regolamento UE 1926/2017) in **NeTEx profilo italiano livello 1**, distribuzione `gz:xml`, **50 elementi/operatori**: tra gli altri STAR Mobility, Autoguidovie, Arriva Italia, APAM, NET, Movibus, STIE, Autoservizi Forti, ATM, Trenord, Trenitalia, Brescia Trasporti, ATB, Lecco Trasporti. Contiene calendario, topologia/linee, orari e fermate.
 
 Scheda catalogo pubblica senza login; licenza CC non dichiarata nella scheda (termini per dataset sul portale). Nessun endpoint download/API interno usato o inventato. In Feditor è registrata come fonte catalogo (`cciss-nap-lombardia-netex` in `tools/gtfs_sources.py`) e pulsante nel pannello Lombardia: serve a scoprire/ricercare, **non importa linee finché la conversione NeTEx→GTFS non sarà implementata e verificata**. Il NAP raccoglie dataset anche di altre regioni/operatori.
+
+## Lettore NeTEx (29 dicembre 2026)
+
+Il riquadro ora accetta anche **NeTEx (.xml/.xml.gz)**, profilo italiano
+livello 1, da URL, da portale che lo serve, da crawl del sito operatore
+(link `.xml`/`.xml.gz` classificati `[NeTEx]`) o da file locale.
+
+- Parser streaming senza DOM (`src/routegen/netex_import.cpp`): gzip via
+  miniz, limite 400 MB scaricati / 2 GB XML decompresso, tetti di sicurezza
+  su corse e orari di passaggio.
+- Legge operatori, linee, fermate (ScheduledStopPoint + assegnazioni a
+  Quay/StopPlace con coordinate), journey pattern, corse con
+  TimetabledPassingTime, DayType/giorni settimana, periodi operativi e
+  assegnazioni data.
+- Converte in **GTFS interno** in cache e mostra anteprima dentro Feditor
+  (operatori, linee, fermate, corse, periodo, prime linee); import nel
+  finder solo col pulsante «Importa queste linee in Feditor (OK mio)».
+- Limiti onesti: niente shapes/tracciati (percorso fermata-fermata),
+  frequenze/headway e profili NeTEx diversi dal livello 1 italiano possono
+  dare corse saltate (conteggiate nelle note), calendario incompleto =
+  periodo predefinito segnalato, coordinate mancanti restano mancanti.
