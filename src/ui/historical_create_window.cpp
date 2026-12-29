@@ -45,6 +45,7 @@ struct HistState {
     int year = 2005;
     char city[64] = "Viareggio";
     char palina[16] = "PLT082";
+    int agi_lotto = 0;  // 0 SE, 1 MB, 2 PD, 3 CR, 4 PV (maiuscole)
     int region = 0;  // 0 Lombardia, 1 Toscana, 2 Veneto, 3 altre regioni
     char line_search[32] = "z509";
     bool searched = false;
@@ -325,9 +326,22 @@ void draw_historical_create() {
             if (autoguidovie_palina_url(s.palina, url)) open_url(url);
             else s.status = "Codice palina non valido: servono 3 lettere + 3 numeri, esempi PLT081 o PLT082.";
         }
-        if (ImGui::Button("Recupera codice palina (Real Time Autoguidovie)", ImVec2(-1.f, 30.f)))
-            open_url("https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE");
-        ImGui::TextWrapped("Non conosci il codice? Apri Real Time (nessuna sessione privata nel link: il sito ne crea una nuova), scegli NON CONOSCO IL CODICE FERMATA, cerca localita/fermata oppure FERMATE VICINO ALLA MIA POSIZIONE, apri la fermata e leggi il codice 3 lettere + 3 numeri da scrivere qui sopra.");
+        // Lotti AGI Real Time (segnalati da Ovi, codici MAIUSCOLI):
+        // SE Sud Est, MB Monza Brianza, PD Paderno Dugnano, CR Cremona,
+        // PV Pavia. Allowlist fissa: nessun testo libero nell'URL e nessuna
+        // sessione ASP.NET privata nel link (il sito ne crea una nuova).
+        static const char* agi_lotti_labels[] = {
+            "SE - Sud Est", "MB - Monza Brianza", "PD - Paderno Dugnano",
+            "CR - Cremona", "PV - Pavia"};
+        static const char* agi_lotti_codes[] = {"SE", "MB", "PD", "CR", "PV"};
+        ImGui::Combo("Lotto AGI Real Time", &s.agi_lotto, agi_lotti_labels,
+                     IM_ARRAYSIZE(agi_lotti_labels));
+        const char* lotto = agi_lotti_codes[s.agi_lotto];
+        if (ImGui::Button("Recupera codice palina (Real Time desktop)", ImVec2(-1.f, 30.f)))
+            open_url(std::string("https://tools.autoguidovie.it/agiwebtools/realtimeDesktop.aspx?lotto=") + lotto);
+        if (ImGui::Button("Recupera codice palina (Real Time mobile)", ImVec2(-1.f, 30.f)))
+            open_url(std::string("https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=") + lotto);
+        ImGui::TextWrapped("Non conosci il codice? Scegli il lotto (SE Sud Est, MB Monza Brianza, PD Paderno Dugnano, CR Cremona, PV Pavia; lettere maiuscole), apri Real Time desktop o mobile (nessuna sessione privata nel link: il sito ne crea una nuova), scegli NON CONOSCO IL CODICE FERMATA, cerca localita/fermata oppure FERMATE VICINO ALLA MIA POSIZIONE, apri la fermata e leggi il codice 3 lettere + 3 numeri da scrivere qui sopra.");
         ImGui::Separator();
         ImGui::TextWrapped("Mappa reale: strade, case/strutture, fermate OSM (© OpenStreetMap contributors, ODbL). Anti-crash: sopra 1600 tile generazione bloccata, fasi da 100 tile.");
         if (ImGui::Button("Genera mappa reale da una linea (OSM oggi)", ImVec2(-1.f, 32.f))) {
