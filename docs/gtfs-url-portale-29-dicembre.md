@@ -60,3 +60,8 @@ Segnalate da Ovi e verificate lo stesso giorno:
 
 ## PDF orari importati dentro Feditor (29/12/2026, Ovi)
 Tutti i bottoni PDF orari completi / singola fermata (pannello Lombardia, zone operatore, finestra storica operatori e palina Autoguidovie) leggono dentro Feditor: niente browser. Link PDF diretto o pagina operatore: scan, download in cache (max 50 MB), estrazione testo dai content stream FlateDecode, anteprima con codici linea e orari HH:MM trovati, import come sidecar `.txt`/`.json` accanto al PDF in cache col pulsante OK. Limite onesto: un PDF non diventa GTFS da solo, nessuna linea inventata; PDF scansionati senza testo danno sidecar vuoto dichiarato.
+
+
+## Rettangolo PDF separato (29/12/2026, richiesta Ovi)
+
+In ricerca linee -> Mas opciones i PDF orari hanno un rettangolo separato e visibile con bordo: **Inserire link PDF orari completi oppure singola fermata**, campo URL suo, pulsante Leggi PDF / Anteprima e Scegli PDF dal computer (solo .pdf). Anteprima codici linea/orari e import sidecar avvengono solo dentro il rettangolo. Il riquadro GTFS/NeTEx non mescola piu i PDF; i bottoni PDF del pannello Lombardia puntano al rettangolo (link nel suo campo), i bottoni PDF duplicati nelle zone operatore sono stati rimossi.
