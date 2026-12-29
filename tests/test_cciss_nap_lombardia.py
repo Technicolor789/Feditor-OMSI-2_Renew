@@ -13,8 +13,9 @@ def test_cciss_registered_as_catalog_not_gtfs():
 
 def test_cciss_in_ui_lombardia_panel():
     ui = (ROOT / "src/ui/route_import_window.cpp").read_text()
-    assert ui.count("cciss.it/nap/mmtis/public/catalog/Dataset/5486") >= 5
-    assert "non GTFS" in ui
+    assert "cciss.it/nap/mmtis/public/catalog/Dataset/5486" in ui
+    assert ui.count("kCcissLombardiaUrl, true") >= 5  # in-app buttons, Lombardia + zone panels
+    assert "NeTEx" in ui
 
 def test_docs_honest():
     for d in ["docs/gtfs-url-portale-29-dicembre.md", "docs/operatori-regioni-28-dicembre.md"]:

@@ -633,9 +633,24 @@ void draw_by_hand(const std::string& ref) {
 // scan the catalogue page inside Feditor, list its NeTEx resources here,
 // download/convert the chosen one here, import only on Ovi's OK. No browser.
 const char* const kCcissLombardiaUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486";
+// Ovi, 2026-12-29: direct CCISS NeTEx asset pages (verified: NeTEx Italian
+// profile level 1, gz:xml) and ATM Milano GTFS (Comune ds929 / AMAT, direct
+// gtfs.zip verified on both pages). Agenzia TPL GTFS files live on
+// usbshare.agenziatpl.it, KO that day: its catalogue is read in-app too and
+// the usbshare links come back marked [usbshare KO] with this fallback.
+const char* const kCcissStarAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/132349";
+const char* const kCcissAgiAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/686247";
+const char* const kCcissAtmAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/191301";
+const char* const kAtmGtfsZipUrl = "https://dati.comune.milano.it/gtfs.zip";
+const char* const kAtmGtfsDatasetUrl = "https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs";
+const char* const kAmatGtfsUrl = "https://www.amat-mi.it/it/servizi/pubblicazione-orari-trasporto-pubblico-locale-formato-gtfs/";
+const char* const kAgenziaTplGtfsUrl = "https://agenziatpl.it/open-data/gtfs";
 void poll_gtfs_preview() {
     auto& s = is();
-    poll_gtfs_preview();
+    if (ready(s.gtfs_url_job)) {
+        s.gtfs_preview = s.gtfs_url_job.get();
+        s.gtfs_preview_ready = true;
+    }
 }
 void start_gtfs_url_preview(const std::string& url) {
     auto& s = is();
@@ -647,10 +662,12 @@ void start_gtfs_url_preview(const std::string& url) {
         return rg::preview_gtfs_url(url, dir, bytes);
     });
 }
-bool cciss_preview_active() {
+bool cciss_preview_active() { // any Lombardia in-app source preview (CCISS/ATM/Agenzia), shown under its panel
     const auto& s = is();
-    return std::string(s.gtfs_url).find("cciss.it/nap/mmtis/public/catalog/Dataset/5486") != std::string::npos ||
-           s.gtfs_preview.source_url.find("cciss.it") != std::string::npos;
+    const std::string box = s.gtfs_url, src = s.gtfs_preview.source_url;
+    for (const char* host : {"cciss.it", "dati.comune.milano.it", "amat-mi.it", "agenziatpl.it"})
+        if (box.find(host) != std::string::npos || src.find(host) != std::string::npos) return true;
+    return false;
 }
 void draw_gtfs_preview(bool* next, const char* id) {
     auto& s = is();
@@ -671,11 +688,13 @@ void draw_gtfs_preview(bool* next, const char* id) {
         }
         for (const auto& r : pv.resources) {
             const char* kind = r.kind == "gtfs_zip" ? "[gtfs.zip]" : r.kind == "netex" ? "[NeTEx]"
+                               : r.kind == "usbshare_ko" ? "[usbshare KO]"
                                : r.kind == "pdf_fermata" ? "[PDF singola fermata]" : "[PDF orari completi]";
             ImGui::PushID(r.url.c_str());
             if (ImGui::SmallButton((std::string(kind) + " " + r.label).c_str())) start_gtfs_url_preview(r.url);
             ImGui::PopID();
         }
+        if (!pv.notes.empty() && pv.file.empty()) { ImGui::PushTextWrapPos(0.f); ImGui::TextUnformatted(pv.notes.c_str()); ImGui::PopTextWrapPos(); }
         if (!pv.file.empty() && pv.error.empty()) {
             ImGui::PushTextWrapPos(0.f);
             if (pv.is_pdf) {
@@ -801,12 +820,18 @@ void draw_lombardia_sources(bool& next) {
     if (s.cc != "IT") return;
     if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
     ImGui::PushTextWrapPos(0.f);
-    ImGui::TextUnformatted("Questi operatori possono non comparire nella lista GTFS: Trenord ha GTFS ufficiale indicizzato qui; STAR/AGI/AddaBus/APAM/Linee Lecco pubblicano NeTEx (NAP nazionale, leggibile nel riquadro qui sopra) e/o PDF orari; Arriva/ASF hanno solo GTFS community BusOne nel catalogo Mobility Database. Nessun GTFS ufficiale diretto inventato: apri catalogo, sito ufficiale o PDF orari.");
+    ImGui::TextUnformatted("Questi operatori possono non comparire nella lista GTFS: Trenord ha GTFS ufficiale indicizzato qui; STAR/Autoguidovie/ATM hanno NeTEx CCISS (Asset 132349/686247/191301) e ATM anche GTFS Comune di Milano ds929/AMAT, letti dentro Feditor coi bottoni qui sotto; il catalogo GTFS Agenzia TPL si legge qui dentro ma i suoi file stanno su usbshare, KO il 29/12/2026, segnati [usbshare KO] con fallback NeTEx/GTFS ATM; Arriva/ASF hanno solo GTFS community BusOne. Nessun GTFS ufficiale diretto inventato.");
     ImGui::PopTextWrapPos();
-    struct Src { const char* label; const char* url; };
+    struct Src { const char* label; const char* url; bool in_app = false; }; // in_app: read inside Feditor, niente browser
     static const Src kSrc[] = {
+        {"STAR Mobility CCISS NeTEx Asset 132349", kCcissStarAssetUrl, true},
+        {"Autoguidovie CCISS NeTEx Asset 686247", kCcissAgiAssetUrl, true},
+        {"ATM Milano CCISS NeTEx Asset 191301", kCcissAtmAssetUrl, true},
+        {"ATM Milano GTFS Comune ds929 (gtfs.zip)", kAtmGtfsZipUrl, true},
+        {"ATM Milano GTFS dataset Comune ds929", kAtmGtfsDatasetUrl, true},
+        {"ATM Milano GTFS AMAT", kAmatGtfsUrl, true},
+        {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true},
         {"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/"},
-        {"STAR/AGI catalogo GTFS Agenzia TPL", "https://agenziatpl.it/open-data/gtfs"},
         {"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425"},
         {"AGI palina/Real Time SE", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE"},
         {"AddaBus sito ufficiale", "https://addabus.it/"},
@@ -820,18 +845,17 @@ void draw_lombardia_sources(bool& next) {
         {"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee"},
         {"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/"},
         {"Catalogo nazionale dati.gov.it GTFS", "https://www.dati.gov.it/node/192?tags=gtfs"},
-        {"CCISS NAP Lombardia NeTEx (Dataset 5486)", "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486"},
+        {"CCISS NAP Lombardia NeTEx (Dataset 5486)", kCcissLombardiaUrl, true},
     };
     for (const auto& src : kSrc) {
-        const bool cciss = std::string(src.url) == kCcissLombardiaUrl;
-        const std::string label = cciss ? std::string(src.label) + " - leggi dentro Feditor" : src.label;
-        ImGui::BeginDisabled(cciss && s.gtfs_url_job.valid());
+        const std::string label = src.in_app ? std::string(src.label) + " - leggi dentro Feditor" : src.label;
+        ImGui::BeginDisabled(src.in_app && s.gtfs_url_job.valid());
         if (ImGui::SmallButton(label.c_str())) {
-            if (cciss) start_gtfs_url_preview(kCcissLombardiaUrl); // in-app scan/preview/import, niente browser
+            if (src.in_app) start_gtfs_url_preview(src.url); // in-app scan/preview/import, niente browser
             else open_source_url(src.url);
         }
         ImGui::EndDisabled();
-        if (cciss) tip("Feditor legge la scheda CCISS Dataset 5486 qui dentro, elenca le risorse NeTEx dei 50 operatori e importa solo col tuo OK. Niente browser.");
+        if (src.in_app) tip("Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS ATM o catalogo Agenzia TPL con usbshare KO segnato), anteprima e import solo col tuo OK. Niente browser.");
     }
     if (cciss_preview_active()) draw_gtfs_preview(&next, "cciss_lombardia_preview");
 }
@@ -842,33 +866,39 @@ void draw_lombardia_sources(bool& next) {
 bool lombardia_source_zone(const std::string& zone) {
     return zone.rfind("Lombardia ", 0) == 0 &&
            (zone.find("STAR") != std::string::npos || zone.find("AGI") != std::string::npos ||
+            zone.find("ATM") != std::string::npos ||
             zone.find("AddaBus") != std::string::npos || zone.find("Trenord") != std::string::npos ||
             zone.find("Arriva") != std::string::npos || zone.find("ASF") != std::string::npos ||
             zone.find("APAM") != std::string::npos || zone.find("Linee Lecco") != std::string::npos);
 }
 void draw_lombardia_zone_panel(const std::string& zone) {
     if (!lombardia_source_zone(zone)) return;
-    struct Src { const char* label; const char* url; };
+    struct Src { const char* label; const char* url; bool in_app = false; }; // in_app: read inside Feditor, niente browser
     static const std::pair<const char*, std::vector<Src>> kByZone[] = {
-        {"STAR", {{"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/"},
-                  {"Catalogo GTFS Agenzia TPL", "https://agenziatpl.it/open-data/gtfs"},
-                  {"CCISS NAP Lombardia NeTEx 5486", "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486"}}},
-        {"AGI", {{"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425"},
+        {"STAR", {{"STAR Mobility CCISS NeTEx Asset 132349", kCcissStarAssetUrl, true},
+                  {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true},
+                  {"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/"},
+                  {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
+        {"AGI", {{"Autoguidovie CCISS NeTEx Asset 686247", kCcissAgiAssetUrl, true},
+                 {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true},
+                 {"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425"},
                  {"AGI palina/Real Time SE", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE"},
-                 {"Catalogo GTFS Agenzia TPL", "https://agenziatpl.it/open-data/gtfs"},
-                 {"CCISS NAP Lombardia NeTEx 5486 (Autoguidovie dentro)", "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486"}}},
+                 {"CCISS NAP Lombardia NeTEx 5486 (Autoguidovie dentro)", kCcissLombardiaUrl, true}}},
+        {"ATM", {{"ATM Milano GTFS Comune ds929 (gtfs.zip)", kAtmGtfsZipUrl, true},
+                 {"ATM Milano GTFS AMAT", kAmatGtfsUrl, true},
+                 {"ATM Milano CCISS NeTEx Asset 191301", kCcissAtmAssetUrl, true}}},
         {"AddaBus", {{"AddaBus sito ufficiale", "https://addabus.it/"}}},
         {"Trenord", {{"Trenord sito ufficiale", "https://www.trenord.it/"},
-                     {"CCISS NAP Lombardia NeTEx 5486", "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486"}}},
+                     {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"Arriva", {{"Arriva Bergamo orari", "https://bergamo.arriva.it/orari-e-percorsi/"},
                     {"Arriva Brescia orari", "https://brescia.arriva.it/orari-e-percorsi/"},
                     {"Arriva Cremona orari", "https://cremona.arriva.it/orari-e-percorsi/"},
                     {"Arriva GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
-                    {"CCISS NAP Lombardia NeTEx 5486", "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486"}}},
+                    {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"ASF", {{"ASF Autolinee sito/PDF orari", "https://www.asfautolinee.it/"},
                  {"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749"}}},
         {"APAM", {{"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee"},
-                  {"CCISS NAP Lombardia NeTEx 5486", "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486"}}},
+                  {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"Linee Lecco", {{"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/"}}},
     };
     ImGui::PushTextWrapPos(0.f);
@@ -878,15 +908,14 @@ void draw_lombardia_zone_panel(const std::string& zone) {
     for (const auto& [key, srcs] : kByZone)
         if (zone.find(key) != std::string::npos)
             for (const auto& src : srcs) {
-                const bool cciss = std::string(src.url) == kCcissLombardiaUrl;
-                const std::string label = cciss ? std::string(src.label) + " - leggi dentro Feditor" : src.label;
-                ImGui::BeginDisabled(cciss && s.gtfs_url_job.valid());
+                const std::string label = src.in_app ? std::string(src.label) + " - leggi dentro Feditor" : src.label;
+                ImGui::BeginDisabled(src.in_app && s.gtfs_url_job.valid());
                 if (ImGui::SmallButton(label.c_str())) {
-                    if (cciss) start_gtfs_url_preview(kCcissLombardiaUrl); // in-app scan/preview/import, niente browser
+                    if (src.in_app) start_gtfs_url_preview(src.url); // in-app scan/preview/import, niente browser
                     else open_source_url(src.url);
                 }
                 ImGui::EndDisabled();
-                if (cciss) tip("Feditor legge la scheda CCISS Dataset 5486 qui dentro, elenca le risorse NeTEx dei 50 operatori e importa solo col tuo OK. Niente browser.");
+                if (src.in_app) tip("Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS ATM o catalogo Agenzia TPL con usbshare KO segnato), anteprima e import solo col tuo OK. Niente browser.");
             }
     if (cciss_preview_active()) draw_gtfs_preview(nullptr, "cciss_zone_preview");
 }

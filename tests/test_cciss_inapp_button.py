@@ -5,12 +5,12 @@ OSM = (ROOT / "src/routegen/osm_data.cpp").read_text()
 
 def test_cciss_button_reads_inside_feditor_not_browser():
     # Ovi 2026-12-29: clicked CCISS NeTEx button, browser opened. Fix:
-    assert "start_gtfs_url_preview(kCcissLombardiaUrl)" in UI
-    assert UI.count("start_gtfs_url_preview(kCcissLombardiaUrl)") >= 2  # Lombardia panel + zone panel
+    assert "kCcissLombardiaUrl, true" in UI  # in_app flag on the Dataset 5486 button
+    assert UI.count("start_gtfs_url_preview(src.url)") >= 2  # Lombardia panel + zone panel
     assert "leggi dentro Feditor" in UI and "Niente browser" in UI
     # CCISS url never handed to the browser opener
     assert 'open_source_url("https://www.cciss.it' not in UI
-    assert "if (cciss) start_gtfs_url_preview" in UI and "else open_source_url(src.url)" in UI
+    assert "if (src.in_app) start_gtfs_url_preview(src.url)" in UI and "else open_source_url(src.url)" in UI
 
 def test_cciss_preview_and_import_in_app():
     assert "draw_gtfs_preview(&next, \"cciss_lombardia_preview\")" in UI

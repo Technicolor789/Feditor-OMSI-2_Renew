@@ -1650,6 +1650,11 @@ bool hay_has(const std::string& hay, std::initializer_list<const char*> words) {
 // (Autoguidovie OrariPaline/infoOrari.aspx?p=CODICE) serve a PDF with no .pdf in the address.
 std::string resource_kind(const std::string& url, const std::string& label) {
     const std::string path = url_path_lower(url), hay = lower(url + " " + label);
+    // Agenzia TPL GTFS files sit on usbshare.agenziatpl.it, KO on 2026-12-29
+    // (Ovi: "sito non disponibile / portale usbshare KO", fetch failed here too).
+    // Marked, never downloaded or opened in the browser: fallback is CCISS NeTEx
+    // (STAR Asset 132349, Autoguidovie 686247, ATM 191301) or ATM GTFS Comune/AMAT.
+    if (url_host(url) == "usbshare.agenziatpl.it") return "usbshare_ko";
     // CCISS NAP catalogue download links (the scheda Dataset page's own
     // "ultima risorsa / risorsa validata" buttons): .../download/blob/Asset/<id>/checkedResource
     // or .../resource serves the operator's gz:xml NeTEx with no extension in the address.
@@ -1668,7 +1673,7 @@ std::string resource_kind(const std::string& url, const std::string& label) {
 }
 int resource_score(const PortalResource& r) {
     const std::string hay = lower(r.url + " " + r.label);
-    int score = r.kind == "gtfs_zip" ? 300 : r.kind == "netex" ? 280 : r.kind == "pdf_completi" ? 200 : 100;
+    int score = r.kind == "gtfs_zip" ? 300 : r.kind == "netex" ? 280 : r.kind == "pdf_completi" ? 200 : r.kind == "usbshare_ko" ? 10 : 100;
     for (const char* word : {"gtfs", "orari", "orario", "timetable", "trasport", "bus", "linee", "completo", "completi", "palina", "fermata"})
         if (hay.find(word) != std::string::npos) score += 10;
     return score;
@@ -1727,6 +1732,7 @@ PortalScan scan_portal_site(const std::string& start, const std::string& first_h
                             if (!id.empty() && label.find(id) == std::string::npos) label += " (Asset " + id + ")";
                         }
                     }
+                    if (kind == "usbshare_ko") label += " (usbshare KO: usa fallback CCISS NeTEx o GTFS ATM Comune/AMAT)";
                     PortalResource r{link.url, label, kind};
                     scored.push_back({resource_score(r), std::move(r)});
                 }
@@ -1975,7 +1981,13 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
     const std::string url = trim_url(pasted);
     out.source_url = url;
     if (!https_url_ok(url, out.error)) return out;
-    if (!resource_kind(url, "").empty()) { // direct gtfs.zip, complete PDF or single-stop PDF/endpoint
+    if (resource_kind(url, "") == "usbshare_ko") { // Agenzia TPL file host down: say so, point at the fallback, download nothing
+        out.error = "Portale usbshare Agenzia TPL KO/non disponibile (verificato 29/12/2026): non scarico niente da li'. "
+                    "Fallback dentro Feditor: CCISS NeTEx STAR Mobility (Asset 132349), Autoguidovie (Asset 686247), ATM (Asset 191301), "
+                    "oppure GTFS ATM Milano Comune di Milano ds929 / AMAT.";
+        return out;
+    }
+    if (!resource_kind(url, "").empty()) { // direct gtfs.zip, NeTEx, complete PDF or single-stop PDF/endpoint
         preview_downloaded(out, url, cache, progress);
         return out;
     }
@@ -2035,6 +2047,10 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
     const auto scan = scan_portal_site(url, std::string(page.body.begin(), page.body.end()));
     out.resources = scan.resources;
     out.pages_scanned = scan.pages;
+    if (std::any_of(out.resources.begin(), out.resources.end(), [](const PortalResource& r) { return r.kind == "usbshare_ko"; }))
+        out.notes = "I file GTFS Agenzia TPL stanno su usbshare.agenziatpl.it, KO/non disponibile (verificato 29/12/2026): "
+                    "sono segnati [usbshare KO] in fondo alla lista. Fallback dentro Feditor: CCISS NeTEx STAR (Asset 132349), "
+                    "Autoguidovie (Asset 686247), ATM (Asset 191301), oppure GTFS ATM Milano Comune ds929 / AMAT.";
     if (out.resources.empty())
         out.error = "Ho letto " + std::to_string(scan.pages) +
                     " pagine del sito (orari/linee/fermate) e non ho trovato gtfs.zip, NeTEx (.xml/.xml.gz) né PDF orari completi o di singola fermata. "
