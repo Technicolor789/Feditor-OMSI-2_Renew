@@ -105,7 +105,12 @@ std::string csv_cell(const std::string& s) {
 struct Operator { std::string id, name; };
 struct Line { std::string id, code, name, op, mode; };
 struct Stop { std::string id, name; double lat = 0, lon = 0; bool has_xy = false, has_lat = false, has_lon = false; };
-struct PatternPoint { std::string id, ssp; int order = 0; };
+struct PatternPoint {
+    std::string id, ssp;
+    int order = 0;
+    bool timing = false, timing_known = false; // IsTimingPoint: an orario stop (PDF 175: 5 of 14)
+    bool boarding = true, alighting = true;    // ForBoarding/ForAlighting false = NS, no stop
+};
 struct Pattern { std::string id, line, route; std::vector<PatternPoint> points; };
 struct Passing { std::string point; int arr = -1, dep = -1, order = 0, day_offset = 0; };
 struct Journey {
@@ -320,6 +325,9 @@ struct Parser {
             else if (name == "ScheduledStopPointRef" && pattern >= 0 && !m.patterns[pattern].points.empty() &&
                      in("StopPointInJourneyPattern"))
                 m.patterns[pattern].points.back().ssp = ref;
+            else if (name == "TimingPointRef" && pattern >= 0 && !m.patterns[pattern].points.empty() &&
+                     in("StopPointInJourneyPattern"))
+                m.patterns[pattern].points.back().timing = m.patterns[pattern].points.back().timing_known = true;
             else if (name == "ScheduledStopPointRef" && (in("PassengerStopAssignment") || in("StopAssignment")))
                 assign_ssp = ref;
             else if ((name == "QuayRef" || name == "StopPlaceRef") &&
@@ -386,7 +394,14 @@ struct Parser {
                 else if (ymd(value) > m.valid_to) m.valid_to = ymd(value);
             } else if (name == "Date" && assignment_ >= 0 && in("DayTypeAssignment"))
                 m.assignments[assignment_].date = ymd(value);
-            else if (name == "IsAvailable" && assignment_ >= 0)
+            else if ((name == "IsTimingPoint" || name == "ForBoarding" || name == "ForAlighting") &&
+                     pattern >= 0 && !m.patterns[pattern].points.empty() && in("StopPointInJourneyPattern")) {
+                auto& pt = m.patterns[pattern].points.back();
+                const bool yes = lower_of(value) != "false" && value != "0";
+                if (name == "IsTimingPoint") pt.timing = yes, pt.timing_known = true;
+                else if (name == "ForBoarding") pt.boarding = yes;
+                else pt.alighting = yes;
+            } else if (name == "IsAvailable" && assignment_ >= 0)
                 m.assignments[assignment_].available = lower_of(value) != "false" && value != "0";
         }
         const auto restore = [](auto& stack, auto& current, auto fallback) {
@@ -776,10 +791,10 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
             calendar_dates += csv_cell(key.first) + "," + key.second + (available ? ",1\n" : ",2\n");
     }
     std::string trips = "route_id,service_id,trip_id,trip_headsign,direction_id\n";
-    std::string stop_times = "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n";
+    std::string stop_times = "trip_id,arrival_time,departure_time,stop_id,stop_sequence,timepoint\n";
     std::set<std::string> trip_ids;
     std::map<std::string, std::pair<std::string, std::string>> termini; // line -> first termini pair seen
-    int skipped = 0;
+    int skipped = 0, merged_intermediate = 0;
     std::map<std::string, std::map<std::string, int>> dir_seen; // line -> DirectionRef -> 0/1
     std::set<std::string> lines_with_trips;
     for (const auto& j : m.journeys) {
@@ -794,29 +809,60 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
         if (line.empty() || !line_ids.count(line) || j.id.empty()) { ++skipped; continue; }
         std::string trip_id = j.id; // repeated journey id (versions): keep both, unique GTFS id
         for (int n = 2; !trip_ids.insert(trip_id).second; ++n) trip_id = j.id + "#" + std::to_string(n);
-        // passing times, or pattern points shifted from the journey departure
-        std::vector<std::pair<std::string, std::pair<int, int>>> seq; // ssp, arr/dep
+        // Passing times are only the orario/timepoint stops (official PDF
+        // 175: Pavia, Certosa, Casarile, Binasco, Milano = 5), while the
+        // JourneyPattern holds every stop of the itinerario (14). Taking
+        // passing alone lost the intermediate real stops, so merge the
+        // pattern segment between the first and last passing stop: that
+        // segment bound also keeps a real short working (a corsa starting
+        // or ending at Binasco) from being stretched to the full line.
+        // A timing point the journey does not pass is NS (no stop) and is
+        // not re-added; boarding=alighting=false points are not stops.
+        struct SeqStop { std::string ssp; int arr, dep; bool timed; };
+        std::vector<SeqStop> seq;
         if (!j.passing.empty()) {
             std::vector<Passing> passing = j.passing;
             std::stable_sort(passing.begin(), passing.end(),
                       [](const Passing& a, const Passing& b) { return a.order < b.order; });
+            std::vector<SeqStop> timed;
             for (const auto& p : passing) {
                 std::string ssp = p.point;
                 if (const auto it = point_ssp.find(canon_point(ssp)); it != point_ssp.end()) ssp = it->second;
                 ssp = canon_stop(ssp);
                 const int arr = p.arr >= 0 ? p.arr + p.day_offset : -1;
                 const int dep = p.dep >= 0 ? p.dep + p.day_offset : -1;
-                if (!ssp.empty()) seq.push_back({ssp, {arr, dep}});
+                if (!ssp.empty()) timed.push_back({ssp, arr, dep, true});
+            }
+            seq = timed;
+            if (pattern && pattern->points.size() > timed.size() && timed.size() >= 2) {
+                std::vector<int> at(timed.size(), -1); // pattern index of each passing stop
+                std::size_t scan = 0;
+                for (std::size_t i = 0; i < timed.size(); ++i)
+                    for (std::size_t k = scan; k < pattern->points.size(); ++k)
+                        if (pattern->points[k].ssp == timed[i].ssp) { at[i] = static_cast<int>(k); scan = k + 1; break; }
+                if (std::all_of(at.begin(), at.end(), [](int k) { return k >= 0; })) {
+                    std::vector<SeqStop> merged;
+                    std::size_t next = 0;
+                    for (int k = at.front(); k <= at.back(); ++k) {
+                        const auto& pt = pattern->points[static_cast<std::size_t>(k)];
+                        if (next < timed.size() && at[next] == k) { merged.push_back(timed[next++]); continue; }
+                        if (pt.ssp.empty() || (!pt.boarding && !pt.alighting)) continue; // NS / not a stop
+                        if (pt.timing_known && pt.timing) continue; // orario stop skipped by this corsa (NS)
+                        merged.push_back({pt.ssp, -1, -1, false});
+                    }
+                    if (merged.size() > timed.size()) { seq = std::move(merged); ++merged_intermediate; }
+                }
             }
         } else if (pattern && j.departure >= 0) {
             for (const auto& pt : pattern->points)
-                if (!pt.ssp.empty()) seq.push_back({pt.ssp, {j.departure, j.departure}});
+                if (!pt.ssp.empty() && (pt.boarding || pt.alighting))
+                    seq.push_back({pt.ssp, j.departure, j.departure, seq.empty()});
         }
         if (seq.size() < 2) { ++skipped; continue; }
         const std::string svc = canon_service(j.day_type);
         const std::string service = service_ids.count(svc) ? svc : *service_ids.begin();
         std::string headsign;
-        if (const Stop last = stop_of(seq.back().first); !last.name.empty()) headsign = last.name;
+        if (const Stop last = stop_of(seq.back().ssp); !last.name.empty()) headsign = last.name;
         // Direction: explicit DirectionRef wins (inbound/return = 1);
         // otherwise the reverse termini pair of the same line is direction 1,
         // so andata/ritorno both reach the preview instead of one pattern.
@@ -833,23 +879,40 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
             else direction = seen[dir_ref] = seen.empty() ? 0 : 1;
         }
         if (direction == 0 && dir_ref.empty()) {
-            const auto ends = std::pair<std::string, std::string>{seq.front().first, seq.back().first};
+            const auto ends = std::pair<std::string, std::string>{seq.front().ssp, seq.back().ssp};
             const auto it = termini.find(line);
             if (it == termini.end()) termini[line] = ends;
             else if (it->second.first == ends.second && it->second.second == ends.first && ends.first != ends.second) direction = 1;
         }
         trips += csv_cell(line) + "," + csv_cell(service) + "," + csv_cell(trip_id) + "," + csv_cell(headsign) + "," + std::to_string(direction) + "\n";
+        // Intermediate stops have no orario: interpolate between the
+        // neighbouring timepoints (marked timepoint=0 in the GTFS), never
+        // stamp them all with the previous timepoint's hour.
+        for (std::size_t a = 0; a < seq.size();) {
+            if (seq[a].arr >= 0 || seq[a].dep >= 0) { ++a; continue; }
+            std::size_t b = a;
+            while (b < seq.size() && seq[b].arr < 0 && seq[b].dep < 0) ++b;
+            const int t0 = a > 0 ? (std::max)(seq[a - 1].arr, seq[a - 1].dep) : -1;
+            const int t1 = b < seq.size() ? (seq[b].arr >= 0 ? seq[b].arr : seq[b].dep) : -1;
+            for (std::size_t i = a; i < b; ++i) {
+                const int t = t0 >= 0 && t1 > t0
+                    ? t0 + static_cast<int>((t1 - t0) * static_cast<double>(i - a + 1) / static_cast<double>(b - a + 1))
+                    : (std::max)(t0, t1);
+                seq[i].arr = seq[i].dep = t;
+            }
+            a = b;
+        }
         int last_time = j.departure >= 0 ? j.departure : 0;
         for (std::size_t i = 0; i < seq.size(); ++i) {
-            add_stop(seq[i].first);
-            int arr = seq[i].second.first, dep = seq[i].second.second;
+            add_stop(seq[i].ssp);
+            int arr = seq[i].arr, dep = seq[i].dep;
             if (arr < 0) arr = dep >= 0 ? dep : last_time;
             if (dep < 0) dep = arr;
             if (arr < last_time && i > 0) arr = last_time; // keep times monotonic for the finder
             if (dep < arr) dep = arr;
             last_time = dep;
             stop_times += csv_cell(trip_id) + "," + gtfs_time(arr) + "," + gtfs_time(dep) + "," +
-                          csv_cell(seq[i].first) + "," + std::to_string(i + 1) + "\n";
+                          csv_cell(seq[i].ssp) + "," + std::to_string(i + 1) + "," + (seq[i].timed ? "1" : "0") + "\n";
         }
         ++out.trips;
         lines_with_trips.insert(line);
@@ -868,6 +931,8 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
         return out;
     }
     if (skipped) out.notes += std::to_string(skipped) + " corse senza linea o orari saltate. ";
+    if (merged_intermediate) out.notes += std::to_string(merged_intermediate) +
+        " corse con fermate intermedie dal JourneyPattern (orario solo ai timepoint, ore intermedie interpolate). ";
     if (!stops_without_xy.empty())
         out.notes += std::to_string(stops_without_xy.size()) + " fermate usate senza coordinate nel NeTEx (posizione da verificare). ";
     if (default_calendar || std::any_of(m.day_types.begin(), m.day_types.end(), [](const DayType& d) { return !d.known; })) out.notes += "Calendario non completo nel NeTEx: periodo predefinito usato, verifica le date. ";
