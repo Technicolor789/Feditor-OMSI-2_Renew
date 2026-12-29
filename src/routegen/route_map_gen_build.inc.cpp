@@ -1246,7 +1246,10 @@ void Gen::read_hops(int ci, const editor::JunctionResult& r, V2d& at) {
         m.hops.push_back(h);
     }
     // a street drawn over another one (bus lanes mapped a metre from the avenue's): its lanes were taken as the same,
-    // so what holds for the one it lies on holds for it
+    // so what holds for the one it lies on holds for it. Variants are made
+    // from the original hops only: feeding each member's copies into the
+    // next member multiplied the hop list at parallel-street crossings.
+    const std::size_t hops0 = m.hops.size();
     for (const auto& a : r.arms)
         for (const auto id : a.member_ids) {
             if (std::any_of(a.lanes.begin(), a.lanes.end(), [&](const auto& l) { return l.typ == 0 && l.spline_id == id; })) continue;
@@ -1266,9 +1269,8 @@ void Gen::read_hops(int ci, const editor::JunctionResult& r, V2d& at) {
                     const auto n = as.size();
                     as[{l.spline_id, l.src_sli >= 0 ? l.src_sli : l.sli}] = own[(std::min)(n, own.size() - 1)];
                 }
-            const std::size_t nh = m.hops.size();
             std::vector<Hop> more;
-            for (std::size_t i = 0; i < nh; ++i) {
+            for (std::size_t i = 0; i < hops0; ++i) {
                 Hop h = m.hops[i];
                 const auto f = as.find({h.from_spline, h.from_sli}), g = as.find({h.to_spline, h.to_sli});
                 if (f == as.end() && g == as.end()) continue;

@@ -372,7 +372,7 @@ struct Gen {
             if (mine_photo) v.first = made_photo.get_future().share();
             v.second = ++photo_use;
             f = v.first;
-            while (photo_kept.size() > static_cast<std::size_t>(workers()) + 6) {
+            while (photo_kept.size() > static_cast<std::size_t>((std::min)(workers(), 8)) + 6) { // byte budget, not just count: each can be ~12 MB
                 auto old = photo_kept.begin();
                 for (auto q = photo_kept.begin(); q != photo_kept.end(); ++q)
                     if (q->second.second < old->second.second) old = q;
@@ -382,7 +382,7 @@ struct Gen {
         if (mine_photo) {
             auto im = std::make_shared<Image>();
             try {
-                *im = half_image(load_image(photo_file(k)), 4096);
+                *im = half_image(load_image(photo_file(k)), 2048); // a crossing samples 260 px over 130 m: 2048 over a tile is plenty
             } catch (...) { // (no memory for it: the small one does)
             }
             made_photo.set_value(std::move(im));
@@ -731,7 +731,13 @@ struct Gen {
     }
 
     static std::pair<int, int> cell(V2d p, double s = 40) {
-        return {static_cast<int>(std::floor(p.x / s)), static_cast<int>(std::floor(p.y / s))};
+        // NaN/inf/huge coordinates cast to int are UB; clamp to a far cell
+        // that simply finds nothing, like the DEM tile keys already do.
+        const auto one = [s](double v) {
+            if (!std::isfinite(v) || !(s > 0)) return 1 << 28;
+            return static_cast<int>(std::clamp(std::floor(v / s), -268435456.0, 268435456.0));
+        };
+        return {one(p.x), one(p.y)};
     }
     // nearest street edge: how far outside its sidewalk (negative: on it)
     // level: only the streets the ground follows. sunk: the gap to one in a cutting, and its height
