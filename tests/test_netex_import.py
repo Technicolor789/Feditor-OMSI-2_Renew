@@ -38,6 +38,10 @@ def test_portal_classification_and_errors():
     assert "400ull" in CPP  # download cap also for NeTEx
     assert "non sembra un NeTEx" in NETEX
 
+def test_no_c4996_sscanf():
+    assert "std::sscanf" not in NETEX  # MSVC C4996: use safe_crt (sscanf_s on Windows)
+    assert "omsi::safe_crt::scan" in NETEX and '#include "omsi/safe_crt.hpp"' in NETEX
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

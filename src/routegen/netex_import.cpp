@@ -1,5 +1,7 @@
 #include "routegen/netex_import.hpp"
 
+#include "omsi/safe_crt.hpp"
+
 #include "../../third_party/miniz/miniz.h"
 
 #include <algorithm>
@@ -40,7 +42,7 @@ std::string decode_entities(std::string s) {
 }
 int time_seconds(const std::string& t) { // "HH:MM:SS" (may pass midnight) -> seconds, -1 unknown
     int h = 0, m = 0, s = 0;
-    if (std::sscanf(t.c_str(), "%d:%d:%d", &h, &m, &s) < 2) return -1;
+    if (omsi::safe_crt::scan(t.c_str(), "%d:%d:%d", &h, &m, &s) < 2) return -1;
     return h * 3600 + m * 60 + s;
 }
 std::string gtfs_time(int sec) {
