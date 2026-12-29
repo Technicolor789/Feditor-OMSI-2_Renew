@@ -80,6 +80,10 @@ struct CityHit {
 // A line as the list of its country has it (line_index.hpp).
 struct IndexLine {
     std::string ref, name, op, zone; // "60C", "Barracas - Est. Vicente Lopez", its company, where it is
+    // Renew (Ovi 2026-12-29, linea 175 NeTEx): the exact GTFS route_id/agency_id
+    // from the index, so ways_of finds the line even when the converted NeTEx
+    // agency name or long name is written differently in the file.
+    std::string route_id, agency_id;
 };
 // near: only that city's, where the file covers more (null: all of them). of: only that line, the way it goes most first.
 // Renew (Ovi, 2026-12-29): "Link al gtfs.zip oppure link al .PDF degli orari completi oppure

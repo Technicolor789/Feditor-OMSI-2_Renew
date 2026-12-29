@@ -182,7 +182,7 @@ bool lines_out_of(const std::function<std::string(const char*, std::uint64_t)>& 
     if (routes.empty()) return false;
     std::map<std::string, std::string> agency; // (one alone may go without an id)
     rows_of(get("agency.txt", 2ull << 20), {"agency_id", "agency_name"}, [&](const auto& r) { agency[r[0]] = r[1]; });
-    std::vector<std::pair<std::string, IndexLine>> v; // route id, line
+    std::vector<std::tuple<std::string, std::string, IndexLine>> v; // route id, agency id, line
     std::size_t lack = 0;
     rows_of(routes, {"route_id", "route_short_name", "route_long_name", "route_type", "agency_id", "route_desc"}, [&](const auto& r) {
         if (!bus_type(r[3])) return;
@@ -193,29 +193,31 @@ bool lines_out_of(const std::function<std::string(const char*, std::uint64_t)>& 
         l.op = short_text(a != agency.end() ? a->second : agency.size() == 1 ? agency.begin()->second : std::string());
         l.zone = short_text(zone_of(r[2], f));
         lack += !says_where(l.name);
-        v.emplace_back(r[0], std::move(l));
+        v.emplace_back(r[0], r[4], std::move(l));
     });
     if (lack * 4 > v.size()) { // (not a word of where they go: what their signs say, where that is not much to read)
         // (several lines of one company with one number, as in Britain's files: only their signs tell them apart)
         std::set<std::pair<std::string, std::string>> once;
         std::size_t twins = 0;
-        for (const auto& [id, l] : v) twins += !says_where(l.name) && !once.emplace(l.ref, l.op).second;
+        for (const auto& [id, aid, l] : v) twins += !says_where(l.name) && !once.emplace(l.ref, l.op).second;
         const std::uint64_t most = twins >= 10 ? 14ull << 20 : 1500000;
         std::map<std::string, std::vector<std::string>> heads;
-        for (const auto& [id, l] : v)
+        for (const auto& [id, aid, l] : v)
             if (!says_where(l.name)) heads[id];
         rows_of(get("trips.txt", most), {"route_id", "trip_headsign"}, [&](const auto& r) {
             const auto h = heads.find(r[0]);
             if (h != heads.end() && !r[1].empty() && h->second.size() < 2 && std::find(h->second.begin(), h->second.end(), r[1]) == h->second.end()) h->second.push_back(r[1]);
         });
-        for (auto& [id, l] : v)
+        for (auto& [id, aid, l] : v)
             if (const auto h = heads.find(id); h != heads.end() && !h->second.empty()) l.name = short_text(h->second[0] + (h->second.size() > 1 ? " - " + h->second[1] : ""));
     }
     std::set<std::tuple<std::string, std::string, std::string, std::string>> had;
-    for (auto& [id, l] : v) {
+    for (auto& [id, aid, l] : v) {
         if (!had.emplace(l.ref, l.name, l.op, l.zone).second) continue;
         Entry x;
         x.l = std::move(l);
+        x.l.route_id = id;   // exact match in ways_of (NeTEx converted: 175)
+        x.l.agency_id = aid;
         set_words(x, f);
         out.push_back(std::move(x));
     }
@@ -430,6 +432,7 @@ std::vector<FinderState::File> load_index(const fs::path& cache, const std::stri
         } else if (c[0] == "L" && c.size() >= 5 && lines) {
             Entry x;
             x.l = {c[1], c[2], c[3], c[4]};
+            if (c.size() >= 7) x.l.route_id = c[5], x.l.agency_id = c[6];
             set_words(x, *out.back().feed);
             lines->push_back(std::move(x));
         }
@@ -466,7 +469,7 @@ void save_index(FinderState& s, const std::string& cc) {
             out << "F\t" << f.id << '\t' << flat(f.provider) << '\t' << flat(f.place) << '\t' << flat(f.url) << '\t' << flat(f.page) << '\t' << flat(f.license) << '\t' << (f.old ? 1 : 0)
                 << '\t' << x.size << '\t' << x.day << '\t' << state << '\n';
             if (x.lines)
-                for (const auto& e : *x.lines) out << "L\t" << e.l.ref << '\t' << e.l.name << '\t' << e.l.op << '\t' << e.l.zone << '\n';
+                for (const auto& e : *x.lines) out << "L\t" << e.l.ref << '\t' << e.l.name << '\t' << e.l.op << '\t' << e.l.zone << '\t' << flat(e.l.route_id) << '\t' << flat(e.l.agency_id) << '\n';
         }
         if (!out.flush()) return; // (a full disk is only told of here)
     }
@@ -917,6 +920,11 @@ std::vector<LineVariant> ways_of(const LineHit& h, const std::string& cc, const 
         std::string e;
         auto v = search_gtfs(zip, {}, nullptr, e, &l);
         if (v.empty() && !l.name.empty()) l.name.clear(), v = search_gtfs(zip, {}, nullptr, e, &l); // (renamed since the index was made)
+        if (v.empty() && !l.op.empty()) l.op.clear(), v = search_gtfs(zip, {}, nullptr, e, &l); // agency written differently (NeTEx)
+        if (v.empty() && !l.ref.empty()) { // last resort: the number alone, exact ref only (175 Pavia-Binasco-Milano)
+            v = search_gtfs(zip, l.ref, nullptr, e, nullptr);
+            std::erase_if(v, [&](const LineVariant& x) { return ref_key(x.ref) != ref_key(l.ref); });
+        }
         for (auto& x : v) x.place = l.zone, x.cc = cc;
         return v;
     };

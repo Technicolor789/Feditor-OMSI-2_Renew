@@ -2871,7 +2871,18 @@ std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& lin
         if (!bus_type(trimmed(r[3]))) return true;
         if (of) { // (a name taken from its signs is not in this table)
             const auto [ref, name] = route_name(number_of_route(r[1], r[0], r[2]), r[2], r[5]);
-            if (ref != of->ref || short_text(firm_of(r[4])) != of->op || (!of->name.empty() && says_where(name) && name != of->name)) return true;
+            // Renew (Ovi 2026-12-29, linea 175 in NeTEx): exact route_id wins;
+            // otherwise normalized ref/agency/name (accents, case, spacing and
+            // punctuation in a converted NeTEx file must not lose the line).
+            const bool same_id = !of->route_id.empty() && trimmed(r[0]) == trimmed(of->route_id) &&
+                                 (of->agency_id.empty() || trimmed(r[4]).empty() || trimmed(r[4]) == trimmed(of->agency_id));
+            if (!same_id) {
+                const auto norm = [](const std::string& s) { return ref_key(short_text(s)); };
+                if (norm(ref) != norm(of->ref)) return true;
+                if (!of->op.empty() && norm(firm_of(r[4])) != norm(of->op) &&
+                    (of->agency_id.empty() || trimmed(r[4]) != trimmed(of->agency_id))) return true;
+                if (!of->name.empty() && says_where(name) && norm(name) != norm(of->name)) return true;
+            }
             by_sign = by_sign || (!of->name.empty() && !says_where(name));
         }
         const std::string no = number_of_route(r[1], r[0], r[2]);
