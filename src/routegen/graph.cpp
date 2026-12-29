@@ -331,6 +331,9 @@ std::string RoadClass::road_stem() const {
 // Ways that are no street anyone passes through: the lanes of a car park, a house's drive, closed ones.
 bool side_way(const Tags& t) {
     if (kind_of(t) != "service") return false;
+    // Signed for buses, it is a bus street however access reads: Binasco Piazzale Autolinee in OSM is
+    // highway=service access=no psv=yes (no cars, buses yes) - its entrance and exit are exactly that.
+    if (tag(t, "psv") == "yes" || tag(t, "psv") == "designated" || tag(t, "bus") == "yes" || tag(t, "bus") == "designated") return false;
     const std::string &s = tag(t, "service"), &a = tag(t, "access"), &m = tag(t, "motor_vehicle");
     return s == "parking_aisle" || s == "driveway" || s == "drive-through" || s == "emergency_access" || a == "private" || a == "no" || m == "private" || m == "no";
 }
@@ -1518,9 +1521,13 @@ Network build_network(const OsmData& d,
         const auto candidate = [&](const OWay* w) {
             if (w->nodes.size() < 2 || tag(w->tags, "tunnel") == "yes") return false;
             const std::string &acc = tag(w->tags, "access"), &mv = tag(w->tags, "motor_vehicle"), &sv = tag(w->tags, "service");
-            if (acc == "private" || acc == "no" || mv == "private" || mv == "no") return false;
+            // Binasco again: the Q's entrance/exit pieces are plain service psv=yes, two of them access=no.
+            // Bus-signed service is a piazzale candidate whole (anchored/capped below), not a private drive.
+            const bool bus_signed = tag(w->tags, "psv") == "yes" || tag(w->tags, "psv") == "designated" ||
+                                    tag(w->tags, "bus") == "yes" || tag(w->tags, "bus") == "designated";
+            if (!bus_signed && (acc == "private" || acc == "no" || mv == "private" || mv == "no")) return false;
             if (sv == "driveway" || sv == "drive-through" || sv == "emergency_access") return false;
-            return side_way(w->tags) || area_way(w->tags);
+            return side_way(w->tags) || area_way(w->tags) || (bus_signed && tag(w->tags, "highway") == "service");
         };
         std::unordered_map<std::int64_t, std::vector<const OWay*>> touching;
         std::unordered_map<std::int64_t, double> way_len;

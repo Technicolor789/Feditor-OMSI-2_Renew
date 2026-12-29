@@ -35,8 +35,23 @@ def test_kept_whole_in_runs():
     assert keep.index("dropped(") < keep.index("piazzale.count")
 
 
+def test_binasco_real_osm_tags():
+    # OSM vero 2026-12-29, Piazzale Autolinee Binasco: tre pezzi highway=service
+    # psv=yes oneway=no, due con access=no (entrata/uscita, 109+74 m), uno senza
+    # access (90 m, pensiline/platform a 12 m); area amenity=bus_station chiusa.
+    # access=no vuol dire niente auto, non niente autobus: psv/bus firmati
+    # vincono in side_way() e nei candidati, altrimenti entrata/uscita spariscono.
+    sw = G.split("bool side_way", 1)[1].split("\n}", 1)[0]
+    assert 'tag(t, "psv") == "yes"' in sw and 'tag(t, "bus") == "yes"' in sw
+    assert sw.index('tag(t, "psv")') < sw.index('"parking_aisle"')
+    assert "bus_signed" in BN
+    assert 'if (!bus_signed && (acc == "private"' in BN
+    assert '(bus_signed && tag(w->tags, "highway") == "service")' in BN
+
+
 if __name__ == "__main__":
     test_piazzale_anchors()
     test_no_car_parks_everywhere()
     test_kept_whole_in_runs()
-    print("3/3 OK")
+    test_binasco_real_osm_tags()
+    print("4/4 OK")
