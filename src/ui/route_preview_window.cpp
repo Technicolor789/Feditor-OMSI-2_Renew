@@ -205,6 +205,15 @@ omsi::tile_guard::Workload workload_now() {
     return w;
 }
 
+// The guard may only judge a settled preview: while streets are still
+// downloading (or edits are still being applied) workload_now() reads a
+// half-empty preview and a huge map could pass as small. Generating then
+// is refused; the thresholds themselves are unchanged.
+bool preview_settled() {
+    const auto& s = ps();
+    return s.pv && !rg::preview_job().busy() && s.pv->edits_no >= s.last_no;
+}
+
 TileXY tile_at(const rg::Preview& p, V2d q) {
     std::int32_t x = 0, y = 0;
     p.fr.tile_of(q, x, y);
@@ -1685,7 +1694,7 @@ void close(bool generate) {
     if (generate) {
         const auto work = workload_now();
         const auto guard = omsi::tile_guard::evaluate_workload(work);
-        if (!s.pv || !guard.allowed_single_shot) {
+        if (!preview_settled() || !guard.allowed_single_shot) {
             if (s.pv) omsi::log::warn(omsi::tile_guard::checkpoint_line(work, 0) + " BLOCCATO " + guard.message_it);
             return; // stay in preview: reduce radius / choose one line
         }
@@ -1762,7 +1771,7 @@ void draw_bottom(float w) {
         return close(false);
     }
     ImGui::SameLine();
-    const bool can = s.pv != nullptr && !rg::global_job().running() && guard.allowed_single_shot;
+    const bool can = preview_settled() && !rg::global_job().running() && guard.allowed_single_shot;
     ImGui::BeginDisabled(!can);
     ImGui::PushStyleColor(ImGuiCol_Button, theme::rgb(theme::accent, can ? 0.95f : 0.35f));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::rgb(theme::accent_hi));

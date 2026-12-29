@@ -80,8 +80,11 @@ struct Workload {
 
 [[nodiscard]] inline Verdict evaluate_workload(const Workload& w) {
     Verdict v = evaluate(w.tiles);
+    // A non-finite street_km (bad coordinates upstream) must not slip past
+    // every ">" comparison and defeat the guard: treat it as blocked.
     const bool block = w.streets > kBlockStreets || w.edges > kBlockEdges ||
-                       w.crossings > kBlockCrossings || w.street_km > kBlockStreetKm;
+                       w.crossings > kBlockCrossings || w.street_km > kBlockStreetKm ||
+                       !std::isfinite(w.street_km);
     const bool warn = w.streets > kWarnStreets || w.edges > kWarnEdges ||
                       w.crossings > kWarnCrossings || w.street_km > kWarnStreetKm;
     if (block) {
@@ -100,7 +103,7 @@ struct Workload {
     return checkpoint_line(w.tiles, phase_done) +
            " streets=" + std::to_string(w.streets) + " edges=" + std::to_string(w.edges) +
            " crossings=" + std::to_string(w.crossings) +
-           " street_km=" + std::to_string(static_cast<long long>(std::llround(w.street_km))) +
+           " street_km=" + std::to_string(std::isfinite(w.street_km) ? static_cast<long long>(std::llround(w.street_km)) : -1LL) +
            " level=" + v.level_it;
 }
 
