@@ -49,3 +49,13 @@ def test_registry_and_doc_aligned():
     assert "NeTEx via NAP" in REG
     assert "Lista GTFS core Lombardia" in DOC
     assert "nessun feed inventato" in DOC
+
+def test_lombardia_operators_in_zone_dropdown_itself():
+    for zone in ("Lombardia STAR Mobility", "Lombardia AGI Autoguidovie",
+                 "Lombardia AddaBus", "Lombardia Trenord", "Lombardia Arriva",
+                 "Lombardia ASF", "Lombardia APAM", "Lombardia Linee Lecco"):
+        assert zone in IDX, zone
+    assert "kLombardiaSourceZones" in IDX
+    assert "fonti PDF/catalogo" in UI
+    assert "draw_lombardia_zone_panel(s.zone)" in UI
+    assert "Nessun GTFS ufficiale diretto inventato" in UI

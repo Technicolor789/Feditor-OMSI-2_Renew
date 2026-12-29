@@ -665,7 +665,22 @@ void look(const std::vector<FinderState::File>& files, const fs::path& cache, co
     for (const auto& [k, v1] : once) keep.insert(keep.end(), v1.begin(), v1.end());
     for (const auto& h : keep)
         if (!h.e->l.zone.empty()) ++v.zones[h.e->l.zone];
-    if (!v.zone.empty()) std::erase_if(keep, [&](const Hit& h) { return h.e->l.zone != v.zone; });
+    // Renew (Ovi): Lombardia operators without a direct official GTFS zip
+    // still belong in THIS zone dropdown, as source entries (count 0 =
+    // PDF/catalogue panel in the UI), not hidden in another window.
+    static const char* const kLombardiaSourceZones[] = {
+        "Lombardia STAR Mobility", "Lombardia AGI Autoguidovie", "Lombardia AddaBus",
+        "Lombardia Trenord", "Lombardia Arriva", "Lombardia ASF",
+        "Lombardia APAM", "Lombardia Linee Lecco",
+    };
+    const auto lombardia_source_zone = [&](const std::string& z) {
+        return v.cc == "IT" && std::any_of(std::begin(kLombardiaSourceZones), std::end(kLombardiaSourceZones),
+                                           [&](const char* n) { return z == n; });
+    };
+    if (v.cc == "IT")
+        for (const char* n : kLombardiaSourceZones) v.zones.try_emplace(n, 0);
+    if (!v.zone.empty() && !lombardia_source_zone(v.zone))
+        std::erase_if(keep, [&](const Hit& h) { return h.e->l.zone != v.zone; });
     v.found = static_cast<int>(keep.size());
     const auto firm = [&](const Hit& h) -> const std::string& { return h.e->l.op.empty() ? files[h.file].feed->provider : h.e->l.op; };
     std::map<std::pair<std::string, std::string>, int> group; // -> its best rank

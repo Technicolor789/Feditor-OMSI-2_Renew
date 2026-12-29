@@ -712,6 +712,45 @@ void draw_lombardia_sources() {
         if (ImGui::SmallButton(src.label)) open_source_url(src.url);
 }
 
+// Selecting a Lombardia source zone in the zone dropdown itself (the list
+// with ATM/AirPullman/Movibus/NET/STAV/Lombardy) shows its verified
+// PDF/catalogue/site sources right there. No GTFS zip is invented.
+bool lombardia_source_zone(const std::string& zone) {
+    return zone.rfind("Lombardia ", 0) == 0 &&
+           (zone.find("STAR") != std::string::npos || zone.find("AGI") != std::string::npos ||
+            zone.find("AddaBus") != std::string::npos || zone.find("Trenord") != std::string::npos ||
+            zone.find("Arriva") != std::string::npos || zone.find("ASF") != std::string::npos ||
+            zone.find("APAM") != std::string::npos || zone.find("Linee Lecco") != std::string::npos);
+}
+void draw_lombardia_zone_panel(const std::string& zone) {
+    if (!lombardia_source_zone(zone)) return;
+    struct Src { const char* label; const char* url; };
+    static const std::pair<const char*, std::vector<Src>> kByZone[] = {
+        {"STAR", {{"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/"},
+                  {"Catalogo GTFS Agenzia TPL", "https://agenziatpl.it/open-data/gtfs"}}},
+        {"AGI", {{"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425"},
+                 {"AGI palina/Real Time SE", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE"},
+                 {"Catalogo GTFS Agenzia TPL", "https://agenziatpl.it/open-data/gtfs"}}},
+        {"AddaBus", {{"AddaBus sito ufficiale", "https://addabus.it/"}}},
+        {"Trenord", {{"Trenord sito ufficiale", "https://www.trenord.it/"}}},
+        {"Arriva", {{"Arriva Bergamo orari", "https://bergamo.arriva.it/orari-e-percorsi/"},
+                    {"Arriva Brescia orari", "https://brescia.arriva.it/orari-e-percorsi/"},
+                    {"Arriva Cremona orari", "https://cremona.arriva.it/orari-e-percorsi/"},
+                    {"Arriva GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"}}},
+        {"ASF", {{"ASF Autolinee sito/PDF orari", "https://www.asfautolinee.it/"},
+                 {"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749"}}},
+        {"APAM", {{"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee"}}},
+        {"Linee Lecco", {{"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/"}}},
+    };
+    ImGui::PushTextWrapPos(0.f);
+    ImGui::TextUnformatted((zone + ": fonti verificate (PDF orari/catalogo/sito ufficiale). Nessun GTFS ufficiale diretto inventato; Trenord ha anche GTFS ufficiale indicizzato nella ricerca.").c_str());
+    ImGui::PopTextWrapPos();
+    for (const auto& [key, srcs] : kByZone)
+        if (zone.find(key) != std::string::npos)
+            for (const auto& src : srcs)
+                if (ImGui::SmallButton(src.label)) open_source_url(src.url);
+}
+
 void step_country(bool& next) {
     auto& s = is();
     say_dim(tr_lit("¿En qué país anda la línea? La ciudad no hace falta: en el paso siguiente la buscás por número o por nombre."));
@@ -1041,12 +1080,15 @@ void step_line() {
         ImGui::SetNextItemWidth(-1.f);
         if (ImGui::BeginCombo("##zone", s.zone.empty() ? tr_lit("Todas las zonas") : s.zone.c_str(), ImGuiComboFlags_HeightLarge)) {
             if (ImGui::Selectable(tr_lit("Todas las zonas"), s.zone.empty())) s.zone.clear();
-            for (const auto& [zone, n] : v.zones)
-                if (ImGui::Selectable((zone + " (" + std::to_string(n) + ")##" + zone).c_str(), zone == s.zone)) s.zone = zone;
+            for (const auto& [zone, n] : v.zones) {
+                const std::string label = n > 0 ? zone + " (" + std::to_string(n) + ")" : zone + " (fonti PDF/catalogo)";
+                if (ImGui::Selectable((label + "##" + zone).c_str(), zone == s.zone)) s.zone = zone;
+            }
             ImGui::EndCombo();
         }
         tip(tr_lit("Opcional: deja sólo las de una ciudad o provincia. El número es cuántas líneas de la búsqueda hay ahí."));
     }
+    if (s.cc == "IT") draw_lombardia_zone_panel(s.zone);
     const bool mine = v.own == own && (own || v.cc == s.cc); // (else it still answers for the country before)
     if (mine) draw_state(v);
     static float s_below = 60.f; // (what goes under the list, as tall as it was in the last frame)

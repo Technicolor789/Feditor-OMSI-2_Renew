@@ -166,3 +166,9 @@ Transitous), non dalla finestra storica.
   Linee Lecco» con pulsanti catalogo/sito ufficiale/PDF orari,
   aperti nel browser su click. Registro allineato in
   `tools/operator_registry.py`.
+
+Aggiornamento dropdown zone: STAR Mobility, AGI, AddaBus, Trenord, Arriva,
+ASF, APAM e Linee Lecco compaiono nella stessa lista zone Lombardia
+(ATM/AirPullman/Movibus/NET/STAV/Lombardy) come voci «fonti PDF/catalogo»;
+selezionandole si vedono subito PDF orari, catalogo o sito ufficiale.
+Nessun GTFS inventato.
