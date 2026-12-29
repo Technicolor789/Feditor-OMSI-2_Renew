@@ -24,6 +24,8 @@ class Operator:
     gtfs: str = ""        # download GTFS diretto ufficiale (verificato)
     catalog: str = ""     # pagina catalogo ufficiale che elenca il feed
     lines_hint: str = ""  # esempi linea noti, per la ricerca linea
+    pdf_complete: str = ""  # pagina ufficiale PDF orari completi/linee (verificata)
+    pdf_stop: str = ""      # pagina/tool ufficiale PDF singola palina/fermata (verificata)
     notes: str = ""
 
 LOMBARDIA = [
@@ -87,6 +89,35 @@ LOMBARDIA = [
  Operator("sal", "SAL Autoservizi (ora Arriva)", "Lombardia", "Bergamo-Lecco",
    site="https://www.sal-autoservizi.it/", notes="Verificare confluenza Arriva prima dell'uso storico."),
 ]
+
+# PDF orari Lombardia (idea Ovi 2026-12-29): completi per linea + singola
+# palina/fermata dove esiste davvero. Solo pagine ufficiali verificate;
+# vuoto = non verificato, non si inventa. PDF attuali != prova storica.
+PDF_SOURCES_LOMBARDIA = {
+ "star-mobility": ("https://starmobility.it/orari-autobus/", ""),
+ "autoguidovie-milano": ("https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425",
+   "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE"),
+ "autoguidovie-pavia": ("https://sim.110.prod.instant-system.com/it", ""),
+ "addabus": ("https://addabus.it/", ""),
+ "atm-milano": ("", ""),  # PDF fermata orari.atm.it verificati (es. 925), nessuna pagina indice verificata
+ "trenord": ("https://www.trenord.it/en/routes-and-timetables/",
+             "https://www.trenord.it/en/routes-and-timetables/"),
+ "net": ("https://www.nordesttrasporti.it/", ""),
+ "movibus": ("https://movibus.it/orari-autobus/", ""),
+ "stav": ("https://stavautolinee.it/orari-corse/", ""),
+ "asf-autolinee": ("https://www.asfautolinee.it/", ""),
+ "arriva-bergamo": ("https://bergamo.arriva.it/orari-e-percorsi/", ""),
+ "arriva-brescia": ("https://brescia.arriva.it/orari-e-percorsi/", ""),
+ "arriva-cremona": ("https://cremona.arriva.it/orari-e-percorsi/", ""),
+ "atb-bergamo": ("https://www.atb.bergamo.it/trasporti-pubblici/linee", ""),
+ "brescia-mobilita": ("https://www.bresciamobilita.it/", ""),
+ "apam-mantova": ("https://www.apam.it/it/orari-completi-linee", ""),
+ "linee-lecco": ("https://www.leccotrasporti.it/", ""),
+ "sal": ("https://www.sal-autoservizi.it/", ""),
+}
+for _op in LOMBARDIA:
+    if _op.id in PDF_SOURCES_LOMBARDIA:
+        _op.pdf_complete, _op.pdf_stop = PDF_SOURCES_LOMBARDIA[_op.id]
 
 TOSCANA = [
  Operator("autolinee-toscane", "Autolinee Toscane", "Toscana", "Regionale Toscana",

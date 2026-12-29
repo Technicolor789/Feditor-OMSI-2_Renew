@@ -117,3 +117,29 @@ PDF ufficiali starmobility.it dal 14/09/2026).
   2026-08-28/2027-06-08. È rielaborato: attribuzione BusOne e fonte
   originale, non presentarlo come GTFS ufficiale Arriva.
 - Origami/Aesys Arriva: non usato, vedi nota sopra.
+
+## PDF orari Lombardia: completi + palina (2026-12-29)
+
+Idea di Ovi: per la Lombardia usare i PDF degli orari divisi per
+palina e anche completi, così il lavoro viene meglio. Registro e UI
+hanno ora due pulsanti separati dove la fonte è verificata:
+«PDF orari completi» (pagina ufficiale orari/PDF per linea) e
+«PDF palina/fermata» (singola fermata, dove esiste davvero).
+
+- AGI Milano Sud-Est: completi sul sito ufficiale Milano Sud-Est;
+  palina singola con codice 3 lettere + 3 numeri via Real Time
+  tools.autoguidovie.it (lotto=SE) e sezione palina in finestra.
+  AGI Pavia: rete Instant System 110, nessuna palina separata
+  verificata.
+- STAR Mobility: pagina ufficiale orari autobus con PDF per linea
+  (es. z509). ATM: PDF fermata su orari.atm.it verificati (es.
+  linea 925), nessuna pagina indice PDF verificata: pulsante vuoto,
+  non inventato. Trenord: pagina ufficiale routes-and-timetables
+  con ricerca linea/stazione; nessun PDF quadro completo separato
+  verificato, endpoint interni non usati.
+- Arriva Bergamo/Brescia/Cremona, ASF, APAM (orari completi linee),
+  Linee Lecco, ATB Bergamo, Brescia Mobilità, NET, Movibus, STAV,
+  AddaBus, SAL: pagina ufficiale orari/PDF completi verificata;
+  palina singola non verificata, campo vuoto.
+- PDF attuali NON sono una prova storica: per un anno passato
+  servono PDF datati con periodo stampato che copre quell'anno.

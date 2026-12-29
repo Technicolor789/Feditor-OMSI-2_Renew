@@ -211,7 +211,7 @@ void draw_historical_create() {
             s.status = "Comando GTFS copiato: incollalo nel terminale, nella cartella Feditor.";
         }
         ImGui::SeparatorText("Operatori per regione");
-        ImGui::TextWrapped("Prima scegli la regione, poi carica gli operatori di quella regione. Solo siti ufficiali o cataloghi verificati: nessun endpoint inventato. Registro completo: tools/operator_registry.py");
+        ImGui::TextWrapped("Prima scegli la regione, poi carica gli operatori di quella regione. Lombardia: PDF orari completi per linea e PDF singola palina/fermata dove esiste davvero (AGI palina, Trenord stazione). Solo pagine ufficiali verificate: nessun endpoint inventato, PDF attuali non sono prova storica. Registro completo: tools/operator_registry.py");
         const char* regions[] = {"Lombardia", "Toscana", "Veneto", "Altre regioni (catalogo)"};
         ImGui::Combo("Regione", &s.region, regions, 4);
         ImGui::InputText("Cerca linea (es. z509)", s.line_search, sizeof(s.line_search));
@@ -226,35 +226,35 @@ void draw_historical_create() {
             if (ImGui::SmallButton("AllTransUA 14450 (da verificare)"))
                 open_url("https://www.alltransua.com/database/route/14450");
         }
-        struct RegOp { const char* name; const char* area; const char* site; const char* gtfs; };
+        struct RegOp { const char* name; const char* area; const char* site; const char* gtfs; const char* pdf_complete; const char* pdf_stop; };
         static const RegOp lombardia[] = {
-            {"STAR Mobility (z509)", "Milano sud-ovest/Lodi/Pavia", "https://starmobility.it/orari-autobus/", "https://agenziatpl.it/open-data/gtfs"},
-            {"Autoguidovie AGI Milano Sud-Est (Z)", "Milano sud-est", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425", "https://agenziatpl.it/open-data/gtfs"},
-            {"Autoguidovie AGI Pavia (110)", "Pavia", "https://sim.110.prod.instant-system.com/it", "https://agenziatpl.it/open-data/gtfs"},
-            {"AddaBus", "Lodi/Adda", "https://addabus.it/", ""},
-            {"ATM Milano", "Milano urbano", "", "https://agenziatpl.it/open-data/gtfs"},
-            {"Trenord (sito ufficiale + GTFS)", "Ferrovie Lombardia", "https://www.trenord.it/", "https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip"},
-            {"NET Nord Est Trasporti", "Milano nord-est/Monza", "https://www.nordesttrasporti.it/", "https://agenziatpl.it/open-data/gtfs"},
-            {"Air Pullman (CAL)", "Milano nord-ovest", "", "https://agenziatpl.it/open-data/gtfs"},
-            {"Movibus (Z6xx)", "Milano ovest", "https://movibus.it/orari-autobus/", "https://agenziatpl.it/open-data/gtfs"},
-            {"STAV Autolinee (z55x)", "Milano sud-ovest/Vigevano", "https://stavautolinee.it/orari-corse/", "https://agenziatpl.it/open-data/gtfs"},
-            {"STIE", "Milano ovest", "", "https://agenziatpl.it/open-data/gtfs"},
-            {"FORTI Autoservizi", "Lodi", "", "https://agenziatpl.it/open-data/gtfs"},
-            {"ASF Autolinee (C110/C140)", "Como/Lecco", "https://www.asfautolinee.it/", ""},
-            {"Arriva Bergamo (ex SAL/SAB)", "Bergamo/Lecco", "https://bergamo.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
-            {"Arriva Brescia", "Brescia", "https://brescia.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
-            {"Arriva Cremona", "Cremona", "https://cremona.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
-            {"Bergamo Trasporti / ATB", "Bergamo urbano", "https://www.atb.bergamo.it/", ""},
-            {"Brescia Trasporti / Brescia Mobilita", "Brescia urbano/metro", "https://www.bresciamobilita.it/", ""},
-            {"APAM Mantova", "Mantova", "https://www.apam.it/it/orari-completi-linee", ""},
-            {"Linee Lecco / Lecco Trasporti", "Lecco", "https://www.leccotrasporti.it/", ""},
-            {"SAL Autoservizi (ora Arriva)", "Bergamo-Lecco", "https://www.sal-autoservizi.it/", ""},
+            {"STAR Mobility (z509)", "Milano sud-ovest/Lodi/Pavia", "https://starmobility.it/orari-autobus/", "https://agenziatpl.it/open-data/gtfs", "https://starmobility.it/orari-autobus/", ""},
+            {"Autoguidovie AGI Milano Sud-Est (Z)", "Milano sud-est", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425", "https://agenziatpl.it/open-data/gtfs", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE"},
+            {"Autoguidovie AGI Pavia (110)", "Pavia", "https://sim.110.prod.instant-system.com/it", "https://agenziatpl.it/open-data/gtfs", "https://sim.110.prod.instant-system.com/it", ""},
+            {"AddaBus", "Lodi/Adda", "https://addabus.it/", "", "https://addabus.it/", ""},
+            {"ATM Milano", "Milano urbano", "", "https://agenziatpl.it/open-data/gtfs", "", ""},
+            {"Trenord (sito ufficiale + GTFS)", "Ferrovie Lombardia", "https://www.trenord.it/", "https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip", "https://www.trenord.it/en/routes-and-timetables/", "https://www.trenord.it/en/routes-and-timetables/"},
+            {"NET Nord Est Trasporti", "Milano nord-est/Monza", "https://www.nordesttrasporti.it/", "https://agenziatpl.it/open-data/gtfs", "https://www.nordesttrasporti.it/", ""},
+            {"Air Pullman (CAL)", "Milano nord-ovest", "", "https://agenziatpl.it/open-data/gtfs", "", ""},
+            {"Movibus (Z6xx)", "Milano ovest", "https://movibus.it/orari-autobus/", "https://agenziatpl.it/open-data/gtfs", "https://movibus.it/orari-autobus/", ""},
+            {"STAV Autolinee (z55x)", "Milano sud-ovest/Vigevano", "https://stavautolinee.it/orari-corse/", "https://agenziatpl.it/open-data/gtfs", "https://stavautolinee.it/orari-corse/", ""},
+            {"STIE", "Milano ovest", "", "https://agenziatpl.it/open-data/gtfs", "", ""},
+            {"FORTI Autoservizi", "Lodi", "", "https://agenziatpl.it/open-data/gtfs", "", ""},
+            {"ASF Autolinee (C110/C140)", "Como/Lecco", "https://www.asfautolinee.it/", "", "https://www.asfautolinee.it/", ""},
+            {"Arriva Bergamo (ex SAL/SAB)", "Bergamo/Lecco", "https://bergamo.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746", "https://bergamo.arriva.it/orari-e-percorsi/", ""},
+            {"Arriva Brescia", "Brescia", "https://brescia.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746", "https://brescia.arriva.it/orari-e-percorsi/", ""},
+            {"Arriva Cremona", "Cremona", "https://cremona.arriva.it/orari-e-percorsi/", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746", "https://cremona.arriva.it/orari-e-percorsi/", ""},
+            {"Bergamo Trasporti / ATB", "Bergamo urbano", "https://www.atb.bergamo.it/", "", "https://www.atb.bergamo.it/trasporti-pubblici/linee", ""},
+            {"Brescia Trasporti / Brescia Mobilita", "Brescia urbano/metro", "https://www.bresciamobilita.it/", "", "https://www.bresciamobilita.it/", ""},
+            {"APAM Mantova", "Mantova", "https://www.apam.it/it/orari-completi-linee", "", "https://www.apam.it/it/orari-completi-linee", ""},
+            {"Linee Lecco / Lecco Trasporti", "Lecco", "https://www.leccotrasporti.it/", "", "https://www.leccotrasporti.it/", ""},
+            {"SAL Autoservizi (ora Arriva)", "Bergamo-Lecco", "https://www.sal-autoservizi.it/", "", "https://www.sal-autoservizi.it/", ""},
         };
         static const RegOp toscana[] = {
-            {"Autolinee Toscane (97)", "Regionale Toscana", "https://sim.97.prod.instant-system.com/it", "https://regionetoscana.smartregion.toscana.it/mobility/artifacts/gtfs"},
+            {"Autolinee Toscane (97)", "Regionale Toscana", "https://sim.97.prod.instant-system.com/it", "https://regionetoscana.smartregion.toscana.it/mobility/artifacts/gtfs", "", ""},
         };
         static const RegOp veneto[] = {
-            {"Dolomiti Bus (orari ufficiali)", "Belluno/Cortina/Feltre/Cadore", "https://dolomitibus.it/it/l/orario-dolomiti/index", ""},
+            {"Dolomiti Bus (orari ufficiali)", "Belluno/Cortina/Feltre/Cadore", "https://dolomitibus.it/it/l/orario-dolomiti/index", "", "https://dolomitibus.it/it/l/orario-dolomiti/index", ""},
         };
         const RegOp* reg_ops = s.region == 0 ? lombardia : (s.region == 1 ? toscana : veneto);
         const int reg_count = s.region == 0 ? static_cast<int>(sizeof(lombardia) / sizeof(lombardia[0]))
@@ -280,6 +280,14 @@ void draw_historical_create() {
                 if (reg_ops[i].gtfs[0]) {
                     ImGui::SameLine();
                     if (ImGui::SmallButton("GTFS/Catalogo")) open_url(reg_ops[i].gtfs);
+                }
+                if (reg_ops[i].pdf_complete[0]) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("PDF orari completi")) open_url(reg_ops[i].pdf_complete);
+                }
+                if (reg_ops[i].pdf_stop[0]) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("PDF palina/fermata")) open_url(reg_ops[i].pdf_stop);
                 }
                 ImGui::PopID();
             }
