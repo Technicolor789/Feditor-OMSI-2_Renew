@@ -366,7 +366,7 @@ void set_made(const std::vector<EditSeg>& q, bool on) {
                 continue;
             }
             const auto at = s.seg_at.find(k);
-            if (at == s.seg_at.end()) continue;
+            if (at == s.seg_at.end() || !eff_ok(at->second.street, at->second.seg)) continue;
             ++n;
             if (on) {
                 if (!e.drop.erase(k) && !(f & kGen)) e.add.insert(k);
@@ -411,15 +411,16 @@ std::set<std::int64_t> target_ways() {
     std::set<std::int64_t> w;
     auto& s = ps();
     for (const auto& q : targets())
-        if (const auto it = s.seg_at.find(q); it != s.seg_at.end()) w.insert(s.pv->streets[it->second.street].way);
+        if (const auto it = s.seg_at.find(q); it != s.seg_at.end() && eff_ok(it->second.street, it->second.seg)) w.insert(s.pv->streets[it->second.street].way);
     return w;
 }
 
 V2d mid_of(const EditSeg& q) {
     const auto& s = ps();
     const auto it = s.seg_at.find(q);
-    if (it == s.seg_at.end()) return {1e12, 1e12};
+    if (it == s.seg_at.end() || !eff_ok(it->second.street, it->second.seg)) return {1e12, 1e12};
     const auto& st = s.pv->streets[it->second.street];
+    if (it->second.seg + 1 >= st.pts.size()) return {1e12, 1e12};
     return (st.pts[it->second.seg] + st.pts[it->second.seg + 1]) * 0.5;
 }
 
@@ -524,7 +525,9 @@ struct View {
 // points a..b on the screen, `off` metres to the right of their direction; what is under a pixel and a half is skipped
 void trace(const View& v, const std::vector<V2d>& p, std::size_t a, std::size_t b, double off, std::vector<ImVec2>& out) {
     out.clear();
+    if (p.size() < 2 || a >= p.size()) return; // Renew audit 1.44: never underflow on empty/short pts
     b = (std::min)(b, p.size() - 1);
+    if (a > b) return;
     for (std::size_t i = a; i <= b; ++i) {
         V2d q = p[i];
         if (off != 0) {
@@ -804,7 +807,7 @@ Hit pick(const View& v, V2d m) {
 void draw_segs(ImDrawList* dl, const View& v, const std::vector<EditSeg>& q, ImU32 c, float th, std::vector<ImVec2>& buf) {
     const auto& s = ps();
     for (const auto& k : q)
-        if (const auto it = s.seg_at.find(k); it != s.seg_at.end()) {
+        if (const auto it = s.seg_at.find(k); it != s.seg_at.end() && eff_ok(it->second.street, it->second.seg)) {
             trace(v, s.pv->streets[it->second.street].pts, it->second.seg, it->second.seg + 1, 0, buf);
             line_of(dl, buf, c, th);
         }
