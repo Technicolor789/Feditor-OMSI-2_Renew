@@ -2899,7 +2899,15 @@ bool Gen::run() {
 
     {
         std::error_code xec; // (before anything is downloaded)
-        if (fs::exists(map_dir, xec)) return fail(tr_lit("Ya existe un mapa con ese nombre de carpeta"));
+        if (fs::exists(map_dir, xec)) {
+            // An interrupted phased generation leaves its checkpoint: say so,
+            // instead of a bare "already exists" that hides the resume point.
+            std::ifstream ck(map_dir / ".feditor-checkpoint.json", std::ios::binary);
+            const std::string body{std::istreambuf_iterator<char>(ck), std::istreambuf_iterator<char>()};
+            if (body.find("\"complete\":false") != std::string::npos)
+                return fail(tr_lit("Ya existe esa carpeta con una generación a fases interrumpida (checkpoint .feditor-checkpoint.json): ábrela para ver hasta qué fase llegó, o usa otro nombre. No se sobrescribe nada."));
+            return fail(tr_lit("Ya existe un mapa con ese nombre de carpeta"));
+        }
     }
     if (!load_routes()) return fail(tr_lit("No se pudo bajar ningún recorrido con calles"));
     find_country();
@@ -3182,6 +3190,36 @@ bool Gen::run() {
     std::vector<map::EntryPoint> eps;
     std::mutex map_mu; // global.cfg, the entry points
     std::atomic<int> tiles_done{0};
+    // Real phases: a checkpoint file in the map folder, rewritten atomically
+    // every 100 tiles written. Before this, "fasi da 100 tile" was only
+    // arithmetic in the guard message and a log line: no checkpoint, no
+    // resume point, and a crash left no record of how far it got. The
+    // anti-crash limits are unchanged: phases record progress inside an
+    // allowed generation, they do not unlock a blocked one.
+    const int phase_total = static_cast<int>((tiles.size() + 99) / 100);
+    std::mutex checkpoint_mu;
+    const auto write_checkpoint = [&](int done_tiles, bool complete) {
+        if (part || aside || cross_only) return;
+        std::lock_guard<std::mutex> lk(checkpoint_mu);
+        std::error_code ec;
+        fs::create_directories(map_dir, ec);
+        const fs::path file = map_dir / ".feditor-checkpoint.json";
+        auto part_file = file;
+        part_file += ".part";
+        {
+            std::ofstream out(part_file, std::ios::binary);
+            out << "{\"tiles_total\":" << tiles.size() << ",\"tiles_done\":" << done_tiles
+                << ",\"phase_tiles\":100,\"phase_done\":" << (done_tiles + 99) / 100
+                << ",\"phases\":" << phase_total << ",\"complete\":" << (complete ? "true" : "false")
+                << ",\"resume\":\"last_saved_phase\"}\n";
+        }
+        fs::rename(part_file, file, ec);
+        if (ec) fs::remove(part_file, ec);
+        log::info("FEDITOR-RENEW checkpoint tiles=" + std::to_string(tiles.size()) + " tiles_done=" + std::to_string(done_tiles) +
+                  " phase_done=" + std::to_string((done_tiles + 99) / 100) + "/" + std::to_string(phase_total) +
+                  (complete ? " complete=1" : " resume=last_saved_phase"));
+    };
+    write_checkpoint(0, false);
     job.set(tr_lit("Generando los tiles"));
     // every processor on a tile of its own, in the route's order: the first ones are ready first
     parallel(static_cast<int>(tiles.size()), workers(), job, [&](int tn) {
@@ -3280,6 +3318,13 @@ bool Gen::run() {
             if (ti == 0 && !part && !aside) s.openable = true;
         });
         if (ti == 0) log::info("routegen: first tile " + std::to_string(secs()) + " s");
+        if (n % 100 == 0 || n == static_cast<int>(tiles.size())) {
+            write_checkpoint(n, n == static_cast<int>(tiles.size()));
+            char st[160];
+            std::snprintf(st, sizeof(st), tr_lit("Fase %d de %d: %d de %d tiles guardados (checkpoint)"), (n + 99) / 100, phase_total, n,
+                          static_cast<int>(tiles.size()));
+            job.set(st);
+        }
     });
     if (job.cancelled()) return false;
     place_strays(map_dir);

@@ -33,15 +33,15 @@ struct Verdict {
         v.message_it = "Area sicura: generazione in una fase.";
     } else if (tiles <= kWarnTiles) {
         v.level_it = "giallo";
-        v.message_it = "Area grande: generazione a fasi sul corridoio linea, salvataggio a ogni fase.";
+        v.message_it = "Area grande: generazione con checkpoint ogni 100 tile sul corridoio linea.";
     } else if (tiles <= kBlockTiles) {
         // Warn with phases up to 1600; only above 1600 is blocked.
         v.level_it = "rosso";
-        v.message_it = "Molti tile: generazione a fasi da 100 tile sul corridoio linea, salvataggio a ogni fase. Sopra 1600 tile viene bloccata.";
+        v.message_it = "Molti tile: generazione con checkpoint ogni 100 tile sul corridoio linea. Sopra 1600 tile viene bloccata: le fasi registrano il progresso, non sbloccano il blocco.";
     } else {
         v.allowed_single_shot = false;
         v.level_it = "rosso-bloccato";
-        v.message_it = "Bloccato anti-crash: migliaia di tile chiudono l'exe. Scegli una linea sola, buffer corridoio 600 m, fasi da 100 tile con log.";
+        v.message_it = "Bloccato anti-crash: migliaia di tile chiudono l'exe. Le fasi da 100 tile sono checkpoint dentro una generazione permessa, non sbloccano questo blocco. Scegli una linea sola o riduci il raggio.";
     }
     return v;
 }
@@ -90,10 +90,10 @@ struct Workload {
     if (block) {
         v.allowed_single_shot = false;
         v.level_it = "rosso-bloccato";
-        v.message_it = "Bloccato anti-crash: troppe strade/incroci anche con pochi tile. Scegli una linea sola o riduci il raggio, generazione a fasi da 100 tile.";
+        v.message_it = "Bloccato anti-crash: troppe strade/incroci anche con pochi tile. Le fasi da 100 tile sono checkpoint, non sbloccano questo blocco. Scegli una linea sola o riduci il raggio.";
     } else if (warn && v.allowed_single_shot) {
         v.level_it = "giallo";
-        v.message_it = "Molte strade/incroci: generazione a fasi da 100 tile sul corridoio linea, salvataggio a ogni fase.";
+        v.message_it = "Molte strade/incroci: generazione con checkpoint ogni 100 tile sul corridoio linea.";
     }
     return v;
 }
