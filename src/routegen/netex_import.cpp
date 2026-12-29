@@ -814,8 +814,9 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
         // JourneyPattern holds every stop of the itinerario (14). Taking
         // passing alone lost the intermediate real stops, so merge the
         // pattern segment between the first and last passing stop: that
-        // segment bound also keeps a real short working (a corsa starting
-        // or ending at Binasco) from being stretched to the full line.
+        // segment bound never stretches a journey past the stops its own
+        // passing times prove (Ovi 2026-12-30: 175 corse are whole-line,
+        // NS included; no Binasco-Pavia tronco starting at Binasco).
         // A timing point the journey does not pass is NS (no stop) and is
         // not re-added; boarding=alighting=false points are not stops.
         struct SeqStop { std::string ssp; int arr, dep; bool timed; };

@@ -3189,19 +3189,18 @@ std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& lin
                 // Renew (Ovi 2026-12-29, 176 Pavia-Binasco-Assago): a line's own
                 // list used to bypass this filter, so every shape became a
                 // "Percorso": near-identical 31/32/34 km ways and pieces of
-                // the whole line. Keep ways that really go somewhere new (a
-                // branch, or a stretch chaining on: fresh >= 0.7 below).
-                // But a tronco is not always invented: the official 175 PDF
-                // has corse really starting/ending at Binasco (and NS
-                // no-stop workings). A scheduled short working repeats:
-                // many trips, one terminus shared with the whole line, the
-                // other end an intermediate terminus, clearly shorter.
-                // That stays; a rare/one-off piece is a duplicate, not a
-                // percorso, and the final dedupe still removes same-ends
-                // near-identical ways however often they are run.
-                const bool real_short = o->n >= 4 && o->n * 4 >= most && o->size < kept[0].p->size * 0.85 &&
-                    (near_to(h.a, kept[0].a) != near_to(h.z, kept[0].z));
-                if ((h.fresh < 0.25 || fresh < 1000) && !real_short) return;
+                // the whole line. Keep only ways that really go somewhere new
+                // (a branch, or a stretch chaining on: fresh >= 0.7 below).
+                // Correction (Ovi, expert, 2026-12-30): Binasco-Pavia starting
+                // at Binasco does not exist in reality; re-reading the 175 PDF
+                // columns, they are whole-line corse, NS (no stop) included,
+                // not tronchi. So no frequent-tronco exception: repetition in
+                // a feed is not proof of a real intermediate terminus. A piece
+                // of the whole line (one end an intermediate stop, the rest
+                // already covered) is not a percorso of the line, however
+                // often the feed repeats it; only real line termini and ways
+                // going somewhere new stay.
+                if (h.fresh < 0.25 || fresh < 1000) return;
                 if (o->n < 2 && h.fresh < 0.7) return; // a one-off shape is not a percorso of the line
             }
             been.insert(mine.begin(), mine.end());

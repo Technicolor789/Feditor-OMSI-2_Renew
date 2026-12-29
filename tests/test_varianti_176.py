@@ -9,7 +9,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 osm = (ROOT/'src/routegen/osm_data.cpp').read_text()
 def test_no_bypass_for_own_list():
     assert 'if (!of && (h.fresh < 0.25' not in osm
-    assert 'if ((h.fresh < 0.25 || fresh < 1000) && !real_short) return;' in osm
+    assert 'if (h.fresh < 0.25 || fresh < 1000) return;' in osm
+    assert 'real_short' not in osm  # no frequent-tronco exception (Ovi 2026-12-30)
 def test_one_off_shape_not_a_percorso():
     assert 'o->n < 2 && h.fresh < 0.7' in osm
 def test_chain_stretches_kept():
