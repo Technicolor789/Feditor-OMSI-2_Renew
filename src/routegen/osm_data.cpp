@@ -1309,7 +1309,7 @@ struct Zip {
         int idx = -1;
         for (mz_uint i = 0; i < mz_zip_reader_get_num_files(&z); ++i) {
             char fn[512];
-            mz_zip_reader_get_filename(&z, i, fn, sizeof(fn));
+            if (!mz_zip_reader_get_filename(&z, i, fn, sizeof(fn))) continue; // overlong name: never match a truncated one
             const std::string s = lower(fn);
             if (s == name || (s.size() > std::strlen(name) && s.compare(s.size() - std::strlen(name) - 1, std::string::npos,
                                                                           std::string("/") + name) == 0))
@@ -1320,7 +1320,8 @@ struct Zip {
     std::string whole(const char* name, std::uint64_t most) { // a table as it is ("" over so many bytes packed)
         const int i = find(name);
         mz_zip_archive_file_stat st{};
-        if (i < 0 || !mz_zip_reader_file_stat(&z, static_cast<mz_uint>(i), &st) || st.m_comp_size > most) return {};
+        if (i < 0 || !mz_zip_reader_file_stat(&z, static_cast<mz_uint>(i), &st) || st.m_comp_size > most ||
+            st.m_uncomp_size > (std::max)(most * 32, 64ull << 20)) return {}; // zip-bomb guard
         std::size_t n = 0;
         void* m = mz_zip_reader_extract_to_heap(&z, static_cast<mz_uint>(i), &n, 0);
         std::string o;
@@ -1555,12 +1556,21 @@ bool https_url_ok(const std::string& u, std::string& err) {
         return false;
     }
     const std::string host = url_host(u);
-    const std::string bare = host.substr(0, host.find(':'));
-    const bool local = bare.empty() || bare == "localhost" || bare.rfind("127.", 0) == 0 || bare.rfind("10.", 0) == 0 ||
-                       bare.rfind("192.168.", 0) == 0 || bare == "::1" || bare.ends_with(".local") ||
-                       (bare.rfind("172.", 0) == 0 && bare.size() > 6 && std::isdigit(static_cast<unsigned char>(bare[4])) &&
-                        std::isdigit(static_cast<unsigned char>(bare[5])) && (bare[4] == '1' || bare[4] == '2' || bare[4] == '3'));
-    if (host.find('@') != std::string::npos || local || bare.find('.') == std::string::npos) {
+    const std::string bare = host.starts_with("[") ? host : host.substr(0, host.find(':'));
+    bool local = bare.empty() || bare == "localhost" || bare.ends_with(".local") || bare.find('%') != std::string::npos ||
+                 bare == "[::1]" || bare.starts_with("[fe8") || bare.starts_with("[fe9") || bare.starts_with("[fea") ||
+                 bare.starts_with("[feb") || bare.starts_with("[fc") || bare.starts_with("[fd") ||
+                 bare.find("::ffff:127.") != std::string::npos || bare.find("::ffff:10.") != std::string::npos ||
+                 bare.find("::ffff:192.168.") != std::string::npos;
+    { // numeric IPv4: private/reserved ranges are not public portals
+        int a = -1, b = -1, c = -1, d = -1, used = 0;
+        if (omsi::safe_crt::scan(bare.c_str(), "%d.%d.%d.%d%n", &a, &b, &c, &d, &used) == 4 &&
+            used == static_cast<int>(bare.size()) && a >= 0 && a <= 255 && b >= 0 && b <= 255 && c >= 0 && c <= 255 && d >= 0 && d <= 255)
+            local = local || a == 0 || a == 10 || a == 127 || (a == 100 && b >= 64 && b <= 127) ||
+                    (a == 169 && b == 254) || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) ||
+                    (a == 192 && b == 0) || (a == 198 && (b == 18 || b == 19)) || a >= 224;
+    }
+    if (host.find('@') != std::string::npos || local || (!bare.starts_with("[") && bare.find('.') == std::string::npos)) {
         err = "URL non accettato: niente credenziali nell'indirizzo e niente rete locale, solo portali pubblici https.";
         return false;
     }
@@ -1574,6 +1584,7 @@ std::string resolve_url(const std::string& base, std::string href) {
     href = trim_url(href);
     if (href.empty() || href[0] == '#' || lower(href).rfind("javascript:", 0) == 0 || lower(href).rfind("mailto:", 0) == 0) return {};
     if (lower(href).rfind("https://", 0) == 0) return href;
+    if (href.find("://") != std::string::npos) return {}; // http/other schemes: never silently rewrite
     if (href.rfind("//", 0) == 0) return "https:" + href;
     const std::string host = url_host(base);
     if (href[0] == '/') return "https://" + host + href;
@@ -1831,10 +1842,37 @@ fs::path imported_file(const std::string& url, const fs::path& cache, const char
     fs::create_directories(cache / "imported", ec);
     return cache / "imported" / (url_hash(url) + "_" + safe);
 }
+bool write_file_atomic(const fs::path& file, const char* data, std::size_t n) {
+    std::error_code ec;
+    if (file.has_parent_path()) fs::create_directories(file.parent_path(), ec);
+    fs::path part = file;
+    part += ".part";
+    {
+        std::ofstream f(part, std::ios::binary);
+        f.write(data, static_cast<std::streamsize>(n));
+        f.flush();
+        if (!f) { fs::remove(part, ec); return false; }
+    }
+    fs::rename(part, file, ec);
+    if (ec) {
+        std::error_code ec2;
+        fs::remove(file, ec2);
+        ec.clear();
+        fs::rename(part, file, ec);
+    }
+    return !ec;
+}
 bool download_limited(const std::string& url, const fs::path& file, std::uint64_t most,
                       const std::shared_ptr<std::atomic<std::uint64_t>>& progress, std::string& err) {
     std::error_code ec;
-    if (fs::exists(file, ec) && fs::file_size(file, ec) > 0 && fs::file_size(file, ec) <= most) return true; // cache
+    const bool have_cache = fs::exists(file, ec) && fs::file_size(file, ec) > 0 && fs::file_size(file, ec) <= most;
+    if (have_cache) {
+        // Fresh enough: use it. Older than a day: try to refresh (timetables
+        // change), but a failed refresh keeps the cached copy instead of
+        // leaving Ovi with nothing.
+        const auto when = fs::last_write_time(file, ec);
+        if (!ec && fs::file_time_type::clock::now() - when < std::chrono::hours(24)) return true;
+    }
     fs::path part = file;
     part += ".part";
     fs::remove(part, ec);
@@ -1846,16 +1884,24 @@ bool download_limited(const std::string& url, const fs::path& file, std::uint64_
     });
     if (too_big) {
         fs::remove(part, ec);
+        if (have_cache) return true; // stale cache beats nothing
         err = "File troppo grande (limite " + std::to_string(most >> 20) + " MB): non scaricato.";
         return false;
     }
-    if (r.status != 200 || !r.error.empty() || !fs::exists(part, ec) || fs::file_size(part, ec) == 0) {
+    if (r.status != 200 || !r.error.empty() || !fs::exists(part, ec) || fs::file_size(part, ec) == 0 ||
+        fs::file_size(part, ec) > most) {
         fs::remove(part, ec);
+        if (have_cache) return true;
         err = "Download non riuscito dal portale" + (r.error.empty() ? " (HTTP " + std::to_string(r.status) + ")." : ": " + r.error);
         return false;
     }
-    fs::remove(file, ec);
     fs::rename(part, file, ec);
+    if (ec) {
+        std::error_code ec2;
+        fs::remove(file, ec2);
+        ec.clear();
+        fs::rename(part, file, ec);
+    }
     if (ec) {
         err = "Non riesco a salvare il file nella cache di Feditor.";
         return false;
@@ -2019,8 +2065,12 @@ bool pdf_preview_fill(GtfsUrlPreview& out, const std::string& kind) {
         if (std::isdigit(static_cast<unsigned char>(text[i])) && std::isdigit(static_cast<unsigned char>(text[i + 1])) &&
             text[i + 2] == ':' && std::isdigit(static_cast<unsigned char>(text[i + 3])) &&
             std::isdigit(static_cast<unsigned char>(text[i + 4]))) {
+            const int hh = (text[i] - '0') * 10 + (text[i + 1] - '0');
+            const int mm = (text[i + 3] - '0') * 10 + (text[i + 4] - '0');
+            const bool bounded = (i == 0 || !std::isdigit(static_cast<unsigned char>(text[i - 1]))) &&
+                                 (i + 5 >= text.size() || !std::isdigit(static_cast<unsigned char>(text[i + 5])));
             const std::string t = text.substr(i, 5);
-            if (seen_times.insert(t).second) times.push_back(t);
+            if (bounded && hh <= 29 && mm <= 59 && seen_times.insert(t).second) times.push_back(t);
             i += 4;
         }
     }
@@ -2044,29 +2094,48 @@ bool pdf_preview_fill(GtfsUrlPreview& out, const std::string& kind) {
     }
     if (out.sample_routes.empty() && !codes.empty())
         out.sample_routes.push_back("Codici linea trovati: " + codes.front());
-    // sidecar .txt + .json next to the cached PDF: this is the PDF import
-    fs::path txt = out.file; txt += ".txt";
-    fs::path json = out.file; json += ".json";
-    {
-        std::ofstream f(txt, std::ios::binary);
-        f << "Fonte: " << out.source_url << "\nTipo: " << out.period << "\n\n" << text;
-    }
-    {
-        std::ofstream f(json, std::ios::binary);
-        f << "{\"source_url\":\"" << out.source_url << "\",\"kind\":\"" << kind << "\",\"line_codes\":[";
-        for (std::size_t i = 0; i < codes.size(); ++i) f << (i ? "," : "") << '"' << codes[i] << '"';
-        f << "],\"times\":[";
-        for (std::size_t i = 0; i < times.size() && i < 500; ++i) f << (i ? "," : "") << '"' << times[i] << '"';
-        f << "]}\n";
-    }
+    // Preview only: keep the payload, write the sidecar on import OK.
+    out.pdf_kind = kind;
+    out.pdf_text = text;
+    out.pdf_codes = codes;
+    out.pdf_times = times;
+    out.pdf_imported = false;
     out.notes = text.empty()
         ? "PDF scaricato in cache, ma testo non estraibile (forse scansione/immagine): sidecar vuoto, nessuna linea inventata."
         : "Testo PDF estratto dentro Feditor: " + std::to_string(codes.size()) + " codici linea, " +
-              std::to_string(times.size()) + " orari HH:MM trovati. Import = sidecar " + txt.filename().string() +
-              " + " + json.filename().string() + " in cache (un PDF non diventa GTFS da solo).";
+              std::to_string(times.size()) + " orari HH:MM trovati. Premi Importa per salvare il sidecar .txt/.json in cache (un PDF non diventa GTFS da solo).";
     return true;
 }
 
+std::string json_escape(const std::string& s) {
+    std::string o;
+    for (const unsigned char c : s) {
+        if (c == '"' || c == '\\') { o += '\\'; o += static_cast<char>(c); }
+        else if (c == '\n') o += "\\n";
+        else if (c == '\r') o += "\\r";
+        else if (c == '\t') o += "\\t";
+        else if (c < 0x20) { char b[8]; std::snprintf(b, sizeof(b), "\\u%04x", c); o += b; }
+        else o += static_cast<char>(c);
+    }
+    return o;
+}
+bool write_pdf_sidecar(GtfsUrlPreview& out, std::string& err) {
+    if (!out.is_pdf || out.file.empty()) { err = "Nessun PDF in anteprima da importare."; return false; }
+    fs::path txt = out.file; txt += ".txt";
+    fs::path json = out.file; json += ".json";
+    const std::string body = "Fonte: " + out.source_url + "\nTipo: " + out.period + "\n\n" + out.pdf_text;
+    std::string js = "{\"source_url\":\"" + json_escape(out.source_url) + "\",\"kind\":\"" + json_escape(out.pdf_kind) + "\",\"line_codes\":[";
+    for (std::size_t i = 0; i < out.pdf_codes.size(); ++i) js += (i ? "," : "") + std::string("\"") + json_escape(out.pdf_codes[i]) + "\"";
+    js += "],\"times\":[";
+    for (std::size_t i = 0; i < out.pdf_times.size() && i < 500; ++i) js += (i ? "," : "") + std::string("\"") + json_escape(out.pdf_times[i]) + "\"";
+    js += "]}\n";
+    if (!write_file_atomic(txt, body.data(), body.size()) || !write_file_atomic(json, js.data(), js.size())) {
+        err = "Non riesco a salvare il sidecar PDF nella cache di Feditor.";
+        return false;
+    }
+    out.pdf_imported = true;
+    return true;
+}
 bool preview_downloaded(GtfsUrlPreview& out, const std::string& url, const fs::path& cache,
                         const std::shared_ptr<std::atomic<std::uint64_t>>& progress) {
     const std::string kind = resource_kind(url, "");
@@ -2191,15 +2260,9 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
     if (zip_body || pdf_body) { // the portal URL itself serves the file (no .zip/.pdf in the address)
         out.file = imported_file(url, cache, pdf_body ? ".pdf" : ".zip");
         out.is_pdf = pdf_body;
-        std::error_code ec;
-        if (!fs::exists(out.file, ec) || fs::file_size(out.file, ec) != page.body.size()) {
-            fs::path part = out.file;
-            part += ".part";
-            std::ofstream f(part, std::ios::binary);
-            f.write(reinterpret_cast<const char*>(page.body.data()), static_cast<std::streamsize>(page.body.size()));
-            f.close();
-            fs::remove(out.file, ec);
-            fs::rename(part, out.file, ec);
+        if (!write_file_atomic(out.file, reinterpret_cast<const char*>(page.body.data()), page.body.size())) {
+            out.error = "Non riesco a salvare il file del portale nella cache di Feditor.";
+            return out;
         }
         out.bytes = page.body.size();
         if (pdf_body) pdf_preview_fill(out, "pdf_completi");
@@ -2213,14 +2276,10 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
                           (head.find("<?xml") != std::string::npos && lower(head).find("netex") != std::string::npos);
     if (gz_body || xml_body) { // the URL itself serves NeTEx (CCISS-style, no .xml in the address)
         const fs::path file = imported_file(url, cache, gz_body ? ".xml.gz" : ".xml");
-        std::error_code ec;
-        fs::path part = file;
-        part += ".part";
-        std::ofstream f(part, std::ios::binary);
-        f.write(reinterpret_cast<const char*>(page.body.data()), static_cast<std::streamsize>(page.body.size()));
-        f.close();
-        fs::remove(file, ec);
-        fs::rename(part, file, ec);
+        if (!write_file_atomic(file, reinterpret_cast<const char*>(page.body.data()), page.body.size())) {
+            out.error = "Non riesco a salvare il NeTEx del portale nella cache di Feditor.";
+            return out;
+        }
         out.bytes = page.body.size();
         preview_netex_downloaded(out, file, cache);
         return out;
@@ -2747,6 +2806,11 @@ GtfsUrlPreview preview_pdf_path(const fs::path& input, const fs::path& cache) {
     out.bytes = fs::file_size(out.file, ec);
     pdf_preview_fill(out, "pdf_completi");
     return out;
+}
+
+bool import_pdf_sidecar(GtfsUrlPreview& preview, std::string& err) {
+    err.clear();
+    return write_pdf_sidecar(preview, err);
 }
 
 std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& line, std::string& err) { return search_gtfs(zip, line, nullptr, err); }

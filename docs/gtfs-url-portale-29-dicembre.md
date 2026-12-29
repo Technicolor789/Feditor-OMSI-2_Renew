@@ -100,3 +100,36 @@ e periodi OperatingPeriod nel calendario, niente routes senza corse nel GTFS
 convertito, indice consapevole delle corse (niente fantasma, dedupe preferisce
 la route con corse), cache indice invalidata (feditor-lineas 4), ref con
 prefisso azienda accettato in anteprima.
+
+## Fix problemi audit (29/12/2026 sera, Ovi: trova problemi e fixa)
+
+- **NeTEx Pavia, causa residua**: la risoluzione per coda id confrontava la
+  versione (`IT:AGI:Line:175:1` -> coda `1`) con l'id locale dei ref senza
+  versione: gli id versionati potevano ancora sparire. Ora canon per segmenti
+  (via la versione numerica finale, chiavi id completo / Tipo:IdLocale /
+  IdLocale, ambiguità mai indovinata), indicizzato una volta invece di
+  scansione quadratica per corsa. Applicato anche a fermate/assegnazioni
+  Quay-StopPlace, pattern, punti, periodi.
+- Parser NeTEx: Quay annidato in StopPlace (e oggetti annidati in genere)
+  non dimentica più il genitore; commenti/CDATA e `>` in attributi quotati
+  non rompono i tag; entità numeriche (`&#232;`) decodificate; attributi
+  parsati davvero (niente match dentro valori altrui).
+- Gzip NeTEx: membro troncato = errore italiano, mai lettura a metà;
+  membri concatenati letti tutti. Orari/coordinate/DayOffset validati
+  (99:99, NaN e offset enormi non entrano nel GTFS convertito); fermate
+  usate senza coordinate conteggiate nelle note; solo fermate usate dalle
+  corse convertite in stops.txt (niente inutilizzate a 0,0 in anteprima).
+- Anteprima: cache download aggiornata dopo 24 ore con fallback alla copia
+  vecchia se il refresh fallisce (prima: mai aggiornata); scritture cache
+  atomiche e controllate; URL privati/riservati bloccati con range corretti
+  (172.16/12 ecc.); zip-bomb guard su whole().
+- PDF: sidecar scritto **solo** col pulsante Importa (OK mio), non in
+  anteprima; JSON con escape vero; orari validati (99:99 escluso); errore
+  italiano se il salvataggio fallisce, pulsante disabilitato dopo import.
+- UX: anteprima non più duplicata sotto il pannello zona; campi URL 4096
+  con errore chiaro invece di troncamento silenzioso; risorse disabilitate
+  durante la lettura.
+- Indice: trips.txt fino a 64 MB packed (linee fantasma non tornano su
+  file regionali grandi); cache indice con tutti i campi appiattiti
+  (tab/newline nei nomi non la corrompono); directory zip remoto con
+  controlli di bounds.

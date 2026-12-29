@@ -15,10 +15,11 @@ OSM = (ROOT / "src/routegen/osm_data.cpp").read_text()
 
 
 def test_netex_refs_resolved_by_tail():
-    assert "tail_of" in NETEX and "canon(line_ids, j.line)" in NETEX
-    assert "canon(pattern_ids, j.pattern)" in NETEX
-    assert "point_ssp_tail" in NETEX
-    assert "canon(service_ids, j.day_type)" in NETEX
+    # segment canon (version stripped), supersedes tail-only matching
+    assert "make_canon" in NETEX and "canon_line(j.line)" in NETEX
+    assert "canon_pattern(j.pattern)" in NETEX
+    assert "canon_point(ssp)" in NETEX
+    assert "canon_service(j.day_type)" in NETEX
 
 
 def test_no_phantom_routes_without_trips():

@@ -74,8 +74,9 @@ struct FarZip {
             i.packed = le(d, p + 20, 4), i.size = le(d, p + 24, 4), i.at = le(d, p + 42, 4);
             const std::size_t name_n = static_cast<std::size_t>(le(d, p + 28, 2)), extra_n = static_cast<std::size_t>(le(d, p + 30, 2)),
                               note_n = static_cast<std::size_t>(le(d, p + 32, 2));
-            std::string name = lower(d.substr(p + 46, name_n));
             const std::size_t end = p + 46 + name_n + extra_n;
+            if (end < p || end + note_n < end || end + note_n > d.size()) break; // truncated directory: stop, never substr past it
+            std::string name = lower(d.substr(p + 46, name_n));
             for (std::size_t q = p + 46 + name_n; q + 4 <= end; q += 4 + static_cast<std::size_t>(le(d, q + 2, 2))) {
                 if (le(d, q, 2) != 1) continue;
                 std::size_t y = q + 4;
@@ -90,7 +91,8 @@ struct FarZip {
     }
     std::string unpack(const std::string& name, std::uint64_t most) { // "": not there, over `most` bytes packed, or no answer
         const auto it = items.find(name);
-        if (it == items.end() || it->second.packed > most || it->second.size > (400ull << 20) || it->second.size > it->second.packed * 1032 + 1024) return {};
+        if (it == items.end() || it->second.packed > most || it->second.size > (400ull << 20) ||
+            (it->second.packed <= (400ull << 20) && it->second.size > it->second.packed * 1032 + 1024)) return {};
         const Item& i = it->second;
         std::string b = bytes(i.at, 30 + i.packed + 600); // (its header there says how long it is itself)
         if (b.size() < 30 || b.compare(0, 4, "PK\x03\x04", 4) != 0) return {};
@@ -215,7 +217,7 @@ bool lines_out_of(const std::function<std::string(const char*, std::uint64_t)>& 
     // nor be listed at all when trips.txt was fully readable (phantom line:
     // preview then says it is no longer in its company's file).
     std::set<std::string> with_trips;
-    const std::string trips_text = get("trips.txt", 16ull << 20);
+    const std::string trips_text = get("trips.txt", 64ull << 20); // regional trips.txt packed can pass 16 MB: phantom lines must not return
     const bool trips_known = !trips_text.empty();
     if (trips_known) rows_of(trips_text, {"route_id"}, [&](const auto& r) { with_trips.insert(r[0]); });
     std::stable_sort(v.begin(), v.end(), [&](const auto& a, const auto& b) {
@@ -429,18 +431,19 @@ std::vector<FinderState::File> load_index(const fs::path& cache, const std::stri
             b = (std::min)(l.find('\t', a), l.size());
             c.push_back(l.substr(a, b - a));
         }
-        if (c[0] == "F" && c.size() >= 11) {
+        if (!c.empty() && c[0] == "F" && c.size() >= 11) {
             auto f = std::make_shared<Feed>();
             f->id = c[1], f->provider = c[2], f->place = c[3], f->url = c[4], f->page = c[5], f->license = c[6], f->old = c[7] == "1";
             FinderState::File x;
             x.size = std::strtoull(c[8].c_str(), nullptr, 10);
             x.day = std::atoi(c[9].c_str());
             x.state = std::atoi(c[10].c_str());
+            if (x.state < kWaiting || x.state > kNothing) x.state = kWaiting;
             x.feed = std::move(f);
             lines = nullptr;
             if (x.state == kRead) x.lines = lines = std::make_shared<std::vector<Entry>>();
             out.push_back(std::move(x));
-        } else if (c[0] == "L" && c.size() >= 5 && lines) {
+        } else if (!c.empty() && c[0] == "L" && c.size() >= 5 && lines && !out.empty() && out.back().feed) {
             Entry x;
             x.l = {c[1], c[2], c[3], c[4]};
             if (c.size() >= 7) x.l.route_id = c[5], x.l.agency_id = c[6];
@@ -477,10 +480,12 @@ void save_index(FinderState& s, const std::string& cc) {
             const Feed& f = *x.feed;
             const int state = x.lines ? static_cast<int>(kRead) : x.state; // (one that did not answer today keeps what it said before)
             if (state != kRead && state != kNothing) continue;
-            out << "F\t" << f.id << '\t' << flat(f.provider) << '\t' << flat(f.place) << '\t' << flat(f.url) << '\t' << flat(f.page) << '\t' << flat(f.license) << '\t' << (f.old ? 1 : 0)
+            out << "F\t" << flat(f.id) << '\t' << flat(f.provider) << '\t' << flat(f.place) << '\t' << flat(f.url) << '\t' << flat(f.page) << '\t' << flat(f.license) << '\t' << (f.old ? 1 : 0)
                 << '\t' << x.size << '\t' << x.day << '\t' << state << '\n';
             if (x.lines)
-                for (const auto& e : *x.lines) out << "L\t" << e.l.ref << '\t' << e.l.name << '\t' << e.l.op << '\t' << e.l.zone << '\t' << flat(e.l.route_id) << '\t' << flat(e.l.agency_id) << '\n';
+                for (const auto& e : *x.lines)
+                    out << "L\t" << flat(e.l.ref) << '\t' << flat(e.l.name) << '\t' << flat(e.l.op) << '\t' << flat(e.l.zone)
+                        << '\t' << flat(e.l.route_id) << '\t' << flat(e.l.agency_id) << '\n'; // tabs/newlines in names must not corrupt the cache
         }
         if (!out.flush()) return; // (a full disk is only told of here)
     }

@@ -5,6 +5,8 @@
 #include "../../third_party/miniz/miniz.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -36,14 +38,46 @@ std::string local_name(const std::string& q) {
     return c == std::string::npos ? q : q.substr(c + 1);
 }
 std::string decode_entities(std::string s) {
+    // Numeric references first (&#232; / &#xE8; are common in Italian names),
+    // then the named ones. Invalid/out-of-range references are left as-is.
+    for (std::size_t p = 0; (p = s.find("&#", p)) != std::string::npos;) {
+        const auto semi = s.find(';', p + 2);
+        if (semi == std::string::npos || semi - p > 12) break;
+        const std::string body = s.substr(p + 2, semi - p - 2);
+        char* end = nullptr;
+        const long cp = std::strtol(body.c_str(), &end, (!body.empty() && (body[0] == 'x' || body[0] == 'X')) ? 16 : 10);
+        if (!end || *end || cp <= 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) { p = semi + 1; continue; }
+        std::string u;
+        if (cp < 0x80) u += static_cast<char>(cp);
+        else if (cp < 0x800) { u += static_cast<char>(0xC0 | (cp >> 6)); u += static_cast<char>(0x80 | (cp & 0x3F)); }
+        else if (cp < 0x10000) { u += static_cast<char>(0xE0 | (cp >> 12)); u += static_cast<char>(0x80 | ((cp >> 6) & 0x3F)); u += static_cast<char>(0x80 | (cp & 0x3F)); }
+        else { u += static_cast<char>(0xF0 | (cp >> 18)); u += static_cast<char>(0x80 | ((cp >> 12) & 0x3F)); u += static_cast<char>(0x80 | ((cp >> 6) & 0x3F)); u += static_cast<char>(0x80 | (cp & 0x3F)); }
+        s.replace(p, semi - p + 1, u);
+        p += u.size();
+    }
     for (const auto& [a, b] : {std::pair{"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&apos;", "'"}})
         for (std::size_t p = 0; (p = s.find(a, p)) != std::string::npos;) s.replace(p, std::strlen(a), b);
     return s;
 }
-int time_seconds(const std::string& t) { // "HH:MM:SS" (may pass midnight) -> seconds, -1 unknown
-    int h = 0, m = 0, s = 0;
-    if (omsi::safe_crt::scan(t.c_str(), "%d:%d:%d", &h, &m, &s) < 2) return -1;
+int time_seconds(const std::string& t) { // "HH:MM:SS" (may pass midnight) -> seconds, -1 unknown/invalid
+    int h = 0, m = 0, s = 0, used = 0;
+    if (omsi::safe_crt::scan(t.c_str(), "%d:%d:%d%n", &h, &m, &s, &used) < 2) return -1;
+    if (trim(t.substr(static_cast<std::size_t>(used))).size() > 0) return -1; // trailing junk is not a time
+    if (h < 0 || h > 48 || m < 0 || m > 59 || s < 0 || s > 59) return -1;
     return h * 3600 + m * 60 + s;
+}
+int day_offset_seconds(const std::string& t) { // NeTEx DayOffset: whole days, never atoi overflow
+    char* end = nullptr;
+    const long d = std::strtol(t.c_str(), &end, 10);
+    if (!end || trim(end).size() > 0 || d < 0 || d > 2) return 0;
+    return static_cast<int>(d) * 86400;
+}
+bool coord_of(const std::string& t, double least, double most, double& out) {
+    char* end = nullptr;
+    const double v = std::strtod(t.c_str(), &end);
+    if (!end || trim(end).size() > 0 || !std::isfinite(v) || v < least || v > most) return false;
+    out = v;
+    return true;
 }
 std::string gtfs_time(int sec) {
     if (sec < 0) sec = 0;
@@ -70,7 +104,7 @@ std::string csv_cell(const std::string& s) {
 
 struct Operator { std::string id, name; };
 struct Line { std::string id, code, name, op, mode; };
-struct Stop { std::string id, name; double lat = 0, lon = 0; bool has_xy = false; };
+struct Stop { std::string id, name; double lat = 0, lon = 0; bool has_xy = false, has_lat = false, has_lon = false; };
 struct PatternPoint { std::string id, ssp; int order = 0; };
 struct Pattern { std::string id, line, route; std::vector<PatternPoint> points; };
 struct Passing { std::string point; int arr = -1, dep = -1, order = 0, day_offset = 0; };
@@ -108,20 +142,47 @@ struct Parser {
     // current objects (index into model vectors, -1 none)
     int op = -1, line = -1, pattern = -1, journey = -1, day_type = -1, period = -1;
     std::string stop_id, place_id; // current ScheduledStopPoint / StopPlace|Quay
+    // Nested objects are real NeTEx (Quay inside StopPlace, Line inside a
+    // frame with an Operator): remember the parent instead of forgetting it
+    // when the child closes, or names/coordinates land on the wrong object.
+    std::vector<int> op_stack, line_stack, pattern_stack, journey_stack, day_type_stack, period_stack, assignment_stack;
+    std::vector<std::string> stop_stack, place_stack, route_stack;
     std::string assign_ssp, assign_place;
     std::string text;
     std::size_t passing_total = 0;
     bool too_big = false;
 
     static std::string attr(const std::string& tag, const char* name) {
-        const std::string key = std::string(" ") + name + "=";
-        std::size_t p = tag.find(key);
+        // Parse attributes properly: a substring search for " ref=" also
+        // matches inside another attribute's value and misses ref = "...".
+        std::size_t p = tag.find_first_of(" \t\r\n");
         if (p == std::string::npos) return {};
-        p += key.size();
-        if (p >= tag.size() || (tag[p] != '"' && tag[p] != '\'')) return {};
-        const char q = tag[p++];
-        const auto e = tag.find(q, p);
-        return e == std::string::npos ? std::string() : decode_entities(tag.substr(p, e - p));
+        while (p < tag.size()) {
+            while (p < tag.size() && (tag[p] == ' ' || tag[p] == '\t' || tag[p] == '\r' || tag[p] == '\n')) ++p;
+            if (p >= tag.size() || tag[p] == '/') break;
+            const std::size_t name_begin = p;
+            while (p < tag.size() && tag[p] != '=' && tag[p] != ' ' && tag[p] != '\t' && tag[p] != '/') ++p;
+            const std::string key = tag.substr(name_begin, p - name_begin);
+            while (p < tag.size() && (tag[p] == ' ' || tag[p] == '\t')) ++p;
+            std::string value;
+            if (p < tag.size() && tag[p] == '=') {
+                ++p;
+                while (p < tag.size() && (tag[p] == ' ' || tag[p] == '\t')) ++p;
+                if (p < tag.size() && (tag[p] == '"' || tag[p] == '\'')) {
+                    const char q = tag[p++];
+                    const auto e = tag.find(q, p);
+                    if (e == std::string::npos) return {};
+                    value = tag.substr(p, e - p);
+                    p = e + 1;
+                } else {
+                    const std::size_t vb = p;
+                    while (p < tag.size() && tag[p] != ' ' && tag[p] != '\t' && tag[p] != '/') ++p;
+                    value = tag.substr(vb, p - vb);
+                }
+            }
+            if (key == name) return decode_entities(value);
+        }
+        return {};
     }
     bool in(const char* name) const {
         return std::find(stack.begin(), stack.end(), name) != stack.end();
@@ -138,7 +199,28 @@ struct Parser {
                 return;
             }
             if (lt > at) text.append(buf, at, lt - at);
-            const auto gt = buf.find('>', lt);
+            // Comments and CDATA may contain '>' and whole tags: they are not markup.
+            if (buf.compare(lt, 4, "<!--") == 0) {
+                const auto e = buf.find("-->", lt + 4);
+                if (e == std::string::npos) { buf.erase(0, lt); if (buf.size() > (1u << 20)) { too_big = true; buf.clear(); } return; }
+                at = e + 3;
+                continue;
+            }
+            if (buf.compare(lt, 9, "<![CDATA[") == 0) {
+                const auto e = buf.find("]]>", lt + 9);
+                if (e == std::string::npos) { buf.erase(0, lt); if (buf.size() > (1u << 20)) { too_big = true; buf.clear(); } return; }
+                text.append(buf, lt + 9, e - lt - 9);
+                at = e + 3;
+                continue;
+            }
+            // A '>' inside a quoted attribute value does not end the tag.
+            std::size_t gt = std::string::npos;
+            char quote = 0;
+            for (std::size_t i = lt + 1; i < buf.size(); ++i) {
+                if (quote) { if (buf[i] == quote) quote = 0; }
+                else if (buf[i] == '"' || buf[i] == '\'') quote = buf[i];
+                else if (buf[i] == '>') { gt = i; break; }
+            }
             if (gt == std::string::npos) {
                 buf.erase(0, lt);
                 if (buf.size() > (1u << 20)) { too_big = true; buf.clear(); }
@@ -176,27 +258,34 @@ struct Parser {
         const std::string id = attr(body, "id"), ref = attr(body, "ref");
         const int order = std::atoi(attr(body, "order").c_str());
         if (name == "Operator" || name == "Authority") {
+            op_stack.push_back(op);
             m.operators.push_back({id, {}});
             op = static_cast<int>(m.operators.size()) - 1;
         } else if (name == "Line") {
+            line_stack.push_back(line);
             m.lines.push_back({id, {}, {}, {}, {}});
             line = static_cast<int>(m.lines.size()) - 1;
         } else if (name == "Route") {
+            route_stack.push_back(route_id_);
             route_id_ = id;
         } else if (name == "JourneyPattern" || name == "ServiceJourneyPattern") {
+            pattern_stack.push_back(pattern);
             m.patterns.push_back({id, {}, {}, {}});
             pattern = static_cast<int>(m.patterns.size()) - 1;
         } else if (name == "StopPointInJourneyPattern" && pattern >= 0) {
             m.patterns[pattern].points.push_back({id, {}, order});
         } else if (name == "ScheduledStopPoint") {
+            stop_stack.push_back(stop_id);
             stop_id = id;
             m.stops.try_emplace(id, Stop{id, {}, 0, 0, false});
         } else if (name == "StopPlace" || name == "Quay") {
+            place_stack.push_back(place_id);
             place_id = id;
             m.places.try_emplace(id, Stop{id, {}, 0, 0, false});
         } else if (name == "PassengerStopAssignment" || name == "StopAssignment") {
             assign_ssp.clear(); assign_place.clear();
         } else if (name == "ServiceJourney" || name == "VehicleJourney" || name == "DatedVehicleJourney") {
+            journey_stack.push_back(journey);
             if (m.journeys.size() < kMaxJourneys) {
                 m.journeys.push_back({id, {}, {}, {}, {}, {}, -1, {}});
                 journey = static_cast<int>(m.journeys.size()) - 1;
@@ -205,12 +294,15 @@ struct Parser {
             m.journeys[journey].passing.push_back({{}, -1, -1, order, 0});
             ++passing_total;
         } else if (name == "DayType") {
+            day_type_stack.push_back(day_type);
             m.day_types.push_back(DayType{id, {}, {}, false});
             day_type = static_cast<int>(m.day_types.size()) - 1;
         } else if (name == "OperatingPeriod" || name == "UicOperatingPeriod") {
+            period_stack.push_back(period);
             m.periods.push_back({id, {}, {}});
             period = static_cast<int>(m.periods.size()) - 1;
         } else if (name == "DayTypeAssignment") {
+            assignment_stack.push_back(assignment_);
             m.assignments.push_back({});
             assignment_ = static_cast<int>(m.assignments.size()) - 1;
         }
@@ -260,9 +352,9 @@ struct Parser {
                 if (!stop_id.empty() && in("ScheduledStopPoint")) s = &m.stops[stop_id];
                 else if (!place_id.empty() && (in("StopPlace") || in("Quay"))) s = &m.places[place_id];
                 if (s) {
-                    if (name == "Latitude") s->lat = std::strtod(value.c_str(), nullptr);
-                    else s->lon = std::strtod(value.c_str(), nullptr);
-                    s->has_xy = s->lat != 0 && s->lon != 0;
+                    if (name == "Latitude") s->has_lat = coord_of(value, -90, 90, s->lat);
+                    else s->has_lon = coord_of(value, -180, 180, s->lon);
+                    s->has_xy = s->has_lat && s->has_lon;
                 }
             } else if (name == "DepartureTime" && journey >= 0) {
                 if (in("TimetabledPassingTime") && !m.journeys[journey].passing.empty())
@@ -275,7 +367,7 @@ struct Parser {
                      !m.journeys[journey].passing.empty()) {
                 // DayOffset may come before Arrival/DepartureTime in the XML:
                 // store it and apply at conversion, never lose it.
-                m.journeys[journey].passing.back().day_offset = std::atoi(value.c_str()) * 86400;
+                m.journeys[journey].passing.back().day_offset = day_offset_seconds(value);
             } else if (name == "DaysOfWeek" && day_type >= 0) {
                 auto& d = m.day_types[day_type];
                 const std::string v = lower_of(value);
@@ -287,28 +379,32 @@ struct Parser {
                     for (int i = 0; i < 5; ++i) d.days[i] = true;
                 d.known = true;
             } else if (name == "FromDate" || name == "FromDateTime") {
-                if (period >= 0 && in("OperatingPeriod")) m.periods[period].from = ymd(value);
+                if (period >= 0 && (in("OperatingPeriod") || in("UicOperatingPeriod"))) m.periods[period].from = ymd(value);
                 else if (m.valid_from.empty() || ymd(value) < m.valid_from) m.valid_from = ymd(value);
             } else if (name == "ToDate" || name == "ToDateTime") {
-                if (period >= 0 && in("OperatingPeriod")) m.periods[period].to = ymd(value);
+                if (period >= 0 && (in("OperatingPeriod") || in("UicOperatingPeriod"))) m.periods[period].to = ymd(value);
                 else if (ymd(value) > m.valid_to) m.valid_to = ymd(value);
             } else if (name == "Date" && assignment_ >= 0 && in("DayTypeAssignment"))
                 m.assignments[assignment_].date = ymd(value);
             else if (name == "IsAvailable" && assignment_ >= 0)
                 m.assignments[assignment_].available = lower_of(value) != "false" && value != "0";
         }
-        if (name == "Operator" || name == "Authority") op = -1;
-        else if (name == "Line") line = -1;
-        else if (name == "Route") route_id_.clear();
-        else if (name == "JourneyPattern" || name == "ServiceJourneyPattern") pattern = -1;
-        else if (name == "ScheduledStopPoint") stop_id.clear();
-        else if (name == "StopPlace" || name == "Quay") place_id.clear();
+        const auto restore = [](auto& stack, auto& current, auto fallback) {
+            current = stack.empty() ? fallback : stack.back();
+            if (!stack.empty()) stack.pop_back();
+        };
+        if (name == "Operator" || name == "Authority") restore(op_stack, op, -1);
+        else if (name == "Line") restore(line_stack, line, -1);
+        else if (name == "Route") restore(route_stack, route_id_, std::string{});
+        else if (name == "JourneyPattern" || name == "ServiceJourneyPattern") restore(pattern_stack, pattern, -1);
+        else if (name == "ScheduledStopPoint") restore(stop_stack, stop_id, std::string{});
+        else if (name == "StopPlace" || name == "Quay") restore(place_stack, place_id, std::string{});
         else if (name == "PassengerStopAssignment" || name == "StopAssignment") {
             if (!assign_ssp.empty() && !assign_place.empty()) m.assign[assign_ssp] = assign_place;
-        } else if (name == "ServiceJourney" || name == "VehicleJourney" || name == "DatedVehicleJourney") journey = -1;
-        else if (name == "DayType") day_type = -1;
-        else if (name == "OperatingPeriod" || name == "UicOperatingPeriod") period = -1;
-        else if (name == "DayTypeAssignment") assignment_ = -1;
+        } else if (name == "ServiceJourney" || name == "VehicleJourney" || name == "DatedVehicleJourney") restore(journey_stack, journey, -1);
+        else if (name == "DayType") restore(day_type_stack, day_type, -1);
+        else if (name == "OperatingPeriod" || name == "UicOperatingPeriod") restore(period_stack, period, -1);
+        else if (name == "DayTypeAssignment") restore(assignment_stack, assignment_, -1);
     }
 };
 
@@ -331,54 +427,76 @@ bool read_netex(const fs::path& input, Parser& parser, std::uint64_t& xml_bytes,
         }
         return true;
     }
-    // gzip header, then raw deflate through miniz
-    std::string head(10, 0);
-    in.read(head.data(), 10);
-    if (!in || static_cast<unsigned char>(head[0]) != 0x1f || static_cast<unsigned char>(head[1]) != 0x8b) {
-        err = "File .gz NeTEx non valido (intestazione gzip mancante).";
-        return false;
-    }
-    const unsigned flg = static_cast<unsigned char>(head[3]);
-    if (flg & 0x04) { // FEXTRA
-        char x[2]{}; in.read(x, 2);
-        const int len = static_cast<unsigned char>(x[0]) | (static_cast<unsigned char>(x[1]) << 8);
-        in.seekg(len, std::ios::cur);
-    }
-    if (flg & 0x08) { char c; while (in.get(c) && c) {} } // FNAME
-    if (flg & 0x10) { char c; while (in.get(c) && c) {} } // FCOMMENT
-    if (flg & 0x02) in.seekg(2, std::ios::cur);           // FHCRC
-    mz_stream zs{};
-    if (mz_inflateInit2(&zs, -MZ_DEFAULT_WINDOW_BITS) != MZ_OK) {
-        err = "Non riesco ad aprire il NeTEx compresso (.gz).";
-        return false;
-    }
-    std::vector<char> out(1 << 20);
-    int status = MZ_OK;
-    while (status == MZ_OK) {
-        if (zs.avail_in == 0) {
-            in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-            zs.next_in = reinterpret_cast<const unsigned char*>(chunk.data());
-            zs.avail_in = static_cast<unsigned int>(in.gcount());
-            if (zs.avail_in == 0) break;
-        }
-        zs.next_out = reinterpret_cast<unsigned char*>(out.data());
-        zs.avail_out = static_cast<unsigned int>(out.size());
-        status = mz_inflate(&zs, MZ_NO_FLUSH);
-        const std::size_t produced = out.size() - zs.avail_out;
-        xml_bytes += produced;
-        if (xml_bytes > kMaxXml) {
-            mz_inflateEnd(&zs);
-            err = "File NeTEx troppo grande da leggere (oltre 2 GB di XML decompresso).";
+    // gzip member(s), then raw deflate through miniz. A truncated member is
+    // an error, never a silently half-read timetable; concatenated members
+    // (some exporters) are all read.
+    while (true) {
+        std::string head(10, 0);
+        in.read(head.data(), 10);
+        if (!in || static_cast<unsigned char>(head[0]) != 0x1f || static_cast<unsigned char>(head[1]) != 0x8b) {
+            err = "File .gz NeTEx non valido (intestazione gzip mancante).";
             return false;
         }
-        if (produced) parser.feed(out.data(), produced);
+        const unsigned flg = static_cast<unsigned char>(head[3]);
+        if (flg & 0x04) { // FEXTRA
+            char x[2]{}; in.read(x, 2);
+            const int len = static_cast<unsigned char>(x[0]) | (static_cast<unsigned char>(x[1]) << 8);
+            in.seekg(len, std::ios::cur);
+        }
+        if (flg & 0x08) { char c; while (in.get(c) && c) {} } // FNAME
+        if (flg & 0x10) { char c; while (in.get(c) && c) {} } // FCOMMENT
+        if (flg & 0x02) in.seekg(2, std::ios::cur);           // FHCRC
+        if (!in) { err = "File .gz NeTEx troncato nell'intestazione gzip."; return false; }
+        mz_stream zs{};
+        if (mz_inflateInit2(&zs, -MZ_DEFAULT_WINDOW_BITS) != MZ_OK) {
+            err = "Non riesco ad aprire il NeTEx compresso (.gz).";
+            return false;
+        }
+        std::vector<char> out(1 << 20);
+        int status = MZ_OK;
+        while (status == MZ_OK) {
+            if (zs.avail_in == 0) {
+                in.clear();
+                in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+                zs.next_in = reinterpret_cast<const unsigned char*>(chunk.data());
+                zs.avail_in = static_cast<unsigned int>(in.gcount());
+                if (zs.avail_in == 0) break;
+            }
+            zs.next_out = reinterpret_cast<unsigned char*>(out.data());
+            zs.avail_out = static_cast<unsigned int>(out.size());
+            status = mz_inflate(&zs, MZ_NO_FLUSH);
+            const std::size_t produced = out.size() - zs.avail_out;
+            xml_bytes += produced;
+            if (xml_bytes > kMaxXml) {
+                mz_inflateEnd(&zs);
+                err = "File NeTEx troppo grande da leggere (oltre 2 GB di XML decompresso).";
+                return false;
+            }
+            if (produced) parser.feed(out.data(), produced);
+        }
+        const unsigned leftover = zs.avail_in;
+        mz_inflateEnd(&zs);
+        if (status != MZ_STREAM_END) {
+            err = "File .gz NeTEx corrotto o troncato: decompressione non riuscita.";
+            return false;
+        }
+        // Rewind to just after the deflate stream, skip CRC32+ISIZE trailer,
+        // then either EOF (done) or the next gzip member.
+        in.clear();
+        in.seekg(-static_cast<std::streamoff>(leftover), std::ios::cur);
+        in.seekg(8, std::ios::cur);
+        char magic2[2]{};
+        in.read(magic2, 2);
+        if (in.gcount() == 0) return true;
+        if (in.gcount() != 2 || static_cast<unsigned char>(magic2[0]) != 0x1f ||
+            static_cast<unsigned char>(magic2[1]) != 0x8b) {
+            err = "File .gz NeTEx con dati extra dopo la fine: non lo leggo a metà.";
+            return false;
+        }
+        in.clear();
+        in.seekg(-2, std::ios::cur);
+        if (!in) { err = "File .gz NeTEx non rileggibile tra un blocco e l'altro."; return false; }
     }
-    mz_inflateEnd(&zs);
-    if (status != MZ_STREAM_END && status != MZ_OK && status != MZ_BUF_ERROR) {
-        err = "File .gz NeTEx corrotto o troncato: decompressione non riuscita.";
-        return false;
-    }
-    return true;
 }
 
 int route_type(const std::string& mode) {
@@ -401,51 +519,140 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
         return out;
     }
     if (parser.too_big) out.notes = "File enorme: corse oltre il limite di sicurezza non importate. ";
-    // resolve pattern points and stop coordinates through assignments
-    std::unordered_map<std::string, const Pattern*> pattern_by_id;
-    std::unordered_map<std::string, std::string> point_ssp;
-    for (auto& p : m.patterns) {
-        if (p.line.empty() && !p.route.empty()) p.line = m.route_line[p.route];
-        std::stable_sort(p.points.begin(), p.points.end(),
-                  [](const PatternPoint& a, const PatternPoint& b) { return a.order < b.order; });
-        pattern_by_id[p.id] = &p;
-        for (const auto& pt : p.points)
-            if (!pt.id.empty() && !pt.ssp.empty()) point_ssp[pt.id] = pt.ssp;
+    // Duplicate ids (same object repeated across frames): merge fields instead
+    // of letting an empty first copy shadow the complete later one.
+    {
+        std::map<std::string, std::size_t> seen;
+        std::vector<Operator> merged;
+        for (auto& op : m.operators) {
+            const auto [it, fresh] = seen.try_emplace(op.id, merged.size());
+            if (fresh || op.id.empty()) { if (!op.id.empty()) seen[op.id] = merged.size(); merged.push_back(std::move(op)); }
+            else if (merged[it->second].name.empty()) merged[it->second].name = std::move(op.name);
+        }
+        m.operators = std::move(merged);
     }
-    const auto stop_of = [&](const std::string& ssp) -> Stop {
-        Stop s{ssp, {}, 0, 0, false};
-        if (const auto it = m.stops.find(ssp); it != m.stops.end()) s = it->second;
-        if (const auto a = m.assign.find(ssp); a != m.assign.end())
-            if (const auto p = m.places.find(a->second); p != m.places.end()) {
-                if (s.name.empty()) s.name = p->second.name;
-                if (!s.has_xy && p->second.has_xy) { s.lat = p->second.lat; s.lon = p->second.lon; s.has_xy = true; }
+    {
+        std::map<std::string, std::size_t> seen;
+        std::vector<Line> merged;
+        for (auto& l : m.lines) {
+            const auto [it, fresh] = seen.try_emplace(l.id, merged.size());
+            if (fresh || l.id.empty()) { if (!l.id.empty()) seen[l.id] = merged.size(); merged.push_back(std::move(l)); }
+            else {
+                auto& o = merged[it->second];
+                if (o.code.empty()) o.code = std::move(l.code);
+                if (o.name.empty()) o.name = std::move(l.name);
+                if (o.op.empty()) o.op = std::move(l.op);
+                if (o.mode.empty()) o.mode = std::move(l.mode);
             }
-        if (s.name.empty()) s.name = ssp;
-        return s;
-    };
-
+        }
+        m.lines = std::move(merged);
+    }
+    {
+        std::map<std::string, std::size_t> seen;
+        std::vector<DayType> merged;
+        for (auto& d : m.day_types) {
+            const auto [it, fresh] = seen.try_emplace(d.id, merged.size());
+            if (fresh || d.id.empty()) { if (!d.id.empty()) seen[d.id] = merged.size(); merged.push_back(std::move(d)); }
+            else {
+                auto& o = merged[it->second];
+                if (o.name.empty()) o.name = std::move(d.name);
+                if (!o.known && d.known) { for (int i = 0; i < 7; ++i) o.days[i] = d.days[i]; o.known = true; }
+            }
+        }
+        m.day_types = std::move(merged);
+    }
     // Pavia fix (Ovi 2026-12-29, tutta Pavia): NeTEx refs and ids often differ
     // only by version/prefix (IT:AGI:Line:175: vs ...:175:1, ref without the
     // version). Exact lookup lost whole towns of journeys, leaving routes in
     // routes.txt with no trips -> preview said the line was no longer in its
     // company's file. Resolve exact first, then by the id's tail segments.
-    const auto tail_of = [](const std::string& id) {
-        std::string t = id;
-        while (!t.empty() && t.back() == ':') t.pop_back();
-        const auto c = t.rfind(':');
-        return c == std::string::npos ? t : t.substr(c + 1);
-    };
-    const auto canon = [&](const std::set<std::string>& ids, const std::string& ref) -> std::string {
-        if (ref.empty() || ids.count(ref)) return ref;
-        const std::string tail = tail_of(ref);
-        std::string found;
-        for (const auto& id : ids) {
-            if (tail_of(id) != tail) continue;
-            if (!found.empty() && found != id) return ref; // ambiguous tail: keep exact-only
-            found = id;
+    // NeTEx ids are usually CODSPACE:Type:LocalId[:Version]. The old tail-only
+    // match compared the VERSION ("1") for versioned ids and the local id for
+    // unversioned refs, so Pavia lines still vanished. Normalize by dropping
+    // a trailing numeric version segment, then index full id, Type:LocalId
+    // and LocalId; a key shared by two ids is ambiguous and never guessed.
+    // Indexed once: the old per-journey scan of every id was quadratic.
+    const auto id_keys = [](const std::string& id) {
+        std::vector<std::string> seg;
+        for (std::size_t a = 0; a <= id.size();) {
+            const auto b = id.find(':', a);
+            seg.push_back(id.substr(a, b == std::string::npos ? b : b - a));
+            if (b == std::string::npos) break;
+            a = b + 1;
         }
-        return found.empty() ? ref : found;
+        while (!seg.empty() && seg.back().empty()) seg.pop_back();
+        const auto numeric = [](const std::string& x) {
+            return !x.empty() && std::all_of(x.begin(), x.end(), [](char c) { return c >= '0' && c <= '9'; });
+        };
+        if (seg.size() >= 3 && numeric(seg.back())) seg.pop_back(); // version
+        std::vector<std::string> keys;
+        if (seg.empty()) return keys;
+        std::string full;
+        for (std::size_t i = 0; i < seg.size(); ++i) full += (i ? ":" : "") + seg[i];
+        keys.push_back(full);
+        if (seg.size() >= 2) keys.push_back(seg[seg.size() - 2] + ":" + seg.back());
+        if (!numeric(seg.back()) || seg.size() == 1) keys.push_back(seg.back());
+        return keys;
     };
+    const auto make_canon = [&](const std::set<std::string>& ids) {
+        auto by_key = std::make_shared<std::unordered_map<std::string, std::string>>();
+        for (const auto& id : ids)
+            for (const auto& key : id_keys(id)) {
+                const auto [it, fresh] = by_key->try_emplace(key, id);
+                if (!fresh && it->second != id) it->second.clear(); // ambiguous
+            }
+        return [ids, by_key, id_keys](const std::string& ref) -> std::string {
+            if (ref.empty() || ids.count(ref)) return ref;
+            for (const auto& key : id_keys(ref)) {
+                const auto it = by_key->find(key);
+                if (it != by_key->end() && !it->second.empty()) return it->second;
+            }
+            return ref;
+        };
+    };
+    // resolve pattern points and stop coordinates through assignments
+    std::set<std::string> line_ids_all, route_ids_all, stop_ids_all, place_ids_all, pattern_ids_all;
+    for (const auto& l : m.lines) if (!l.id.empty()) line_ids_all.insert(l.id);
+    for (const auto& [rid, lid] : m.route_line) { (void)lid; route_ids_all.insert(rid); }
+    for (const auto& [id, st] : m.stops) { (void)st; stop_ids_all.insert(id); }
+    for (const auto& [id, st] : m.places) { (void)st; place_ids_all.insert(id); }
+    for (const auto& pp : m.patterns) if (!pp.id.empty()) pattern_ids_all.insert(pp.id);
+    const auto canon_line = make_canon(line_ids_all);
+    const auto canon_route = make_canon(route_ids_all);
+    const auto canon_stop = make_canon(stop_ids_all);
+    const auto canon_place = make_canon(place_ids_all);
+    const auto canon_pattern = make_canon(pattern_ids_all);
+    std::unordered_map<std::string, std::string> assign_canon;
+    for (const auto& [ssp, place] : m.assign) assign_canon[canon_stop(ssp)] = canon_place(place);
+    std::unordered_map<std::string, const Pattern*> pattern_by_id;
+    std::unordered_map<std::string, std::string> point_ssp;
+    for (auto& p : m.patterns) {
+        p.route = canon_route(p.route);
+        if (p.line.empty() && !p.route.empty()) p.line = m.route_line[p.route];
+        p.line = canon_line(p.line);
+        for (auto& pt : p.points) pt.ssp = canon_stop(pt.ssp);
+        std::stable_sort(p.points.begin(), p.points.end(),
+                  [](const PatternPoint& a, const PatternPoint& b) { return a.order < b.order; });
+        if (!pattern_by_id.count(p.id)) pattern_by_id[p.id] = &p; // first pattern wins, duplicates do not shadow
+        for (const auto& pt : p.points)
+            if (!pt.id.empty() && !pt.ssp.empty()) point_ssp.try_emplace(pt.id, pt.ssp);
+    }
+    std::set<std::string> point_ids_all;
+    for (const auto& [id, ssp] : point_ssp) { (void)ssp; point_ids_all.insert(id); }
+    const auto canon_point = make_canon(point_ids_all);
+    const auto stop_of = [&](const std::string& raw_ssp) -> Stop {
+        const std::string ssp = canon_stop(raw_ssp);
+        Stop s{ssp, {}, 0, 0, false, false, false};
+        if (const auto it = m.stops.find(ssp); it != m.stops.end()) s = it->second;
+        if (const auto a = assign_canon.find(ssp); a != assign_canon.end())
+            if (const auto p = m.places.find(a->second); p != m.places.end()) {
+                if (s.name.empty()) s.name = p->second.name;
+                if (!s.has_xy && p->second.has_xy) { s.lat = p->second.lat; s.lon = p->second.lon; s.has_xy = true; s.has_lat = s.has_lon = true; }
+            }
+        if (s.name.empty()) s.name = ssp;
+        return s;
+    };
+
     // calendar bounds
     std::string from = m.valid_from, to = m.valid_to;
     for (const auto& p : m.periods) {
@@ -472,13 +679,14 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
         out.agency = "Operatore NeTEx (non dichiarato nel file)";
         out.operators = 1;
     } else if (out.operators > 4) out.agency += " e altri " + std::to_string(out.operators - 4) + " operatori";
+    const auto canon_agency = make_canon(agency_ids);
     std::string routes = "route_id,agency_id,route_short_name,route_long_name,route_type\n";
     std::map<std::string, std::string> route_rows; // line id -> routes.txt row (emitted only with trips)
     std::map<std::string, std::string> route_labels;
     std::set<std::string> line_ids;
     for (const auto& l : m.lines) {
         if (l.id.empty() || !line_ids.insert(l.id).second) continue;
-        std::string op = canon(agency_ids, l.op);
+        std::string op = canon_agency(l.op);
         if (!agency_ids.count(op)) op.clear();
         if (op.empty()) op = *agency_ids.begin();
         route_rows[l.id] = csv_cell(l.id) + "," + csv_cell(op) + "," + csv_cell(l.code) + "," + csv_cell(l.name) + "," +
@@ -487,15 +695,23 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
     }
     std::string stops = "stop_id,stop_name,stop_lat,stop_lon\n";
     std::set<std::string> stop_ids;
+    std::set<std::string> stops_without_xy;
     const auto add_stop = [&](const std::string& ssp) {
         if (ssp.empty() || !stop_ids.insert(ssp).second) return;
         const Stop s = stop_of(ssp);
+        if (!s.has_xy) stops_without_xy.insert(ssp);
         char xy[64];
         std::snprintf(xy, sizeof(xy), "%.6f,%.6f", s.lat, s.lon);
         stops += csv_cell(ssp) + "," + csv_cell(s.name) + "," + xy + "\n";
         ++out.stops;
     };
-    for (const auto& [id, s] : m.stops) { (void)s; add_stop(id); }
+    // Only stops a converted trip uses: listing every ScheduledStopPoint
+    // inflated the preview and exported unused 0,0 stops into the finder.
+    std::set<std::string> service_ids_all, period_ids_all;
+    for (const auto& d : m.day_types) if (!d.id.empty()) service_ids_all.insert(d.id);
+    for (const auto& pp : m.periods) if (!pp.id.empty()) period_ids_all.insert(pp.id);
+    const auto canon_service = make_canon(service_ids_all);
+    const auto canon_period = make_canon(period_ids_all);
     std::string calendar = "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n";
     std::set<std::string> service_ids;
     std::unordered_map<std::string, const Period*> period_by_id0;
@@ -519,13 +735,22 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
                 known = true;
             }
         }
-        std::string dfrom = from, dto = to; // narrower OperatingPeriod assignment bounds
+        std::string dfrom = from, dto = to; // OperatingPeriod assignment bounds
+        bool first_period = true;
         for (const auto& a : m.assignments) {
-            if (canon(std::set<std::string>{d.id}, a.day_type) != d.id) continue;
-            const auto it = period_by_id0.find(a.period);
+            if (canon_service(a.day_type) != d.id) continue;
+            const auto it = period_by_id0.find(canon_period(a.period));
             if (it == period_by_id0.end()) continue;
-            if (!it->second->from.empty() && it->second->from > dfrom) dfrom = it->second->from;
-            if (!it->second->to.empty() && it->second->to < dto) dto = it->second->to;
+            // Several periods are a union, not an intersection: intersecting
+            // disjoint school/holiday periods erased the service entirely.
+            if (first_period) {
+                if (!it->second->from.empty()) dfrom = it->second->from;
+                if (!it->second->to.empty()) dto = it->second->to;
+                first_period = false;
+            } else {
+                if (!it->second->from.empty() && it->second->from < dfrom) dfrom = it->second->from;
+                if (!it->second->to.empty() && it->second->to > dto) dto = it->second->to;
+            }
         }
         if (dto < dfrom) dfrom = from, dto = to;
         calendar += csv_cell(d.id);
@@ -540,33 +765,32 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
     std::unordered_map<std::string, const Period*> period_by_id;
     for (const auto& p : m.periods) period_by_id[p.id] = &p;
     std::string calendar_dates = "service_id,date,exception_type\n";
-    for (const auto& a : m.assignments) {
-        const std::string dt = canon(service_ids, a.day_type);
-        if (dt.empty() || !service_ids.count(dt)) continue;
-        if (!a.date.empty())
-            calendar_dates += csv_cell(dt) + "," + a.date + (a.available ? ",1\n" : ",2\n");
+    {
+        std::map<std::pair<std::string, std::string>, bool> exceptions; // duplicates/conflicts: last assignment wins
+        for (const auto& a : m.assignments) {
+            const std::string dt = canon_service(a.day_type);
+            if (dt.empty() || !service_ids.count(dt) || a.date.empty()) continue;
+            exceptions[{dt, a.date}] = a.available;
+        }
+        for (const auto& [key, available] : exceptions)
+            calendar_dates += csv_cell(key.first) + "," + key.second + (available ? ",1\n" : ",2\n");
     }
     std::string trips = "route_id,service_id,trip_id,trip_headsign,direction_id\n";
     std::string stop_times = "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n";
     std::set<std::string> trip_ids;
     std::map<std::string, std::pair<std::string, std::string>> termini; // line -> first termini pair seen
     int skipped = 0;
-    std::unordered_map<std::string, std::string> point_ssp_tail;
-    for (const auto& [pid, pssp] : point_ssp) point_ssp_tail.emplace(tail_of(pid), pssp);
-    std::set<std::string> pattern_ids, route_ids_all;
-    for (const auto& pp : m.patterns) pattern_ids.insert(pp.id);
-    for (const auto& [rid, lid] : m.route_line) route_ids_all.insert(rid);
     std::map<std::string, std::map<std::string, int>> dir_seen; // line -> DirectionRef -> 0/1
     std::set<std::string> lines_with_trips;
     for (const auto& j : m.journeys) {
-        std::string line = canon(line_ids, j.line);
+        std::string line = canon_line(j.line);
         const Pattern* pattern = nullptr;
-        if (const auto it = pattern_by_id.find(canon(pattern_ids, j.pattern)); it != pattern_by_id.end()) pattern = it->second;
-        if (!line_ids.count(line) && pattern) line = canon(line_ids, pattern->line);
+        if (const auto it = pattern_by_id.find(canon_pattern(j.pattern)); it != pattern_by_id.end()) pattern = it->second;
+        if (!line_ids.count(line) && pattern) line = canon_line(pattern->line);
         if (!line_ids.count(line) && pattern && !pattern->route.empty())
-            line = canon(line_ids, m.route_line[canon(route_ids_all, pattern->route)]);
+            line = canon_line(m.route_line[canon_route(pattern->route)]);
         if (!line_ids.count(line) && !j.route.empty())
-            line = canon(line_ids, m.route_line[canon(route_ids_all, j.route)]);
+            line = canon_line(m.route_line[canon_route(j.route)]);
         if (line.empty() || !line_ids.count(line) || j.id.empty()) { ++skipped; continue; }
         std::string trip_id = j.id; // repeated journey id (versions): keep both, unique GTFS id
         for (int n = 2; !trip_ids.insert(trip_id).second; ++n) trip_id = j.id + "#" + std::to_string(n);
@@ -578,8 +802,8 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
                       [](const Passing& a, const Passing& b) { return a.order < b.order; });
             for (const auto& p : passing) {
                 std::string ssp = p.point;
-                if (const auto it = point_ssp.find(ssp); it != point_ssp.end()) ssp = it->second;
-                else if (const auto it = point_ssp_tail.find(tail_of(ssp)); it != point_ssp_tail.end()) ssp = it->second;
+                if (const auto it = point_ssp.find(canon_point(ssp)); it != point_ssp.end()) ssp = it->second;
+                ssp = canon_stop(ssp);
                 const int arr = p.arr >= 0 ? p.arr + p.day_offset : -1;
                 const int dep = p.dep >= 0 ? p.dep + p.day_offset : -1;
                 if (!ssp.empty()) seq.push_back({ssp, {arr, dep}});
@@ -589,7 +813,7 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
                 if (!pt.ssp.empty()) seq.push_back({pt.ssp, {j.departure, j.departure}});
         }
         if (seq.size() < 2) { ++skipped; continue; }
-        const std::string svc = canon(service_ids, j.day_type);
+        const std::string svc = canon_service(j.day_type);
         const std::string service = service_ids.count(svc) ? svc : *service_ids.begin();
         std::string headsign;
         if (const Stop last = stop_of(seq.back().first); !last.name.empty()) headsign = last.name;
@@ -644,6 +868,8 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
         return out;
     }
     if (skipped) out.notes += std::to_string(skipped) + " corse senza linea o orari saltate. ";
+    if (!stops_without_xy.empty())
+        out.notes += std::to_string(stops_without_xy.size()) + " fermate usate senza coordinate nel NeTEx (posizione da verificare). ";
     if (default_calendar || std::any_of(m.day_types.begin(), m.day_types.end(), [](const DayType& d) { return !d.known; })) out.notes += "Calendario non completo nel NeTEx: periodo predefinito usato, verifica le date. ";
     out.notes += "Convertito in GTFS interno senza tracciati (shapes): percorso da fermata a fermata.";
     const std::string feed_info =
@@ -673,10 +899,19 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
         part += ".part";
         std::ofstream f(part, std::ios::binary);
         f.write(static_cast<const char*>(heap), static_cast<std::streamsize>(heap_size));
+        f.flush();
+        ok = static_cast<bool>(f);
         f.close();
-        fs::remove(gtfs_out, ec);
-        fs::rename(part, gtfs_out, ec);
-        ok = !ec && fs::exists(gtfs_out, ec);
+        if (ok) {
+            fs::rename(part, gtfs_out, ec);
+            if (ec) { // Windows rename may refuse an existing target: only now replace it
+                std::error_code ec2;
+                fs::remove(gtfs_out, ec2);
+                ec.clear();
+                fs::rename(part, gtfs_out, ec);
+            }
+            ok = !ec && fs::exists(gtfs_out, ec);
+        }
     }
     mz_zip_writer_end(&zip);
     if (!ok) {

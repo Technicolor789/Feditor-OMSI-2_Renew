@@ -58,8 +58,8 @@ struct ImportState {
     char land[48]{};        // part of a country's name, to find it
     char line[64]{};        // what is looked for
     char link[160]{};       // a relation of OpenStreetMap: it says which line of which country
-    char gtfs_url[1024]{};  // Ovi: gtfs.zip / NeTEx link or operator site, read inside the app
-    char pdf_url[1024]{};   // Ovi 2026-12-29: separate visible PDF rectangle, its own URL field
+    char gtfs_url[4096]{};  // Ovi: gtfs.zip / NeTEx link or operator site, read inside the app
+    char pdf_url[4096]{};   // Ovi 2026-12-29: separate visible PDF rectangle, its own URL field
     std::string pdf_local_name; // PDF chosen from the computer, shown in the PDF rectangle
     int preview_owner = 0;  // 0 = GTFS/NeTEx box, 1 = PDF rectangle: preview shows only there, no chaos
     std::future<rg::GtfsUrlPreview> gtfs_url_job;
@@ -660,7 +660,14 @@ void poll_gtfs_preview() {
 }
 void start_gtfs_url_preview(const std::string& url, bool pdf_box = false) {
     auto& s = is();
-    if (s.gtfs_url_job.valid()) return;
+    if (s.gtfs_url_job.valid()) return; // buttons are disabled while reading; never queue silently
+    if (url.size() >= sizeof(s.gtfs_url)) { // never truncate a pasted link into a different one
+        s.preview_owner = pdf_box ? 1 : 0;
+        s.gtfs_preview = {};
+        s.gtfs_preview.error = "Link troppo lungo: controlla di averlo incollato tutto, senza pezzi in più.";
+        s.gtfs_preview_ready = true;
+        return;
+    }
     // the box that owns the preview shows what is being read
     std::snprintf(pdf_box ? s.pdf_url : s.gtfs_url, sizeof(s.gtfs_url), "%s", url.c_str());
     if (pdf_box) s.pdf_local_name.clear();
@@ -686,10 +693,6 @@ void start_pdf_path_preview(const fs::path& chosen) {
     s.gtfs_url_job = std::async(std::launch::async, [chosen, dir = gtfs_cache()] {
         return rg::preview_pdf_path(chosen, dir);
     });
-}
-bool cciss_preview_active() { // any in-app source preview (PDF/NeTEx/GTFS/catalogue), shown under its panel
-    const auto& s = is();
-    return s.gtfs_url_job.valid() || s.gtfs_preview_ready;
 }
 void draw_gtfs_preview(bool* next, const char* id, bool pdf_box = false) {
     auto& s = is();
@@ -725,10 +728,12 @@ void draw_gtfs_preview(bool* next, const char* id, bool pdf_box = false) {
                                : r.kind == "usbshare_ko" ? "[usbshare KO]"
                                : r.kind == "pdf_fermata" ? "[PDF singola fermata]" : "[PDF orari completi]";
             ImGui::PushID(r.url.c_str());
+            ImGui::BeginDisabled(s.gtfs_url_job.valid());
             if (ImGui::SmallButton((std::string(kind) + " " + r.label).c_str())) {
                 if (r.kind == "pdf_fermata" || r.kind == "pdf_completi") start_pdf_url_preview(r.url);
                 else start_gtfs_url_preview(r.url);
             }
+            ImGui::EndDisabled();
             ImGui::PopID();
         }
         if (!pv.notes.empty() && pv.file.empty()) { ImGui::PushTextWrapPos(0.f); ImGui::TextUnformatted(pv.notes.c_str()); ImGui::PopTextWrapPos(); }
@@ -751,8 +756,16 @@ void draw_gtfs_preview(bool* next, const char* id, bool pdf_box = false) {
                 if (!pv.notes.empty()) ImGui::TextUnformatted(pv.notes.c_str());
             }
             ImGui::PopTextWrapPos();
-            if (pv.is_pdf && ImGui::Button("Importa PDF in Feditor (sidecar orari, OK mio)")) {
-                pv.notes = "PDF importato in Feditor: sidecar .txt/.json salvato in cache accanto al PDF. Niente browser.";
+            if (pv.is_pdf) {
+                ImGui::BeginDisabled(pv.pdf_imported);
+                if (ImGui::Button(pv.pdf_imported ? "PDF già importato in Feditor" : "Importa PDF in Feditor (sidecar orari, OK mio)")) {
+                    std::string err;
+                    if (rg::import_pdf_sidecar(pv, err))
+                        pv.notes = "PDF importato in Feditor: sidecar .txt/.json salvato in cache accanto al PDF. Niente browser.";
+                    else
+                        pv.error = err;
+                }
+                ImGui::EndDisabled();
             }
             if (!pv.is_pdf && ImGui::Button("Importa queste linee in Feditor (OK mio)")) {
                 s.gtfs = pv.file;
@@ -1033,7 +1046,8 @@ void draw_lombardia_zone_panel(const std::string& zone) {
                 ImGui::EndDisabled();
                 if (src.in_app) tip("Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS o catalogo): scan pagine, download in cache, anteprima e import solo col tuo OK. I PDF stanno nel rettangolo PDF sotto la barra di ricerca linee. Niente browser.");
             }
-    if (cciss_preview_active()) draw_gtfs_preview(nullptr, "cciss_zone_preview");
+    // No second copy under the zone panel: the preview lives only in its
+    // GTFS/NeTEx box or PDF rectangle (Ovi: niente caos/duplicati).
 }
 
 void step_country(bool& next) {

@@ -109,6 +109,11 @@ struct GtfsUrlPreview {
     bool is_netex = false; // converted NeTEx: file is the internal GTFS zip
     int operators = 0;
     std::string notes; // honest conversion limits, Italian
+    // PDF preview payload: the sidecar is written only on the user's import
+    // OK (import_pdf_sidecar), never silently during preview.
+    std::string pdf_kind, pdf_text;
+    std::vector<std::string> pdf_codes, pdf_times;
+    bool pdf_imported = false;
 };
 // Blocking (call it on a worker thread). progress receives bytes downloaded so far.
 [[nodiscard]] GtfsUrlPreview preview_gtfs_url(const std::string& url, const std::filesystem::path& cache,
@@ -120,6 +125,9 @@ struct GtfsUrlPreview {
 // inside the app, preview + sidecar .txt/.json next to the cached PDF.
 [[nodiscard]] GtfsUrlPreview preview_pdf_path(const std::filesystem::path& input,
                                               const std::filesystem::path& cache);
+// Write the previewed PDF sidecar .txt/.json next to the cached PDF. This is
+// the import step: call only on the user's explicit OK. False + err on failure.
+[[nodiscard]] bool import_pdf_sidecar(GtfsUrlPreview& preview, std::string& err);
 
 [[nodiscard]] std::vector<LineVariant> search_gtfs(const std::filesystem::path& zip, const std::string& line, const CityHit* near_, std::string& err, const IndexLine* of = nullptr);
 // Everything there is about a line in a city: the files of all its agencies (GTFS, fetched when they are not here yet) and
