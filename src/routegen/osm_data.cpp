@@ -3186,7 +3186,15 @@ std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& lin
             if (!kept.empty()) {
                 // (the same one over again: another door of the same terminal)
                 if (fresh < 150 && std::any_of(kept.begin(), kept.end(), [&](const Had& g) { return near_to(g.a, h.a) && near_to(g.z, h.z) && std::fabs(g.p->size - o->size) < 300; })) return;
-                if (!of && (h.fresh < 0.25 || fresh < 1000 || o->n * 4 < most)) return;
+                // Renew (Ovi 2026-12-29, 176 Pavia-Binasco-Assago): a line's own
+                // list used to bypass this filter, so every shape became a
+                // "Percorso": near-identical 31/32/34 km ways and short
+                // workings truncated at an intermediate stop (Pavia-Binasco
+                // alone) that are only a piece of the whole line. Keep only
+                // ways that really go somewhere new (a branch, or a stretch
+                // chaining on: fresh >= 0.7 below) and are really run.
+                if (h.fresh < 0.25 || fresh < 1000) return;
+                if (o->n < 2 && h.fresh < 0.7) return; // a one-off shape is not a percorso of the line
             }
             been.insert(mine.begin(), mine.end());
             kept.push_back(h);
@@ -3300,6 +3308,21 @@ std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& lin
         if (of && a.runs != b.runs) return a.runs > b.runs; // (the way it goes most of the time)
         return std::tie(a.rank, a.v.op, a.v.ref, a.dir, a.v.gtfs_shape) < std::tie(b.rank, b.v.op, b.v.ref, b.dir, b.v.gtfs_shape);
     });
+    // Dedupe: same line, same ends, near same length/stops = same percorso
+    // drawn twice by the agency (another door of the terminal, a shape
+    // version). Rows are sorted most-run first for a line's own list, so
+    // the kept one is the way it really goes most of the time.
+    std::vector<Row> deduped;
+    for (auto& r : rows) {
+        const bool dup = std::any_of(deduped.begin(), deduped.end(), [&](const Row& g) {
+            return g.v.ref == r.v.ref && g.v.op == r.v.op && g.dir == r.dir && g.v.part == r.v.part &&
+                   !r.v.from.empty() && g.v.from == r.v.from && g.v.to == r.v.to &&
+                   std::fabs(g.v.km - r.v.km) <= (std::max)(0.5, g.v.km * 0.08) &&
+                   std::abs(g.v.stops - r.v.stops) <= 2;
+        });
+        if (!dup) deduped.push_back(std::move(r));
+    }
+    rows = std::move(deduped);
     for (auto& r : rows) {
         if (out.size() >= (want.empty() ? 4000u : 400u)) break;
         out.push_back(std::move(r.v));
