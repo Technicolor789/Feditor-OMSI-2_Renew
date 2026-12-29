@@ -696,8 +696,8 @@ void start_pdf_path_preview(const fs::path& chosen) {
 }
 void draw_gtfs_preview(bool* next, const char* id, bool pdf_box = false) {
     auto& s = is();
+    poll_gtfs_preview(); // always collect a finished job, else its buttons stay grey forever (Ovi, NET Asset 131272)
     if (s.preview_owner != (pdf_box ? 1 : 0)) return; // preview only in its own box
-    poll_gtfs_preview();
     ImGui::PushID(id);
     if (s.gtfs_url_job.valid()) {
         char b[160];
@@ -1046,8 +1046,10 @@ void draw_lombardia_zone_panel(const std::string& zone) {
                 ImGui::EndDisabled();
                 if (src.in_app) tip("Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS o catalogo): scan pagine, download in cache, anteprima e import solo col tuo OK. I PDF stanno nel rettangolo PDF sotto la barra di ricerca linee. Niente browser.");
             }
-    // No second copy under the zone panel: the preview lives only in its
-    // GTFS/NeTEx box or PDF rectangle (Ovi: niente caos/duplicati).
+    // The preview must show here: this panel lives in step_line(), where the
+    // GTFS/NeTEx box (Mas opciones) is not drawn, so without this the job
+    // finished unseen and the button stayed grey (Ovi, NET Asset 131272).
+    draw_gtfs_preview(nullptr, "zone_preview");
 }
 
 void step_country(bool& next) {
