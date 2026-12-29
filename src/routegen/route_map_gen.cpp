@@ -239,6 +239,9 @@ public:
 private:
     static constexpr int kZ = 14;
     static std::pair<int, int> key(double lat, double lon, double& fx, double& fy) {
+        if (!std::isfinite(lat) || !std::isfinite(lon)) lat = lon = 0; // Renew audit 1.44b: never cast NaN/inf to tile ints
+        lat = (std::clamp)(lat, -85.05112878, 85.05112878);
+        lon = (std::clamp)(lon, -180.0, 179.999999);
         const double n = 1 << kZ, r = lat * kPi / 180.0;
         const double x = (lon + 180.0) / 360.0 * n, y = (1.0 - std::asinh(std::tan(r)) / kPi) / 2.0 * n;
         fx = x - std::floor(x);
@@ -669,7 +672,7 @@ struct Gen {
             const int x = ix + (i & 1), y = iy + (i >> 1), bx = down(x, kHb), by = down(y, kHb);
             if (const auto k = hkey(bx, by); !b || k != bk) {
                 const auto it = hblocks.find(k);
-                b = it == hblocks.end() || it->second.empty() ? nullptr : &it->second;
+                b = it == hblocks.end() || it->second.size() < static_cast<std::size_t>(kHb * kHb) ? nullptr : &it->second;
                 bk = k;
             }
             if (!b) ok = false;
@@ -862,7 +865,7 @@ struct Gen {
                 if (gs < 5.2) z = (std::min)(z, zs - 0.15); // (a grid step off the street: its walls and paving cover the rest)
                 h[static_cast<std::size_t>(y * 61 + x)] = static_cast<float>(z);
             }
-        ground.find(k)->second = std::move(h); // (the slots exist already)
+        ground[k] = std::move(h); // Renew audit 1.44b: slot may be missing on a partial/adjacent generation
     }
     // No grass over the asphalt: wherever the ground between its points still comes through a street or a crossing,
     // those points go down as much as it takes.
@@ -870,7 +873,7 @@ struct Gen {
         const double st = fr.tile_span() / 60.0;
         const auto at = [&](std::int32_t gx, std::int32_t gy, int x, int y) -> float* {
             const auto it = ground.find({gx, gy});
-            return it == ground.end() || it->second.empty() ? nullptr : &it->second[static_cast<std::size_t>(y * 61 + x)];
+            return it == ground.end() || it->second.size() < 61 * 61 ? nullptr : &it->second[static_cast<std::size_t>(y * 61 + x)];
         };
         const auto lower = [&](TileKey k, int x, int y, float by) { // (a point on a tile's edge is in its neighbours too)
             if (!ctx.empty()) // (what the map has already stays as it is)
@@ -895,7 +898,7 @@ struct Gen {
                     TileKey k;
                     fr.tile_of(p, k.first, k.second);
                     const auto it = ground.find(k);
-                    if (it == ground.end() || it->second.empty()) continue;
+                    if (it == ground.end() || it->second.size() < 61 * 61) continue;
                     const V2d o = fr.tile_origin(k.first, k.second);
                     const double fx = (std::clamp)((p.x - o.x) / st, 0.0, 59.999), fy = (std::clamp)((p.y - o.y) / st, 0.0, 59.999);
                     const int x = static_cast<int>(fx), y = static_cast<int>(fy);
@@ -922,7 +925,7 @@ struct Gen {
         TileKey k;
         fr.tile_of(p, k.first, k.second);
         const auto it = ground.find(k);
-        if (it == ground.end() || it->second.empty()) return height(p);
+        if (it == ground.end() || it->second.size() < 61 * 61) return height(p);
         const V2d o = fr.tile_origin(k.first, k.second);
         const double st = fr.tile_span() / 60.0;
         const double fx = (std::clamp)((p.x - o.x) / st, 0.0, 59.999), fy = (std::clamp)((p.y - o.y) / st, 0.0, 59.999);

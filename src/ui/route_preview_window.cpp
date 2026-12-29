@@ -188,7 +188,9 @@ std::size_t segs_of(const rg::PreviewStreet& st) {
 // checks both sizes, and draw_canvas bails out for one frame on a swap.
 bool eff_ok(std::size_t street, std::size_t seg) {
     const auto& s = ps();
-    return s.pv && omsi::tile_guard::index_ok(street, s.pv->streets.size(), s.eff.size()) && seg < s.eff[street].size();
+    if (!s.pv || !omsi::tile_guard::index_ok(street, s.pv->streets.size(), s.eff.size()) || seg >= s.eff[street].size()) return false;
+    const auto& st = s.pv->streets[street]; // Renew audit 1.44b: eff alone never proves pts/nodes/on
+    return seg + 1 < st.pts.size() && seg + 1 < st.nodes.size() && seg < st.on.size();
 }
 omsi::tile_guard::Workload workload_now() {
     const auto& s = ps();
@@ -398,7 +400,7 @@ const std::vector<EditSeg>& targets() {
     if (s.pv)
         for (const auto& q : s.sel) {
             const auto it = s.seg_at.find(q);
-            if (it == s.seg_at.end()) continue;
+            if (it == s.seg_at.end() || !eff_ok(it->second.street, it->second.seg)) continue;
             all.insert(q);
             if (s.scope == 0) continue;
             const auto more = s.scope == 1 ? rg::whole_street(*s.pv, it->second.street) : rg::to_tile_edge(*s.pv, it->second.street, it->second.seg);
@@ -442,7 +444,7 @@ void set_depot(std::vector<std::int64_t> to) {
         e.depot = std::move(to);
         for (const auto& q : ways) {
             const auto it = s.seg_at.find(q);
-            if (it == s.seg_at.end()) continue;
+            if (it == s.seg_at.end() || !eff_ok(it->second.street, it->second.seg)) continue;
             const auto& st = p.streets[it->second.street];
             e.drop.erase(q);
             if (st.on[it->second.seg] != 2 && e.add.insert(q).second) e.depot_add.insert(q);
@@ -461,12 +463,12 @@ void houses_until(V2d at) {
     if (!s.pv || s.sel.empty()) return;
     std::vector<EditSeg> chain = targets();
     if (chain.size() < 2) // (one block picked: its street within the tile)
-        if (const auto it = s.seg_at.find(s.sel.back()); it != s.seg_at.end()) chain = rg::to_tile_edge(*s.pv, it->second.street, it->second.seg);
+        if (const auto it = s.seg_at.find(s.sel.back()); it != s.seg_at.end() && eff_ok(it->second.street, it->second.seg)) chain = rg::to_tile_edge(*s.pv, it->second.street, it->second.seg);
     if (chain.empty()) return;
     std::size_t cut = 0;
     double best = 1e18;
     for (std::size_t i = 0; i < chain.size(); ++i)
-        if (const auto it = s.seg_at.find(chain[i]); it != s.seg_at.end()) {
+        if (const auto it = s.seg_at.find(chain[i]); it != s.seg_at.end() && eff_ok(it->second.street, it->second.seg)) {
             const auto& st = s.pv->streets[it->second.street];
             if (const double d = rg::seg_dist(at, st.pts[it->second.seg], st.pts[it->second.seg + 1]); d < best) best = d, cut = i;
         }
@@ -531,7 +533,7 @@ void trace(const View& v, const std::vector<V2d>& p, std::size_t a, std::size_t 
     for (std::size_t i = a; i <= b; ++i) {
         V2d q = p[i];
         if (off != 0) {
-            const V2d u = i > a ? rg::norm(p[i] - p[i - 1]) : rg::norm(p[i + 1] - p[i]);
+            const V2d u = i > a ? rg::norm(p[i] - p[i - 1]) : i + 1 < p.size() ? rg::norm(p[i + 1] - p[i]) : V2d{1, 0};
             const V2d w = i < b ? rg::norm(p[i + 1] - p[i]) : u;
             const V2d n = rg::norm(rg::right_of(u) + rg::right_of(w));
             q = q + n * (off / (std::max)(0.5, rg::dot(n, rg::right_of(u))));
@@ -745,7 +747,7 @@ void draw_street(ImDrawList* dl, const View& v, std::size_t i, std::vector<ImVec
                 else dashes(dl, buf, col(0xFFFFFF, 0.55f), 1.2f, static_cast<float>(3 * v.z), static_cast<float>(5 * v.z));
             }
             if (v.z > 2.6)
-                for (std::size_t k = a; k < b; ++k) {
+                for (std::size_t k = a; k < b && k + 1 < st.pts.size(); ++k) {
                     const V2d d = st.pts[k + 1] - st.pts[k];
                     if (rg::len(d) < 14) continue;
                     const V2d u = rg::norm(d), m = (st.pts[k] + st.pts[k + 1]) * 0.5;
@@ -908,6 +910,7 @@ void draw_canvas(ImVec2 size) {
     Hit h;
     if (hov && !(act && dragged && !paint_tool) && s.tool != 1) h = pick(v, m);
     const auto seg_of = [&](const Hit& q) {
+        if (!eff_ok(q.street, q.seg)) return EditSeg{0, 0};
         const auto& st = p.streets[q.street];
         return edit_seg(st.nodes[q.seg], st.nodes[q.seg + 1]);
     };
@@ -1069,7 +1072,10 @@ void draw_canvas(ImVec2 size) {
         }
         const auto node = [&](std::int64_t n, V2d& q) {
             for (const auto& st : p.streets)
-                if (const auto i = std::find(st.nodes.begin(), st.nodes.end(), n); i != st.nodes.end()) return q = st.pts[static_cast<std::size_t>(i - st.nodes.begin())], true;
+                if (const auto i = std::find(st.nodes.begin(), st.nodes.end(), n); i != st.nodes.end()) {
+                    const auto at = static_cast<std::size_t>(i - st.nodes.begin());
+                    if (at < st.pts.size()) return q = st.pts[at], true;
+                }
             return false;
         };
         V2d a, b;
@@ -1317,7 +1323,7 @@ void find_depot() {
     std::vector<Way> ways;
     for (const auto& w : s.pv->streets) {
         if (w.path || w.tunnel) continue;
-        for (std::size_t i = 0; i + 1 < w.nodes.size(); ++i) {
+        for (std::size_t i = 0; i + 1 < w.nodes.size() && i + 1 < w.pts.size(); ++i) {
             const V2d a = w.pts[i], v = w.pts[i + 1] - a;
             const double l = rg::len(v), q = l > 0 ? (std::clamp)(((p.x - a.x) * v.x + (p.y - a.y) * v.y) / (l * l), 0.0, 1.0) : 0.0, off = rg::len(a + v * q - p);
             if (off < 250) ways.push_back({off + (w.highway == "service" ? 0.0 : 60.0) + (l < 14 ? 40.0 : 0.0), w.nodes[i], w.nodes[i + 1]});
@@ -1550,8 +1556,9 @@ void draw_right_tile() {
 
 void draw_right_street() {
     auto& s = ps();
+    if (s.sel.empty()) return;
     const auto at = s.seg_at.find(s.sel.back());
-    if (at == s.seg_at.end()) return;
+    if (at == s.seg_at.end() || !eff_ok(at->second.street, at->second.seg)) return;
     const auto& st = s.pv->streets[at->second.street];
     ImGui::PushTextWrapPos(0.f);
     ImGui::TextColored(theme::rgb(theme::accent), "%s", st.name.empty() ? tr_lit("Calle sin nombre") : st.name.c_str());
@@ -1596,14 +1603,14 @@ void draw_right_street() {
         change([&](rg::RouteEdits& e) {
             for (const auto w : ways) {
                 const auto i = s.way_at.find(w);
-                if (i == s.way_at.end() || s.pv->streets[i->second].path) continue;
+                if (i == s.way_at.end() || i->second >= s.pv->streets.size() || s.pv->streets[i->second].path) continue;
                 // (a street of two carriageways: each one is a way of its own, one-way as it is)
                 const auto had = lanes_now(s.pv->streets[i->second]);
                 const bool one = had[0] == 0 || had[1] == 0, one_now = now[0] == 0 || now[1] == 0;
                 if (which != 2 && w != st.way && one != one_now && (which == 1 || had[0] == 0)) continue;
                 // (a stretch drawn the other way round: its lanes and sides are the other ones)
                 const auto& o_st = s.pv->streets[i->second];
-                const bool turned = one != one_now ? false : one ? (had[0] == 0) != (now[0] == 0) : rg::dot(o_st.pts.back() - o_st.pts.front(), d) < 0 && w != st.way;
+                const bool turned = one != one_now ? false : one ? (had[0] == 0) != (now[0] == 0) : o_st.pts.size() >= 2 && rg::dot(o_st.pts.back() - o_st.pts.front(), d) < 0 && w != st.way;
                 auto& l = e.lanes[w];
                 if (which == 2) l.cycle = turned && (value == 1 || value == 2) ? 3 - value : value;
                 else if ((which == 0) != turned) l.fwd = value, l.back = had[1];

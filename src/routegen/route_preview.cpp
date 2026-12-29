@@ -700,7 +700,7 @@ std::shared_ptr<const Preview> Work::make(int radius, const RouteEdits& e, std::
         }
         if (!of.empty()) {
             const int k = std::max_element(of.begin(), of.end(), [](const auto& a, const auto& b) { return a.second < b.second; })->first;
-            const RoadClass& c = net.edges[static_cast<std::size_t>(k / 2)].cls;
+            static const RoadClass kNoClass{}; const RoadClass& c = (k >= 0 && static_cast<std::size_t>(k / 2) < net.edges.size() ? net.edges[static_cast<std::size_t>(k / 2)].cls : kNoClass);
             st.cls = k & 1 ? turned(c) : c;
         } else if (st.path) {
             st.cls.lane_dm = 13;
@@ -734,7 +734,7 @@ std::shared_ptr<const Preview> Work::make(int radius, const RouteEdits& e, std::
                 if (st.nodes[i] == k.first || st.nodes[i + 1] == k.first)
                     if (const double q = seg_dist(end, st.pts[i], st.pts[i + 1]); q < bd) bd = q, best = &st, seg = i;
         }
-        if (!best || best->on[seg]) continue;
+        if (!best || seg >= best->on.size() || seg + 1 >= best->nodes.size() || seg + 1 >= best->pts.size() || best->on[seg]) continue;
         PreviewStreet st = *best;
         const bool from_a = best->nodes[seg] == k.first;
         st.nodes = {best->nodes[seg], best->nodes[seg + 1]};
@@ -1137,18 +1137,23 @@ struct Look { // the streets by their nodes; the first metres drawn over a stree
         return {x, y};
     }
     [[nodiscard]] const PreviewStreet& st(Seg s) const { return p.streets[s.first]; }
-    [[nodiscard]] EditSeg key(Seg s) const { return edit_seg(st(s).nodes[s.second], st(s).nodes[s.second + 1]); }
+    [[nodiscard]] bool valid(Seg s) const { // Renew audit 1.44b: nodes/pts/on may disagree on a swapped/short street
+        return s.first < p.streets.size() && s.second + 1 < st(s).nodes.size() && s.second + 1 < st(s).pts.size() && s.second < st(s).on.size();
+    }
+    [[nodiscard]] EditSeg key(Seg s) const { return valid(s) ? edit_seg(st(s).nodes[s.second], st(s).nodes[s.second + 1]) : EditSeg{0, 0}; }
     [[nodiscard]] bool on_map(Seg s) const {
+        if (!valid(s)) return false;
         const V2d a = st(s).pts[s.second], b = st(s).pts[s.second + 1];
         return p.tiles.count(tile((a + b) * 0.5)) || p.tiles.count(tile(a)) || p.tiles.count(tile(b));
     }
     [[nodiscard]] bool touches(Seg s, TileXY t) const {
+        if (!valid(s)) return false;
         const V2d a = st(s).pts[s.second], b = st(s).pts[s.second + 1];
         return tile((a + b) * 0.5) == t || tile(a) == t || tile(b) == t;
     }
     // the way itself of a street that may be only its first metres
     [[nodiscard]] Seg whole(Seg s) const {
-        if (real[s.first]) return s;
+        if (s.first >= p.streets.size() || real[s.first]) return s;
         for (std::size_t i = 0; i < s.first; ++i)
             if (real[i] && st({i, 0}).way == st(s).way)
                 for (std::size_t k = 0; k + 1 < p.streets[i].nodes.size(); ++k)
@@ -1163,7 +1168,7 @@ bool bus_road(const std::string& h) { return h == "busway" || h == "bus_guideway
 } // namespace
 
 std::vector<EditSeg> to_tile_edge(const Preview& p, std::size_t street, std::size_t seg) {
-    if (street >= p.streets.size() || seg + 1 >= p.streets[street].pts.size()) return {};
+    if (street >= p.streets.size() || seg + 1 >= p.streets[street].pts.size() || seg + 1 >= p.streets[street].nodes.size() || seg >= p.streets[street].on.size()) return {};
     const Look l(p);
     const Seg first = l.whole({street, seg});
     const auto& s0 = l.st(first);
@@ -1268,7 +1273,7 @@ std::vector<EditSeg> depot_ways(const Preview& p, const std::vector<std::int64_t
     for (const auto& st : p.streets) {
         if (st.path) continue;
         const double dear = st.highway == "service" ? 3.0 : st.cls.rank >= 3 ? 1.5 : 1.0;
-        for (std::size_t i = 0; i + 1 < st.nodes.size(); ++i) {
+        for (std::size_t i = 0; i + 1 < st.nodes.size() && i + 1 < st.pts.size(); ++i) {
             const double c = len(st.pts[i + 1] - st.pts[i]) * dear;
             if (st.cls.fwd > 0) next[st.nodes[i]].push_back({st.nodes[i + 1], c});
             if (st.cls.back > 0) next[st.nodes[i + 1]].push_back({st.nodes[i], c});
