@@ -42,9 +42,9 @@ livello 1, da URL, da portale che lo serve, da crawl del sito operatore
 Segnalate da Ovi e verificate lo stesso giorno:
 
 - **STAR Mobility CCISS Asset 132349**, **Autoguidovie CCISS Asset 686247**,
-  **ATM CCISS Asset 191301**, **AddaBus CCISS Asset 2000147**: schede NeTEx profilo italiano livello 1,
+  **ATM CCISS Asset 191301**, **AddaBus CCISS Asset 2000147**, **NET Trasporti CCISS Asset 131272**: schede NeTEx profilo italiano livello 1,
   distribuzione `gz:xml`. Bottoni «leggi dentro Feditor» nel pannello
-  Lombardia e nelle zone STAR/AGI/ATM/AddaBus: scan della scheda asset dentro
+  Lombardia e nelle zone STAR/AGI/ATM/AddaBus/NET: scan della scheda asset dentro
   l'app, risorsa NeTEx, conversione GTFS interno, anteprima, import solo
   col pulsante OK. Niente browser.
 - **ATM Milano GTFS**: dataset Comune di Milano **ds929** e pagina AMAT
@@ -56,4 +56,4 @@ Segnalate da Ovi e verificate lo stesso giorno:
   `usbshare.agenziatpl.it`, **KO/non disponibile** il 29/12/2026. I link
   usbshare sono classificati `[usbshare KO]`, in fondo alla lista, e
   cliccarli spiega il fallback senza scaricare niente né aprire il
-  browser: CCISS NeTEx STAR/Autoguidovie/ATM/AddaBus o GTFS ATM Comune/AMAT.
+  browser: CCISS NeTEx STAR/Autoguidovie/ATM/AddaBus/NET o GTFS ATM Comune/AMAT.

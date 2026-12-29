@@ -674,7 +674,7 @@ void look(const std::vector<FinderState::File>& files, const fs::path& cache, co
     // still belong in THIS zone dropdown, as source entries (count 0 =
     // PDF/catalogue panel in the UI), not hidden in another window.
     static const char* const kLombardiaSourceZones[] = {
-        "Lombardia STAR Mobility", "Lombardia AGI Autoguidovie", "Lombardia AddaBus",
+        "Lombardia STAR Mobility", "Lombardia AGI Autoguidovie", "Lombardia AddaBus", "Lombardia NET",
         "Lombardia Trenord", "Lombardia Arriva", "Lombardia ASF",
         "Lombardia APAM", "Lombardia Linee Lecco",
     };

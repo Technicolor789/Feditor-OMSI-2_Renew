@@ -642,6 +642,7 @@ const char* const kCcissStarAssetUrl = "https://www.cciss.it/nap/mmtis/public/ca
 const char* const kCcissAgiAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/686247";
 const char* const kCcissAtmAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/191301";
 const char* const kCcissAddaBusAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/2000147"; // Ovi, 2026-12-29
+const char* const kCcissNetAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/131272"; // NET Nord Est Trasporti, Ovi 2026-12-29
 const char* const kAtmGtfsZipUrl = "https://dati.comune.milano.it/gtfs.zip";
 const char* const kAtmGtfsDatasetUrl = "https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs";
 const char* const kAmatGtfsUrl = "https://www.amat-mi.it/it/servizi/pubblicazione-orari-trasporto-pubblico-locale-formato-gtfs/";
@@ -819,9 +820,9 @@ void open_source_url(const char* url) { ShellExecuteA(nullptr, "open", url, null
 void draw_lombardia_sources(bool& next) {
     auto& s = is();
     if (s.cc != "IT") return;
-    if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
+    if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, NET, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
     ImGui::PushTextWrapPos(0.f);
-    ImGui::TextUnformatted("Questi operatori possono non comparire nella lista GTFS: Trenord ha GTFS ufficiale indicizzato qui; STAR/Autoguidovie/ATM/AddaBus hanno NeTEx CCISS (Asset 132349/686247/191301/2000147) e ATM anche GTFS Comune di Milano ds929/AMAT, letti dentro Feditor coi bottoni qui sotto; il catalogo GTFS Agenzia TPL si legge qui dentro ma i suoi file stanno su usbshare, KO il 29/12/2026, segnati [usbshare KO] con fallback NeTEx/GTFS ATM; Arriva/ASF hanno solo GTFS community BusOne. Nessun GTFS ufficiale diretto inventato.");
+    ImGui::TextUnformatted("Questi operatori possono non comparire nella lista GTFS: Trenord ha GTFS ufficiale indicizzato qui; STAR/Autoguidovie/ATM/AddaBus/NET hanno NeTEx CCISS (Asset 132349/686247/191301/2000147/131272) e ATM anche GTFS Comune di Milano ds929/AMAT, letti dentro Feditor coi bottoni qui sotto; il catalogo GTFS Agenzia TPL si legge qui dentro ma i suoi file stanno su usbshare, KO il 29/12/2026, segnati [usbshare KO] con fallback NeTEx/GTFS ATM; Arriva/ASF hanno solo GTFS community BusOne. Nessun GTFS ufficiale diretto inventato.");
     ImGui::PopTextWrapPos();
     struct Src { const char* label; const char* url; bool in_app = false; }; // in_app: read inside Feditor, niente browser
     static const Src kSrc[] = {
@@ -829,6 +830,7 @@ void draw_lombardia_sources(bool& next) {
         {"Autoguidovie CCISS NeTEx Asset 686247", kCcissAgiAssetUrl, true},
         {"ATM Milano CCISS NeTEx Asset 191301", kCcissAtmAssetUrl, true},
         {"AddaBus CCISS NeTEx Asset 2000147", kCcissAddaBusAssetUrl, true},
+        {"NET Trasporti CCISS NeTEx Asset 131272", kCcissNetAssetUrl, true},
         {"ATM Milano GTFS Comune ds929 (gtfs.zip)", kAtmGtfsZipUrl, true},
         {"ATM Milano GTFS dataset Comune ds929", kAtmGtfsDatasetUrl, true},
         {"ATM Milano GTFS AMAT", kAmatGtfsUrl, true},
@@ -869,7 +871,7 @@ bool lombardia_source_zone(const std::string& zone) {
     return zone.rfind("Lombardia ", 0) == 0 &&
            (zone.find("STAR") != std::string::npos || zone.find("AGI") != std::string::npos ||
             zone.find("ATM") != std::string::npos ||
-            zone.find("AddaBus") != std::string::npos || zone.find("Trenord") != std::string::npos ||
+            zone.find("AddaBus") != std::string::npos || zone.find("NET") != std::string::npos || zone.find("Trenord") != std::string::npos ||
             zone.find("Arriva") != std::string::npos || zone.find("ASF") != std::string::npos ||
             zone.find("APAM") != std::string::npos || zone.find("Linee Lecco") != std::string::npos);
 }
@@ -891,6 +893,9 @@ void draw_lombardia_zone_panel(const std::string& zone) {
                  {"ATM Milano CCISS NeTEx Asset 191301", kCcissAtmAssetUrl, true}}},
         {"AddaBus", {{"AddaBus CCISS NeTEx Asset 2000147", kCcissAddaBusAssetUrl, true},
                  {"AddaBus sito ufficiale", "https://addabus.it/"},
+                 {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
+        {"NET", {{"NET Trasporti CCISS NeTEx Asset 131272", kCcissNetAssetUrl, true},
+                 {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true},
                  {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"Trenord", {{"Trenord sito ufficiale", "https://www.trenord.it/"},
                      {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
