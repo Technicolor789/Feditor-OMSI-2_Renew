@@ -36,6 +36,12 @@ void draw_historical_create();
 // The depot file (.hof) of a map, and into the buses with it (hof_window.cpp)
 void open_hof_window();
 void draw_hof_window();
+// What Feditor left on the disk (disk_window.cpp)
+void open_disk_window();
+void draw_disk_window();
+// The error logs, ready to be sent (send_log_window.cpp)
+void open_send_log_window();
+void draw_send_log_window();
 // The preview for a map of a place, without a line: its streets that many metres round.
 void open_place_preview(const std::string& folder, const std::string& friendly, double lat, double lon, int around);
 // The full-screen preview of what a line's map will have (route_preview_window.cpp). start: called with the options and

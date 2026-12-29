@@ -33,6 +33,12 @@ inline State g;
 inline std::vector<Card> cards() {
     using i18n::tr_lit;
     std::vector<Card> c = {
+        {"bridge", tr_lit("Puentes, estaciones y fondos"),
+         tr_lit("Los mapas nuevos traen puentes colgantes, atirantados, de arco y de hierro, andenes, campanarios y monumentos donde los marca OpenStreetMap, y el paisaje sigue más allá del borde del mapa. Vos elegís cuánto: nada, normal o mucho."), Try::None},
+        {"tram", tr_lit("Trenes y tranvías en tus mapas"),
+         tr_lit("Elegí uno de los trenes o tranvías que tenés instalados y va a andar todo el día por las vías del mapa. Además, más líneas del Reino Unido y casas inglesas nuevas."), Try::None},
+        {"tower", tr_lit("Tus objetos, y nada se pierde"),
+         tr_lit("Elegí con qué objetos se arma cada mapa, encontrá los depósitos de la ciudad y, si el editor se cierra de golpe, recuperá los cambios al volver a abrirlo."), Try::None},
         {"italy", tr_lit("Sendas elevadas, paradas y campings"),
          tr_lit("Los mapas nuevos traen lomas y sendas con relieve, paradas italianas con «BUS» pintado y campings con carpas y casas rodantes."), Try::None},
         {"people", tr_lit("Gente que sube y baja de los autos"),

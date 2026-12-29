@@ -2,7 +2,9 @@
 // Feditor's update check: at start-up the latest GitHub release of the project is looked up on a worker
 // thread; when it is newer than this build the editor asks whether to update. Updating downloads the
 // release zip, closes the editor, unpacks it over the install folder and opens the editor again.
-// FEDITOR_NO_UPDATE_CHECK=1 turns the check off, and the one-time user count (FEDITOR_NO_COUNT=1: only that).
+// Renew: update check and user counter are OFF by default here (the upstream zip would overwrite Renew);
+// opt in with FEDITOR_RENEW_UPDATE_CHECK=1 / FEDITOR_RENEW_COUNT=1. FEDITOR_NO_UPDATE_CHECK=1 /
+// FEDITOR_NO_COUNT=1 still force them off.
 #include <string>
 
 namespace omsi::updater {
@@ -26,12 +28,13 @@ void start_download_and_install();  // State::Available -> Downloading -> ReadyT
 // folder and starts the editor again. The caller closes the editor right after.
 bool launch_installer();
 // Start-up, before the map picker: checks (a window only if it takes long), asks, downloads with a progress
-// window and starts the installer. True = the installer runs: the caller exits at once.
+// window and starts the installer. A newer version has to be installed to go
+// on, but with no internet or after a failed try. True = the installer runs, or the user would not: the caller exits at once.
 bool run_startup_update();
 // Once after an update (never on a first install, never twice): the window of ui/news_window.hpp says what is new in
 // kNewsVersion, the version its cards belong to (a build older than that says nothing).
 // The version seen last is kept beside the .exe (feditor_version.txt).
-inline constexpr const char* kNewsVersion = "1.41";
+inline constexpr const char* kNewsVersion = "1.43";
 [[nodiscard]] bool news_pending();
 void news_seen();                   // it is on the screen: not again for this version
 void dismiss();                     // "not now": no more prompts this run
