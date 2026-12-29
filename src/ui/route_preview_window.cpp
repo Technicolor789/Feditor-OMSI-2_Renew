@@ -1417,6 +1417,28 @@ void draw_left() {
 
     if (ImGui::Button(tr_lit("Volver a bajar las calles"), ImVec2(-1.f, 0.f))) rg::refresh_streets(), again();
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr_lit("Las calles bajadas se guardan diez días. Si acabás de corregir algo en OpenStreetMap, esto lo trae ahora."));
+    // Geofabrik spare (docs/provider-osm-fallback.md): one download, then the
+    // streets come off this disk when no Overpass mirror answers.
+    if (const auto offer = rg::region_offer(); !offer.name.empty()) {
+        if (offer.busy) {
+            char t[160];
+            std::snprintf(t, sizeof(t), "Respaldo Geofabrik %s: scaricati %llu MB...", offer.name.c_str(),
+                          static_cast<unsigned long long>(offer.got >> 20));
+            note(t);
+        } else if (offer.kept) {
+            note(("Respaldo Geofabrik presente: " + offer.name + (offer.day.empty() ? "" : " (" + offer.day + ")") +
+                  ". Se OSM non risponde, le strade mancanti escono da lì.").c_str());
+        } else {
+            char t[200];
+            std::snprintf(t, sizeof(t), "Scarica respaldo Geofabrik: %s (~%llu MB, una volta sola)", offer.name.c_str(),
+                          static_cast<unsigned long long>((offer.bytes + (1ull << 20) - 1) >> 20));
+            if (ImGui::Button(t, ImVec2(-1.f, 0.f))) rg::download_region();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", "Estratto OpenStreetMap ufficiale Geofabrik (ODbL), scaricato una volta e tenuto in cache: "
+                                        "quando i mirror Overpass non rispondono, anteprima e generazione leggono le strade da lì, senza chiedere ai server.");
+            if (!offer.error.empty()) note(offer.error.c_str());
+        }
+    }
     find_depot();
 
     ImGui::SeparatorText(tr_lit("Ver"));

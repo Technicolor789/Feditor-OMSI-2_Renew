@@ -27,7 +27,7 @@ using ui::i18n::tr_lit;
 
 namespace {
 
-constexpr const wchar_t* kUa = L"User-Agent: Feditor (OMSI map editor)\r\n";
+constexpr const wchar_t* kUa = L"User-Agent: Feditor-Renew/1.44 (+https://github.com/Technicolor789/Feditor-OMSI-2_Renew)\r\n";
 constexpr const char* kIndex = "https://download.geofabrik.de/index-v1.json";
 
 // ---- which region ----

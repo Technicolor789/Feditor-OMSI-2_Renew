@@ -16,6 +16,7 @@
 #include "omsi/http_client.hpp"
 #include "omsi/logger.hpp"
 #include "omsi/path_utf8.hpp"
+#include "routegen/local_region.hpp"
 #include "routegen/osm_data.hpp"
 #include "routegen/route_edits.hpp"
 #include "ui/i18n.hpp"
@@ -27,7 +28,7 @@ using ui::i18n::tr_lit;
 
 namespace {
 
-constexpr const wchar_t* kUa = L"User-Agent: Feditor (OMSI map editor)\r\n";
+constexpr const wchar_t* kUa = L"User-Agent: Feditor-Renew/1.44 (+https://github.com/Technicolor789/Feditor-OMSI-2_Renew)\r\n";
 constexpr std::size_t kPer = 8; // tiles per query (16 timed out / 504 on the mirrors at 676 tiles)
 
 double ms_since(std::chrono::steady_clock::time_point t) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); }
@@ -206,7 +207,26 @@ void fetch(Session& s, Got& g) {
         return;
     }
     g.d = {};
-    if (g.b.rels || !g.b.route || !servers_rest().empty()) return; // (they asked for time: the window says until when)
+    if (g.b.rels || !g.b.route) return;
+    // Geofabrik spare: if the region extract is already on this disk, the missing
+    // streets come out of it instead of asking anybody (generation already did
+    // this in fetch_features; the preview did not, so 8 tiles stayed missing).
+    if (!s.cache.empty() && region_covers(s.cache, g.b.boxes)) {
+        std::string rerr;
+        if (read_region(s.cache, g.b.boxes, g.d, rerr, &s.job)) {
+            std::erase_if(g.d.ways, [](const auto& w) { return !wanted_way(w.second.tags); });
+            std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
+            std::unordered_set<std::int64_t> used;
+            for (const auto& [id, w] : g.d.ways) used.insert(w.nodes.begin(), w.nodes.end());
+            std::erase_if(g.d.nodes, [&](const auto& n) { return !used.count(n.first); });
+            log::info("preview: streets from the Geofabrik region kept on this disk, no server asked");
+            g.ok = true;
+            return;
+        }
+        g.d = {};
+    }
+    if (!s.cache.empty()) look_up_region(s.cache, g.b.boxes); // (so the window can offer the one-time Geofabrik download)
+    if (!servers_rest().empty()) return; // (they asked for time: the window says until when)
     // the query servers are down: the lines' own tiles from OpenStreetMap itself, one at a time (and kept as the
     // generator keeps them: it asks for the same boxes)
     for (const auto& b : g.b.boxes) {

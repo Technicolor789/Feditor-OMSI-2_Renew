@@ -234,7 +234,7 @@ std::string url_escape(const std::string& s) {
     return o;
 }
 
-constexpr const wchar_t* kUa = L"User-Agent: Feditor (OMSI map editor)\r\n";
+constexpr const wchar_t* kUa = L"User-Agent: Feditor-Renew/1.44 (+https://github.com/Technicolor789/Feditor-OMSI-2_Renew)\r\n";
 
 bool pause(int ms, const Job* job) {
     for (int t = 0; t < ms; t += 100) {
@@ -360,9 +360,12 @@ void keep_answers_in(const std::filesystem::path& dir) {
 }
 
 namespace {
-constexpr int kServers = 4;
-constexpr const char* kHosts[kServers] = {"https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
-                                          "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"};
+// Public Overpass instances listed on the OSM wiki, no key, fair use (docs/provider-osm-fallback.md).
+// overpass.kumi.systems is the old name of overpass.private.coffee: listing both would ask the
+// same provider twice, so only the current name stays.
+constexpr int kServers = 3;
+constexpr const char* kHosts[kServers] = {"https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+                                          "https://maps.mail.ru/osm/tools/overpass/api/interpreter"};
 std::mutex g_servers_mu;
 // Until when each server asked to be left alone (time_t): nobody asks it anything before, whatever window or thread it is.
 // Also on disk, beside the answers: it holds after Feditor is closed, and for another one running.
