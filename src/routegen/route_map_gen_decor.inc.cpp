@@ -165,10 +165,10 @@ void Gen::plan_decor() {
         std::vector<V2d> p;
         const Tags* tags;
     };
-    std::vector<Area2> decks;
+    std::vector<Area2> bridge_decks;
     std::vector<std::pair<V2d, std::string>> supports;
     for (const OWay* o : ways)
-        if (closed(*o) && tag(o->tags, "man_made") == "bridge") decks.push_back({points(*o), &o->tags});
+        if (closed(*o) && tag(o->tags, "man_made") == "bridge") bridge_decks.push_back({points(*o), &o->tags});
     for (const auto& [id, n] : dots)
         if (const auto& s = tag(n->tags, "bridge:support"); !s.empty()) supports.push_back({fr.to_plane(n->lat, n->lon), s});
     struct Bit { // a stretch of a street or a railway up on one
@@ -187,16 +187,16 @@ void Gen::plan_decor() {
         const auto done = [&] {
             if (cur.s.size() >= 3) {
                 const V2d c = cur.s[cur.s.size() / 2].p;
-                for (const auto& a : decks)
+                for (const auto& a : bridge_decks)
                     if (a.p.size() > 2 && ring_has(a.p, c)) cur.deck = &a;
-                const auto told = [](const Tags& t) {
+                const auto kind_of = [](const Tags& t) {
                     const auto& s = tag(t, "bridge:structure");
                     return s.empty() ? tag(t, "bridge") : s;
                 };
-                cur.kind = decor::bridge_of(told(e.tags));
-                if (cur.kind == decor::Bridge::none && cur.deck) cur.kind = decor::bridge_of(told(*cur.deck->tags));
+                cur.kind = decor::bridge_of(kind_of(e.tags));
+                if (cur.kind == decor::Bridge::none && cur.deck) cur.kind = decor::bridge_of(kind_of(*cur.deck->tags));
                 if (cur.kind == decor::Bridge::none)
-                    if (const auto it = w.ways.find(e.way); it != w.ways.end()) cur.kind = decor::bridge_of(told(it->second.tags));
+                    if (const auto it = w.ways.find(e.way); it != w.ways.end()) cur.kind = decor::bridge_of(kind_of(it->second.tags));
                 if (cur.kind != decor::Bridge::none) bits.push_back(cur);
             }
             cur.s.clear();
@@ -214,11 +214,11 @@ void Gen::plan_decor() {
     };
     for (std::size_t i = 0; i < net.edges.size(); ++i) cut_bits(net.edges[i], static_cast<int>(i));
     // the stretches of one bridge: one after the other, or side by side
-    int groups = 0;
+    int ngroups = 0;
     for (std::size_t i = 0; i < bits.size(); ++i) {
         if (bits[i].group >= 0) continue;
         std::vector<std::size_t> todo{i};
-        bits[i].group = groups;
+        bits[i].group = ngroups;
         while (!todo.empty()) {
             const Bit a = bits[todo.back()];
             todo.pop_back();
@@ -230,17 +230,17 @@ void Gen::plan_decor() {
                 if (!one && std::fabs(dot(da, db)) > 0.8)
                     for (std::size_t x = 0; x < a.s.size() && !one; x += a.s.size() / 40 + 1)
                         for (const std::size_t y : {std::size_t{0}, b.s.size() / 2, b.s.size() - 1}) one = one || len(a.s[x].p - b.s[y].p) < a.half + b.half + 9;
-                if (one) b.group = groups, todo.push_back(j);
+                if (one) b.group = ngroups, todo.push_back(j);
             }
         }
-        ++groups;
+        ++ngroups;
     }
     int n_bridges = 0;
     std::map<int, double> reach; // how long each is
     for (const auto& b : bits)
         for (const auto& c : bits)
             if (b.group == c.group) reach[b.group] = (std::max)({reach[b.group], len(b.s.front().p - c.s.back().p), len(b.s.front().p - c.s.front().p), len(b.s.back().p - c.s.back().p)});
-    for (int g = 0; g < groups; ++g) {
+    for (int g = 0; g < ngroups; ++g) {
         std::vector<const Bit*> of;
         for (const auto& b : bits)
             if (b.group == g) of.push_back(&b);
@@ -428,8 +428,8 @@ void Gen::plan_decor() {
         const Turned b = box_of(a.p);
         const double k = scale_at(tile_at(b.c)), l = b.l * k, wd = b.w * k;
         if (l * wd < (kind == "chapel" ? 90 : 160)) continue;
-        const double side = (std::clamp)(wd * 0.3, 3.5, 10.0), told = number_in(tag(*a.tags, "height"));
-        const double h = (std::clamp)(told > 14 ? told : l * (kind == "cathedral" ? 0.85 : 0.75) + 6, 14.0, 95.0);
+        const double side = (std::clamp)(wd * 0.3, 3.5, 10.0), height_told = number_in(tag(*a.tags, "height"));
+        const double h = (std::clamp)(height_told > 14 ? height_told : l * (kind == "cathedral" ? 0.85 : 0.75) + 6, 14.0, 95.0);
         const V2d west = b.d.x > 0 ? b.d * -1.0 : b.d; // (the end towards the sunset)
         const V2d p = b.c + west * ((l / 2 - side / 2 - 0.3) / k);
         const unsigned q = hash_of(a.id);

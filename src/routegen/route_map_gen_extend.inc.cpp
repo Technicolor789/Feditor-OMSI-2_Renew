@@ -486,16 +486,16 @@ bool Gen::pin_end(Edge& e, bool b, V2d p, V2d dir, double z, double slope) {
 void Gen::fit_to_old() {
     fit = {};
     const std::size_t n0 = net.edges.size(), c0 = net.clusters.size();
-    std::vector<char> mine(c0, 0);
+    std::vector<char> own_cluster(c0, 0);
     for (std::size_t c = 0; c < c0; ++c) {
         auto& k = net.clusters[c];
         TileKey t;
         fr.tile_of(k.c, t.first, t.second);
-        mine[c] = tile_order.count(t) > 0 && std::none_of(k.nodes.begin(), k.nodes.end(), [&](std::int64_t n) { return old_nodes.count(n) > 0; });
-        if (!mine[c]) k.edges.clear();
+        own_cluster[c] = tile_order.count(t) > 0 && std::none_of(k.nodes.begin(), k.nodes.end(), [&](std::int64_t n) { return old_nodes.count(n) > 0; });
+        if (!own_cluster[c]) k.edges.clear();
     }
     std::vector<char> crossing(c0, 0); // (as the whole network has it, before anything is taken out)
-    for (std::size_t c = 0; c < c0; ++c) crossing[c] = mine[c] && !net.clusters[c].joint && (net.clusters[c].edges.size() >= 2 || net.clusters[c].round);
+    for (std::size_t c = 0; c < c0; ++c) crossing[c] = own_cluster[c] && !net.clusters[c].joint && (net.clusters[c].edges.size() >= 2 || net.clusters[c].round);
     const auto is_crossing = [&](int c) { return crossing[static_cast<std::size_t>(c)] != 0; };
     const auto loose = [&](int edge) { // a crossing that is none: the edge just ends there
         Cluster k;
@@ -636,7 +636,7 @@ void Gen::fit_to_old() {
             }
     // one old street that runs on through what is only a change of width to the new network: nothing to make there
     for (std::size_t c = 0; c < c0; ++c) {
-        if (!mine[c]) continue;
+        if (!own_cluster[c]) continue;
         std::vector<const Attach*> here;
         for (const auto& a : att)
             if (a.cluster == static_cast<int>(c)) here.push_back(&a);
@@ -681,11 +681,11 @@ void Gen::fit_to_old() {
             const V2d p0 = x.line.front(), p1 = x.line.back();
             if (A) {
                 // (its other end: the old crossing there, or none)
-                const int far_ = own_a ? O.a : own_b ? O.b : -1;
+                const int far_cluster = own_a ? O.a : own_b ? O.b : -1;
                 (A->b ? x.b : x.a) = A->cluster;
                 net.edges.push_back(x);
                 net.clusters[static_cast<std::size_t>(A->cluster)].edges.push_back(id);
-                const int k = crossing_of(far_, id);
+                const int k = crossing_of(far_cluster, id);
                 (A->b ? net.edges.back().a : net.edges.back().b) = k;
                 if (!net.clusters[static_cast<std::size_t>(k)].old) net.clusters[static_cast<std::size_t>(k)].c = A->b ? p0 : p1;
             } else {

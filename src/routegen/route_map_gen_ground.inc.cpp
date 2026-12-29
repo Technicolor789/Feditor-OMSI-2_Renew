@@ -122,18 +122,18 @@ void Gen::ground_layers(std::string& raw) {
         std::size_t p = t.find(L'\n', at);
         if (p == std::wstring::npos) return;
         const std::wstring first = t.substr(p + 1, t.find_first_of(L"\r\n", p + 1) - p - 1);
-        int mine = -1;
+        int layer_found = -1;
         for (int i = 0; i < static_cast<int>(kLayers); ++i) {
             const std::wstring k = std::wstring(L"\\") + kNames[i];
-            if (first.size() > k.size() && first.compare(first.size() - k.size(), k.size(), k) == 0) mine = i, layers[static_cast<std::size_t>(i)] = n;
+            if (first.size() > k.size() && first.compare(first.size() - k.size(), k.size(), k) == 0) layer_found = i, layers[static_cast<std::size_t>(i)] = n;
         }
         for (const char* f : kStraws) // (a photo in place of the drawn one)
-            if (n > 0 && first == L"Texture\\" + std::wstring(f, f + std::strlen(f))) mine = static_cast<int>(kLayDry), layers[kLayDry] = n;
+            if (n > 0 && first == L"Texture\\" + std::wstring(f, f + std::strlen(f))) layer_found = static_cast<int>(kLayDry), layers[kLayDry] = n;
         ++n;
         for (int i = 0; i < 5 && p != std::wstring::npos; ++i) {
             p = t.find(L'\n', p + 1);
-            if (i == 1 && mine >= 0 && p != std::wstring::npos) // (its third line: the masks are 2 to that many points a side)
-                if (const int e = static_cast<int>(std::wcstol(t.c_str() + p + 1, nullptr, 10)); e >= 6 && e <= 11) layer_px[static_cast<std::size_t>(mine)] = 1 << e;
+            if (i == 1 && layer_found >= 0 && p != std::wstring::npos) // (its third line: the masks are 2 to that many points a side)
+                if (const int e = static_cast<int>(std::wcstol(t.c_str() + p + 1, nullptr, 10)); e >= 6 && e <= 11) layer_px[static_cast<std::size_t>(layer_found)] = 1 << e;
         }
         end = p == std::wstring::npos ? t.size() : p + 1;
     }
@@ -394,7 +394,7 @@ void Gen::paint_ground(map::MapTileData& t) {
         for (int j = 0; j < N; ++j)
             for (int i = 0; i < N; ++i)
                 if (const auto at = static_cast<std::size_t>(j) * N + static_cast<std::size_t>(i); k[at] != kUnknown && !set[at]) front.push_back({i, j});
-        for (int far_ = 1; far_ <= 14 && !front.empty(); ++far_) {
+        for (int ring = 1; ring <= 14 && !front.empty(); ++ring) {
             next.clear();
             for (const auto& [i, j] : front) {
                 const auto from = k[static_cast<std::size_t>(j) * N + static_cast<std::size_t>(i)];
@@ -404,7 +404,7 @@ void Gen::paint_ground(map::MapTileData& t) {
                     const auto at = static_cast<std::size_t>(y) * N + static_cast<std::size_t>(x);
                     if (k[at] != kUnknown) continue;
                     // (grass grows up to a tree's foot, a path does not end at its shade)
-                    k[at] = open[at] && leaves[at] > 0 && (far_ > 3 || from == kEarthy) ? kGrass : from;
+                    k[at] = open[at] && leaves[at] > 0 && (ring > 3 || from == kEarthy) ? kGrass : from;
                     next.push_back({x, y});
                 }
             }

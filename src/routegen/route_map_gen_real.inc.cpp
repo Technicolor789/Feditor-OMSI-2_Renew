@@ -461,13 +461,13 @@ void Gen::add_arrows(map::MapTileData& t) {
         }
         // where its line meets the other street's, and on from there: 10 m, or as far as the houses across
         const double cr = cross(q.d0, q.d1);
-        double far_ = std::fabs(cr) > 0.4 ? cross(in.p - out.p, q.d1) / cr : dot(c.c - out.p, q.d0);
-        far_ = (std::clamp)(far_, 2.0, 60.0);
+        double reach = std::fabs(cr) > 0.4 ? cross(in.p - out.p, q.d1) / cr : dot(c.c - out.p, q.d0);
+        reach = (std::clamp)(reach, 2.0, 60.0);
         double past = arrows::past(ahead >= 0, y.cls.half());
         if (c.round) past = (std::max)(past, c.ring_r + c.ring_w * 0.5 + 1.0);
         const bool left = q.ang > 0;
         const int n = hung[{q.a.edge, q.a.fwd, left}]++; // (two streets to the same side: one sign next to the other)
-        const V2d p = out.p + q.d0 * (far_ + past) + right_of(q.d0) * ((left ? -1.0 : 1.0) * (arrows::kSide + arrows::kNext * n));
+        const V2d p = out.p + q.d0 * (reach + past) + right_of(q.d0) * ((left ? -1.0 : 1.0) * (arrows::kSide + arrows::kNext * n));
         hang(left ? kLeft : kRight, p, q.d0, out.z, {to_ansi(text_of(q.says))});
         if (ahead < 0) continue;
         const auto& e = net.edges[static_cast<std::size_t>(ahead)];

@@ -287,8 +287,8 @@ std::vector<std::pair<V2d, double>> Gen::add_outdoors(map::MapTileData& t) {
                 const V2d p{x + 0.1 * (q % 45), y + 0.1 * ((q >> 7) % 45)};
                 if (!inside(p) || !in_area(a, p)) continue;
                 const Shore* w = nullptr;
-                const double far_ = shore_gap(p, 48, &w);
-                if (far_ < 8 || (q >> 14) % 100 >= (far_ < 1e8 ? 34u : 5u) || !open_at(p, 1.6, 0.6) || !sandy(p) || !near_street(p, 180)) continue;
+                const double shore_gap_m = shore_gap(p, 48, &w);
+                if (shore_gap_m < 8 || (q >> 14) % 100 >= (shore_gap_m < 1e8 ? 34u : 5u) || !open_at(p, 1.6, 0.6) || !sandy(p) || !near_street(p, 180)) continue;
                 const V2d to = w ? w->in : sea;
                 const int band = kCloth[(q >> 20) % 4];
                 draw(p, [&](o3d::WritableMesh& m, V2d c, double z) {

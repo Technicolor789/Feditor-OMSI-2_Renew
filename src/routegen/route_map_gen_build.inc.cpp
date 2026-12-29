@@ -637,9 +637,9 @@ void Gen::index_roads() {
         const bool hung = is_hung(cl);
         const bool paved = rank < 3 && walks_n >= 2; // (add_crossing gives it sidewalks)
         if (!hung && cl.lift >= -1.2) {
-            double far_ = 0;
-            for (const auto& q : ends) far_ = (std::max)(far_, len(q.p - cl.c));
-            add_plate(cl.c, far_, ends);
+            double reach = 0;
+            for (const auto& q : ends) reach = (std::max)(reach, len(q.p - cl.c));
+            add_plate(cl.c, reach, ends);
             auto& pl = plates.back();
             for (const auto& q : ends) {
                 const V2d side = right_of(norm(q.p - cl.c)) * ((std::max)(1.0, q.h - q.w) + 0.6);
@@ -3198,9 +3198,9 @@ bool Gen::run() {
         t.has_terrain = true;
         t.path = map_dir / ("tile_" + std::to_string(k.first) + "_" + std::to_string(k.second) + ".map");
         const V2d o = fr.tile_origin(k.first, k.second);
-        const auto mine = sp_of.find(k);
-        if (mine != sp_of.end())
-            for (const auto& [e, i] : mine->second)
+        const auto splines_it = sp_of.find(k);
+        if (splines_it != sp_of.end())
+            for (const auto& [e, i] : splines_it->second)
             t.splines.push_back(inst_in(net.edges[static_cast<std::size_t>(e)], static_cast<std::size_t>(i), k));
         put_bikes(t);
         put_rails(t);

@@ -607,14 +607,14 @@ void Gen::add_piers(map::MapTileData& t) {
     const double k = fr.scale(t.grid_y);
     std::map<std::pair<int, int>, o3d::WritableMesh> cells; // 64 m
     int n = 0;
-    const auto mine = [&](V2d p) {
+    const auto on_tile = [&](V2d p) {
         TileKey q;
         fr.tile_of(p, q.first, q.second);
         return q == TileKey{t.grid_x, t.grid_y};
     };
     const auto deck = [&](V2d p, V2d d, double hl, double hw, bool stone) {
         double lv = 0;
-        if (!mine(p) || !water_level(p, lv) || n >= 1500) return;
+        if (!on_tile(p) || !water_level(p, lv) || n >= 1500) return;
         if (area_at(p, 1u << 1) < 0 && terrain(p) > lv + 0.6) return; // (what of it is on land needs no deck)
         const std::pair<int, int> c{static_cast<int>((p.x - org.x) / 64), static_cast<int>((p.y - org.y) / 64)};
         auto& m = cells[c];
@@ -689,7 +689,7 @@ void Gen::add_piers(map::MapTileData& t) {
                     const V2d at = p + d * (l * (j + 0.5) / parts);
                     const Shore* s = nullptr;
                     double lv = 0;
-                    if (!mine(at) || shore_gap(at, 1.5, &s) > 1.5 || !s->paved || std::fabs(dot(s->in, d)) > 0.3 || !water_level(at, lv) || road_gap(at) < 0.4) continue;
+                    if (!on_tile(at) || shore_gap(at, 1.5, &s) > 1.5 || !s->paved || std::fabs(dot(s->in, d)) > 0.3 || !water_level(at, lv) || road_gap(at) < 0.4) continue;
                     const V2d back = s->in * -1.0;
                     const double hl = l / parts / 2;
                     double wide = 0;

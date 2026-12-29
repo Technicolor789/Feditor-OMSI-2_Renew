@@ -359,7 +359,7 @@ void Gen::dress_houses() {
         const unsigned first = h.seed;
         double least = 1e18;
         unsigned best = first;
-        std::vector<int> mine;
+        std::vector<int> photos_best;
         for (unsigned t = 0; t < 14; ++t) {
             h.look = first + t * 0x9E3779B9u;
             const Shown q = shown_by(h);
@@ -371,11 +371,11 @@ void Gen::dress_houses() {
                             if (const double d = len(p - c); d < 26)
                                 for (const int f : had)
                                     if (std::binary_search(q.photos.begin(), q.photos.end(), f)) bad += 26 - d;
-            if (bad < least) least = bad, best = h.look, mine = q.photos;
+            if (bad < least) least = bad, best = h.look, photos_best = q.photos;
             if (bad < 0.01) break;
         }
         h.look = best;
-        if (!mine.empty()) seen[at].push_back({c, std::move(mine)});
+        if (!photos_best.empty()) seen[at].push_back({c, std::move(photos_best)});
     }
     log::info("routegen: houses: " + std::to_string(with) + " with photographed fronts (" + std::to_string(kinds[0]) + " homes, " + std::to_string(kinds[1]) + " shops, " + std::to_string(kinds[2]) + " flats, " + std::to_string(kinds[3]) + " works), " + std::to_string(plain) + " drawn, " + std::to_string(moved.load()) + " fronts put to the sidewalk's edge, " + std::to_string(corners.load()) + " cut corners, " + std::to_string(shaped) + " roofs of their own");
     std::string of;
@@ -867,8 +867,8 @@ void Gen::add_houses(map::MapTileData& t) {
         hide_walls();
     });
     const TileKey tk{t.grid_x, t.grid_y};
-    const auto mine = lots.find(tk);
-    if (mine == lots.end()) return;
+    const auto lots_it = lots.find(tk);
+    if (lots_it == lots.end()) return;
     const V2d org = fr.tile_origin(tk.first, tk.second);
     const double k = fr.scale(tk.second);
     // The houses of a cell are one object, some 100 m wide: with 64 m a dense tile was 61 objects and 480 draw calls of the
@@ -876,7 +876,7 @@ void Gen::add_houses(map::MapTileData& t) {
     const int across = (std::max)(1, static_cast<int>(std::lround(fr.tile_span() / 100.0)));
     const double wide = fr.tile_span() / across;
     std::map<std::pair<int, int>, std::vector<const Lot*>> cells;
-    for (const auto& l : mine->second)
+    for (const auto& l : lots_it->second)
         cells[{(std::clamp)(static_cast<int>((l.c.x - org.x) / wide), 0, across - 1), (std::clamp)(static_cast<int>((l.c.y - org.y) / wide), 0, across - 1)}].push_back(&l);
     for (const auto& [ck, v] : cells) {
         const V2d c{org.x + (ck.first + 0.5) * wide, org.y + (ck.second + 0.5) * wide};
@@ -934,6 +934,6 @@ void Gen::add_houses(map::MapTileData& t) {
         }
         finish();
     }
-    const int count = static_cast<int>(mine->second.size());
+    const int count = static_cast<int>(lots_it->second.size());
     job.edit([&](Snapshot& s) { s.houses += count; });
 }

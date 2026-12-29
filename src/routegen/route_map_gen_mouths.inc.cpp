@@ -222,8 +222,8 @@ void Gen::mouth_case(int ci, MouthCase& m) {
             l.edge = at, l.b = b, l.key = mouth_key(e, b), l.other = mouth_key(e, !b);
             // (left as it is: a loop, one the map's edge cut, a bridge's end, one that is in the map already)
             const bool fixed = e.a == e.b || e.old || e.bridge || e.tunnel || std::fabs(laid - e.length) > 1.0;
-            const int far_ = b ? e.a : e.b;
-            const auto* to = far_ < 0 ? nullptr : &net.clusters[static_cast<std::size_t>(far_)];
+            const int far_cluster = b ? e.a : e.b;
+            const auto* to = far_cluster < 0 ? nullptr : &net.clusters[static_cast<std::size_t>(far_cluster)];
             const bool alone = !to || to->joint || to->edges.size() == 1;
             l.own = (std::max)(0.0, e.length - kLeast), l.ends = to && to->edges.size() == 1 && !to->round && !to->joint;
             if (!fixed) {
@@ -334,10 +334,10 @@ double Gen::lie_over(const MouthCase& m, const Network& n) const {
     for (const auto& g : m.legs) {
         const auto& e = n.edges[static_cast<std::size_t>(g.edge)];
         Strip s{{}, e.cls.road_half(), e.cls.half_at(g.b ? 1 : -1), e.cls.half_at(g.b ? -1 : 1), {1e9, 1e9}, {-1e9, -1e9}};
-        const double far_ = (std::min)(45.0, e.length);
-        const int k = (std::max)(1, static_cast<int>(far_ / 1.5));
+        const double reach = (std::min)(45.0, e.length);
+        const int k = (std::max)(1, static_cast<int>(reach / 1.5));
         for (int i = 0; i <= k; ++i) {
-            const V2d q = spot(e, g.b ? e.length - far_ * i / k : far_ * i / k).p;
+            const V2d q = spot(e, g.b ? e.length - reach * i / k : reach * i / k).p;
             s.p.push_back(q);
             s.lo = {(std::min)(s.lo.x, q.x), (std::min)(s.lo.y, q.y)}, s.hi = {(std::max)(s.hi.x, q.x), (std::max)(s.hi.y, q.y)};
         }

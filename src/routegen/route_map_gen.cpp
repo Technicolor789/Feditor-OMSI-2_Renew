@@ -348,13 +348,13 @@ struct Gen {
         if (!photo_file || (!tile_order.count(k) && !ctx.count(k))) return {};
         std::promise<Photo> made_photo;
         std::shared_future<Photo> f;
-        bool mine = false;
+        bool mine_photo = false;
         {
             std::lock_guard<std::mutex> lk(photo_mu);
             const auto it = photo_kept.find(k);
-            mine = it == photo_kept.end();
-            auto& v = mine ? photo_kept[k] : it->second;
-            if (mine) v.first = made_photo.get_future().share();
+            mine_photo = it == photo_kept.end();
+            auto& v = mine_photo ? photo_kept[k] : it->second;
+            if (mine_photo) v.first = made_photo.get_future().share();
             v.second = ++photo_use;
             f = v.first;
             while (photo_kept.size() > static_cast<std::size_t>(workers()) + 6) {
@@ -364,7 +364,7 @@ struct Gen {
                 photo_kept.erase(old);
             }
         }
-        if (mine) {
+        if (mine_photo) {
             auto im = std::make_shared<Image>();
             try {
                 *im = half_image(load_image(photo_file(k)), 4096);
@@ -610,11 +610,11 @@ struct Gen {
                         steep[at] += std::hypot(raw[at + T] - raw[at - T], raw[at + T * W] - raw[at - T * W]) / (2 * T * kHs);
                     }
                 raw = was;
-                double far_[E + 1]; // (past some 60 m it counts less and less: a real scarp stays)
-                for (int q = 0; q <= E; ++q) far_[q] = 40.0 * std::pow(static_cast<double>(q) / E, 4.0);
+                double falloff[E + 1]; // (past some 60 m it counts less and less: a real scarp stays)
+                for (int q = 0; q <= E; ++q) falloff[q] = 40.0 * std::pow(static_cast<double>(q) / E, 4.0);
                 pass(C, [&](const std::vector<double>& v, int at, int step) {
                     double z = v[static_cast<std::size_t>(at)];
-                    for (int q = -E; q <= E; ++q) z = (std::min)(z, v[static_cast<std::size_t>(at + q * step)] + steep[static_cast<std::size_t>(at)] * std::abs(q) * kHs + far_[std::abs(q)]);
+                    for (int q = -E; q <= E; ++q) z = (std::min)(z, v[static_cast<std::size_t>(at + q * step)] + steep[static_cast<std::size_t>(at)] * std::abs(q) * kHs + falloff[std::abs(q)]);
                     return z;
                 });
             }

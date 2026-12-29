@@ -220,7 +220,7 @@
         add("uv_centre", [&] { mesh_uv_nudge(0.31f, 0.f), mesh_uv_center(), mesh_refresh_preview(); });
         add("uv_bigger", [&] { mesh_uv_zoom(1.1f), mesh_refresh_preview(); });
         add("uv_mirror", [&] { mesh_uv_flip(true, false), mesh_refresh_preview(); });
-        const auto uv_drag = [&](bool cancel, bool undo) {
+        const std::function<void(bool, bool)> uv_drag = [&](bool cancel, bool undo) { // (explicit type: MSVC unreachable-code false positive on the nested lambda)
             mesh_uv_g_begin(0);
             if (!mesh_edit.uv_g) return;
             mesh_edit.uv_g_mx -= 60.f; // (the pointer has gone 60 px since)
