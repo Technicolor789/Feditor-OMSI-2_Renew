@@ -83,3 +83,20 @@ restano zone GTFS Agenzia TPL già indicizzate. Nessun GTFS inventato.
 
 ## Fix epico matching NeTEx (29/12/2026 sera)
 Linee C/B/A/9001/179 presenti nel NeTEx ma segnalate assenti: l'indice deduplica per numero+nome+operatore e può tenere un route_id gemello senza corse. Ora ways_of prova route_id esatto, poi dimentica id/nome/operatore in scala e infine numero esatto filtrato per operatore/nome: un id vecchio non blocca più la linea. Errore in italiano con consiglio reimporta e log con route_id/agency_id. NeTEx: RouteRef e DirectionRef delle corse letti, direzione ritorno inferita dai capolinea inversi, ordinamenti stabili.
+
+## Fix completo Pavia (29/12/2026, regressione 1.43)
+
+Causa precisa: merge 1.44 e audit non hanno stretto il matching linee (i fix
+175/epic lo hanno solo allargato). Il guasto era a monte: riferimenti NeTEx
+che differiscono per versione/prefisso perdevano corse in conversione,
+routes.txt teneva linee fantasma senza corse e l'indice le elencava o le
+faceva ombra alla gemella con corse: anteprima diceva che la linea non era
+più nel file della sua azienda (tutta Pavia: 175, 179, A, B, C, 9001...).
+
+Fix: risoluzione riferimenti NeTEx per coda id (linea/pattern/route/punto/
+operatore/daytype), direzioni opache DirectionRef mappate in modo coerente,
+DayOffset mai perso, nomi DayType italiani (feriale/scolastico/sabato/festivo)
+e periodi OperatingPeriod nel calendario, niente routes senza corse nel GTFS
+convertito, indice consapevole delle corse (niente fantasma, dedupe preferisce
+la route con corse), cache indice invalidata (feditor-lineas 4), ref con
+prefisso azienda accettato in anteprima.

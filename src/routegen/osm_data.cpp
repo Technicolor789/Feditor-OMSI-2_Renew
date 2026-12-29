@@ -2883,7 +2883,13 @@ std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& lin
                                  (of->agency_id.empty() || trimmed(r[4]).empty() || trimmed(r[4]) == trimmed(of->agency_id));
             if (!same_id) {
                 const auto norm = [](const std::string& s) { return ref_key(short_text(s)); };
-                if (norm(ref) != norm(of->ref)) return true;
+                const std::string nref = norm(ref), nwant = norm(of->ref);
+                // Pavia: short name may carry a company prefix ("AGI175") or the
+                // index ref may carry it instead; the number tail must match.
+                const bool ref_ok = nref == nwant ||
+                    (nref.size() > nwant.size() && nref.compare(nref.size() - nwant.size(), std::string::npos, nwant) == 0) ||
+                    (nwant.size() > nref.size() && nwant.compare(nwant.size() - nref.size(), std::string::npos, nref) == 0);
+                if (!ref_ok) return true;
                 if (!of->op.empty() && norm(firm_of(r[4])) != norm(of->op) &&
                     (of->agency_id.empty() || trimmed(r[4]) != trimmed(of->agency_id))) return true;
                 if (!of->name.empty() && says_where(name) && norm(name) != norm(of->name)) return true;
@@ -3222,7 +3228,8 @@ std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& lin
     }
     if (out.empty()) {
         err = tr_lit("Ese GTFS no tiene esa línea");
-        log::info("search_gtfs: nessuna variante per ref=" + line + " routes=" + std::to_string(routes.size()) +
+        log::info(std::string("search_gtfs: ") + (routes.empty() ? "nessuna route" : "route senza corse/varianti") +
+                  " per ref=" + (of ? of->ref : line) + " routes=" + std::to_string(routes.size()) +
                   " picks=" + std::to_string(picks.size()) + " bare=" + std::to_string(bare.size()) +
                   " best=" + std::to_string(best.size()) + " in " + zip.filename().string());
     }

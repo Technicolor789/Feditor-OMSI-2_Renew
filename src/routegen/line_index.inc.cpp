@@ -211,8 +211,19 @@ bool lines_out_of(const std::function<std::string(const char*, std::uint64_t)>& 
         for (auto& [id, aid, l] : v)
             if (const auto h = heads.find(id); h != heads.end() && !h->second.empty()) l.name = short_text(h->second[0] + (h->second.size() > 1 ? " - " + h->second[1] : ""));
     }
+    // Pavia fix: a route with no trips must not shadow its twin with trips,
+    // nor be listed at all when trips.txt was fully readable (phantom line:
+    // preview then says it is no longer in its company's file).
+    std::set<std::string> with_trips;
+    const std::string trips_text = get("trips.txt", 16ull << 20);
+    const bool trips_known = !trips_text.empty();
+    if (trips_known) rows_of(trips_text, {"route_id"}, [&](const auto& r) { with_trips.insert(r[0]); });
+    std::stable_sort(v.begin(), v.end(), [&](const auto& a, const auto& b) {
+        return with_trips.count(std::get<0>(a)) > with_trips.count(std::get<0>(b));
+    });
     std::set<std::tuple<std::string, std::string, std::string, std::string>> had;
     for (auto& [id, aid, l] : v) {
+        if (trips_known && !with_trips.count(id)) continue;
         if (!had.emplace(l.ref, l.name, l.op, l.zone).second) continue;
         Entry x;
         x.l = std::move(l);
@@ -402,7 +413,7 @@ struct LineFinder::State {
 namespace {
 using FinderState = LineFinder::State;
 
-constexpr const char* kIndexHead = "feditor-lineas 3"; // (3: coaches, and lines of one number told apart)
+constexpr const char* kIndexHead = "feditor-lineas 4"; // (4: route_id/agency_id + no phantom lines without trips; old cache rebuilt)
 fs::path index_file(const fs::path& cache, const std::string& cc) { return cache / "indice" / (cc + ".tsv"); }
 
 std::vector<FinderState::File> load_index(const fs::path& cache, const std::string& cc) {
