@@ -1528,6 +1528,240 @@ bool fetch_feed(const Feed& f, const fs::path& file, std::string& err, std::atom
     return false;
 }
 
+// ---- Renew: pasted GTFS .zip URL / timetable portal (Ovi, 2026-12-29) ----
+// The work happens inside the app: no browser is opened as the result.
+std::string trim_url(std::string s) {
+    const auto b = s.find_first_not_of(" \t\r\n\"'");
+    const auto e = s.find_last_not_of(" \t\r\n\"'");
+    return b == std::string::npos ? std::string() : s.substr(b, e - b + 1);
+}
+std::string url_host(const std::string& u) {
+    const auto a = u.find("://");
+    if (a == std::string::npos) return {};
+    const auto b = u.find_first_of("/?#", a + 3);
+    return lower(u.substr(a + 3, (b == std::string::npos ? u.size() : b) - a - 3));
+}
+bool https_url_ok(const std::string& u, std::string& err) {
+    if (u.size() > 2048 || u.find_first_of(" \t\r\n<>\"") != std::string::npos) {
+        err = "URL non valido: controlla di averlo incollato tutto, senza spazi.";
+        return false;
+    }
+    if (lower(u).rfind("https://", 0) != 0) {
+        err = "Serve un URL https:// del portale ufficiale dell'operatore o del comune.";
+        return false;
+    }
+    const std::string host = url_host(u);
+    const std::string bare = host.substr(0, host.find(':'));
+    const bool local = bare.empty() || bare == "localhost" || bare.rfind("127.", 0) == 0 || bare.rfind("10.", 0) == 0 ||
+                       bare.rfind("192.168.", 0) == 0 || bare == "::1" || bare.ends_with(".local") ||
+                       (bare.rfind("172.", 0) == 0 && bare.size() > 6 && std::isdigit(static_cast<unsigned char>(bare[4])) &&
+                        std::isdigit(static_cast<unsigned char>(bare[5])) && (bare[4] == '1' || bare[4] == '2' || bare[4] == '3'));
+    if (host.find('@') != std::string::npos || local || bare.find('.') == std::string::npos) {
+        err = "URL non accettato: niente credenziali nell'indirizzo e niente rete locale, solo portali pubblici https.";
+        return false;
+    }
+    return true;
+}
+std::string url_path_lower(const std::string& u) {
+    return lower(u.substr(0, u.find_first_of("?#")));
+}
+std::string resolve_url(const std::string& base, std::string href) {
+    for (std::size_t p = 0; (p = href.find("&amp;", p)) != std::string::npos;) href.replace(p, 5, "&");
+    href = trim_url(href);
+    if (href.empty() || href[0] == '#' || lower(href).rfind("javascript:", 0) == 0 || lower(href).rfind("mailto:", 0) == 0) return {};
+    if (lower(href).rfind("https://", 0) == 0) return href;
+    if (href.rfind("//", 0) == 0) return "https:" + href;
+    const std::string host = url_host(base);
+    if (href[0] == '/') return "https://" + host + href;
+    std::string dir = base.substr(0, base.find_first_of("?#"));
+    const auto slash = dir.rfind('/');
+    dir = slash == std::string::npos ? "https://" + host + "/" : dir.substr(0, slash + 1);
+    while (href.rfind("../", 0) == 0) { // one folder up, kept simple and inside the same host
+        href.erase(0, 3);
+        const auto up = dir.rfind('/', dir.size() - 2);
+        if (up != std::string::npos && up > 8) dir.erase(up + 1);
+    }
+    if (href.rfind("./", 0) == 0) href.erase(0, 2);
+    return dir + href;
+}
+std::string strip_tags(std::string s) {
+    std::string o;
+    bool tag = false;
+    for (const char c : s) {
+        if (c == '<') tag = true;
+        else if (c == '>') tag = false;
+        else if (!tag) o += c;
+    }
+    std::string clean;
+    bool space = true;
+    for (const char c : o) {
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+            if (!space) clean += ' ';
+            space = true;
+        } else clean += c, space = false;
+    }
+    if (clean.size() > 90) clean.resize(90);
+    return trim_url(clean);
+}
+std::vector<PortalResource> portal_resources(const std::string& html, const std::string& base) {
+    const std::string low = lower(html);
+    std::vector<std::pair<int, PortalResource>> scored;
+    std::set<std::string> seen;
+    for (std::size_t at = 0; (at = low.find("href", at)) != std::string::npos; at += 4) {
+        std::size_t p = at + 4;
+        while (p < html.size() && (html[p] == ' ' || html[p] == '\t')) ++p;
+        if (p >= html.size() || html[p] != '=') continue;
+        ++p;
+        while (p < html.size() && (html[p] == ' ' || html[p] == '\t')) ++p;
+        if (p >= html.size() || (html[p] != '"' && html[p] != '\'')) continue;
+        const char quote = html[p++];
+        const auto end = html.find(quote, p);
+        if (end == std::string::npos) continue;
+        const std::string url = resolve_url(base, html.substr(p, end - p));
+        std::string err;
+        if (url.empty() || !https_url_ok(url, err) || !seen.insert(url).second) continue;
+        const std::string path = url_path_lower(url);
+        const bool zip = path.ends_with(".zip"), pdf = path.ends_with(".pdf");
+        if (!zip && !pdf) continue;
+        std::string label;
+        const auto gt = html.find('>', end), lt = gt == std::string::npos ? gt : low.find("</a", gt);
+        if (gt != std::string::npos && lt != std::string::npos && lt - gt < 600) label = strip_tags(html.substr(gt + 1, lt - gt - 1));
+        if (label.empty()) label = url.substr(url.rfind('/') + 1);
+        const std::string hay = lower(url + " " + label);
+        int score = zip ? 100 : 0;
+        for (const char* word : {"gtfs", "orari", "orario", "timetable", "trasport", "bus", "linee", "completo", "completi"})
+            if (hay.find(word) != std::string::npos) score += 10;
+        scored.push_back({score, {url, label, zip ? "gtfs_zip" : "pdf_orari"}});
+    }
+    std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::vector<PortalResource> out;
+    for (auto& [score, r] : scored) {
+        (void)score;
+        out.push_back(std::move(r));
+        if (out.size() >= 60) break;
+    }
+    return out;
+}
+std::string url_hash(const std::string& u) {
+    std::uint64_t h = 1469598103934665603ull;
+    for (const unsigned char c : u) h = (h ^ c) * 1099511628211ull;
+    char b[24];
+    std::snprintf(b, sizeof(b), "%016llx", static_cast<unsigned long long>(h));
+    return b;
+}
+fs::path imported_file(const std::string& url, const fs::path& cache, const char* ext) {
+    std::string name = url.substr(0, url.find_first_of("?#"));
+    name = name.substr(name.rfind('/') + 1);
+    std::string safe;
+    for (const char c : name) safe += std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' || c == '_' ? c : '_';
+    if (safe.size() > 60) safe.resize(60);
+    if (safe.empty() || safe[0] == '.') safe = std::string("gtfs") + ext;
+    std::error_code ec;
+    fs::create_directories(cache / "imported", ec);
+    return cache / "imported" / (url_hash(url) + "_" + safe);
+}
+bool download_limited(const std::string& url, const fs::path& file, std::uint64_t most,
+                      const std::shared_ptr<std::atomic<std::uint64_t>>& progress, std::string& err) {
+    std::error_code ec;
+    if (fs::exists(file, ec) && fs::file_size(file, ec) > 0 && fs::file_size(file, ec) <= most) return true; // cache
+    fs::path part = file;
+    part += ".part";
+    fs::remove(part, ec);
+    bool too_big = false;
+    const auto r = http::http_get_file(widen(url), part, [&](std::uint64_t got, std::uint64_t) {
+        if (progress) *progress = got;
+        too_big = got > most;
+        return !too_big;
+    });
+    if (too_big) {
+        fs::remove(part, ec);
+        err = "File troppo grande (limite " + std::to_string(most >> 20) + " MB): non scaricato.";
+        return false;
+    }
+    if (r.status != 200 || !r.error.empty() || !fs::exists(part, ec) || fs::file_size(part, ec) == 0) {
+        fs::remove(part, ec);
+        err = "Download non riuscito dal portale" + (r.error.empty() ? " (HTTP " + std::to_string(r.status) + ")." : ": " + r.error);
+        return false;
+    }
+    fs::remove(file, ec);
+    fs::rename(part, file, ec);
+    if (ec) {
+        err = "Non riesco a salvare il file nella cache di Feditor.";
+        return false;
+    }
+    return true;
+}
+std::string gtfs_date(const std::string& ymd) {
+    return ymd.size() == 8 ? ymd.substr(6, 2) + "/" + ymd.substr(4, 2) + "/" + ymd.substr(0, 4) : ymd;
+}
+bool validate_gtfs_zip(GtfsUrlPreview& out) {
+    Zip z(out.file);
+    if (!z.ok) {
+        out.error = "Il file scaricato non è uno zip leggibile: forse il portale chiede login o ha dato una pagina HTML.";
+        return false;
+    }
+    std::string missing;
+    for (const char* need : {"routes.txt", "stops.txt", "trips.txt", "stop_times.txt"})
+        if (z.find(need) < 0) missing += std::string(missing.empty() ? "" : ", ") + need;
+    if (!missing.empty()) {
+        out.error = "Zip scaricato, ma non è un GTFS completo: mancano " + missing + ".";
+        return false;
+    }
+    z.table("agency.txt", {"agency_name"}, [&](const std::vector<std::string>& v) {
+        if (out.agency.empty()) out.agency = v[0];
+        return out.agency.empty();
+    });
+    z.table("routes.txt", {"route_short_name", "route_long_name"}, [&](const std::vector<std::string>& v) {
+        ++out.routes;
+        const std::string name = v[0].empty() ? v[1] : v[0] + (v[1].empty() ? "" : " - " + v[1]);
+        if (!name.empty() && out.sample_routes.size() < 12) out.sample_routes.push_back(name);
+        return true;
+    });
+    z.table("stops.txt", {"stop_id"}, [&](const std::vector<std::string>&) { ++out.stops; return true; });
+    z.table("trips.txt", {"trip_id"}, [&](const std::vector<std::string>&) { ++out.trips; return true; });
+    std::string from, to;
+    z.table("feed_info.txt", {"feed_start_date", "feed_end_date"}, [&](const std::vector<std::string>& v) {
+        from = v[0], to = v[1];
+        return false;
+    });
+    if (from.empty())
+        z.table("calendar.txt", {"start_date", "end_date"}, [&](const std::vector<std::string>& v) {
+            if (!v[0].empty() && (from.empty() || v[0] < from)) from = v[0];
+            if (!v[1].empty() && v[1] > to) to = v[1];
+            return true;
+        });
+    out.period = from.empty() ? "periodo non dichiarato nel feed" : gtfs_date(from) + " - " + gtfs_date(to);
+    if (out.agency.empty()) out.agency = "azienda non dichiarata nel feed";
+    if (out.routes == 0 || out.stops == 0 || out.trips == 0) {
+        out.error = "GTFS vuoto o illeggibile (linee/fermate/corse a zero): non importato.";
+        return false;
+    }
+    return true;
+}
+bool preview_downloaded(GtfsUrlPreview& out, const std::string& url, const fs::path& cache,
+                        const std::shared_ptr<std::atomic<std::uint64_t>>& progress) {
+    const bool pdf = url_path_lower(url).ends_with(".pdf");
+    out.file = imported_file(url, cache, pdf ? ".pdf" : ".zip");
+    out.is_pdf = pdf;
+    if (!download_limited(url, out.file, (pdf ? 50ull : 400ull) << 20, progress, out.error)) return false;
+    std::error_code ec;
+    out.bytes = fs::file_size(out.file, ec);
+    if (pdf) {
+        std::ifstream in(out.file, std::ios::binary);
+        char magic[4]{};
+        in.read(magic, 4);
+        if (std::memcmp(magic, "%PDF", 4) != 0) {
+            out.error = "Il file scaricato non è un PDF vero: forse il portale chiede login.";
+            return false;
+        }
+        out.agency = out.file.filename().string();
+        out.period = "PDF orari completi scaricato in cache; le linee PDF non diventano GTFS da sole";
+        return true;
+    }
+    return validate_gtfs_zip(out);
+}
+
+
 } // namespace
 
 std::vector<Feed> find_feeds(const std::string& city, const fs::path& cache, std::string& err) {
@@ -1598,6 +1832,55 @@ fs::path download_feed(const Feed& f, const fs::path& cache, std::string& err, s
     fs::create_directories(cache, ec);
     const fs::path file = feed_file(f, cache);
     return fs::exists(file, ec) || fetch_feed(f, file, err, progress, stop) ? file : fs::path{};
+}
+
+GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache,
+                                const std::shared_ptr<std::atomic<std::uint64_t>>& progress) {
+    GtfsUrlPreview out;
+    const std::string url = trim_url(pasted);
+    out.source_url = url;
+    if (!https_url_ok(url, out.error)) return out;
+    const std::string path = url_path_lower(url);
+    if (path.ends_with(".zip") || path.ends_with(".pdf")) {
+        preview_downloaded(out, url, cache, progress);
+        return out;
+    }
+    // A portal page (operator / comune): read it here, list its GTFS/PDF links here.
+    const auto page = http::http_get(widen(url));
+    if (page.status != 200 || !page.error.empty()) {
+        out.error = "Portale non raggiungibile" + (page.error.empty() ? " (HTTP " + std::to_string(page.status) + ")." : ": " + page.error);
+        return out;
+    }
+    if (page.body.size() > (10ull << 20)) {
+        out.error = "Pagina del portale troppo grande da leggere (oltre 10 MB).";
+        return out;
+    }
+    const bool zip_body = page.body.size() > 4 && page.body[0] == 'P' && page.body[1] == 'K';
+    const bool pdf_body = page.body.size() > 4 && std::memcmp(page.body.data(), "%PDF", 4) == 0;
+    if (zip_body || pdf_body) { // the portal URL itself serves the file (no .zip/.pdf in the address)
+        out.file = imported_file(url, cache, pdf_body ? ".pdf" : ".zip");
+        out.is_pdf = pdf_body;
+        std::error_code ec;
+        if (!fs::exists(out.file, ec) || fs::file_size(out.file, ec) != page.body.size()) {
+            fs::path part = out.file;
+            part += ".part";
+            std::ofstream f(part, std::ios::binary);
+            f.write(reinterpret_cast<const char*>(page.body.data()), static_cast<std::streamsize>(page.body.size()));
+            f.close();
+            fs::remove(out.file, ec);
+            fs::rename(part, out.file, ec);
+        }
+        out.bytes = page.body.size();
+        if (pdf_body) {
+            out.agency = out.file.filename().string();
+            out.period = "PDF orari completi scaricato in cache; le linee PDF non diventano GTFS da sole";
+        } else validate_gtfs_zip(out);
+        return out;
+    }
+    out.resources = portal_resources(std::string(page.body.begin(), page.body.end()), url);
+    if (out.resources.empty())
+        out.error = "Nel portale non ho trovato link .zip GTFS né PDF orari. Controlla che sia la pagina open data/orari dell'operatore o del comune, oppure incolla l'URL diretto dello .zip.";
+    return out;
 }
 
 void search_everywhere(const CityHit& city, const std::string& line, const fs::path& cache, const std::shared_ptr<Sweep>& s,

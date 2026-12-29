@@ -64,6 +64,12 @@ struct ImportState {
     std::string zone;       // only the lines there ("" all)
     bool type_here = false; // the keyboard goes to the step's box
     fs::path gtfs;
+    // Renew: pasted GTFS .zip URL / timetable portal, read inside the app (Ovi, 2026-12-29).
+    char gtfs_url[1024]{};
+    std::future<rg::GtfsUrlPreview> gtfs_url_job;
+    std::shared_ptr<std::atomic<std::uint64_t>> gtfs_url_progress = std::make_shared<std::atomic<std::uint64_t>>(0);
+    rg::GtfsUrlPreview gtfs_preview;
+    bool gtfs_preview_ready = false;
     rg::LineFinder finder;
     std::shared_ptr<const rg::LineFinder::View> view = std::make_shared<rg::LineFinder::View>();
     std::string finding, asked; // what the finder was told last (see tell_finder)
@@ -732,6 +738,78 @@ void draw_more(bool& next) {
         if (GetOpenFileNameW(&o)) s.gtfs = file, s.source = 1, s.link_said.clear(), next = true;
     }
     tip(tr_lit("Un archivo GTFS que ya tengas: el .zip con recorridos, paradas y horarios que publican las empresas."));
+    // Renew box, with Ovi's exact words: the app reads the URL itself, the browser is not the result.
+    ImGui::Separator();
+    ImGui::PushTextWrapPos(0.f);
+    ImGui::TextUnformatted("Inserire URL dello .zip GTFS oppure portale orari dei PDF completi");
+    ImGui::TextDisabled("Incolla l'URL https del portale ufficiale dell'operatore o del comune: Feditor cerca dentro la pagina i link .zip GTFS e i PDF orari, scarica in cache e ti mostra azienda, linee, fermate e periodo prima di importare. Niente browser.");
+    ImGui::PopTextWrapPos();
+    if (ready(s.gtfs_url_job)) {
+        s.gtfs_preview = s.gtfs_url_job.get();
+        s.gtfs_preview_ready = true;
+    }
+    {
+        const char* const go_url = "Cerca / anteprima";
+        const float bw_url = ImGui::CalcTextSize(go_url).x + ImGui::GetStyle().FramePadding.x * 2.f + 8.f;
+        ImGui::SetNextItemWidth(-bw_url - ImGui::GetStyle().ItemSpacing.x);
+        const bool enter_url = ImGui::InputTextWithHint("##gtfs_url", "https://... (portale open data / orari, oppure .zip GTFS diretto)", s.gtfs_url, sizeof(s.gtfs_url), ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine();
+        const bool can_url = s.gtfs_url[0] && !s.gtfs_url_job.valid();
+        ImGui::BeginDisabled(!can_url);
+        if ((ImGui::Button(go_url, ImVec2(bw_url, 0.f)) || (enter_url && can_url))) {
+            s.gtfs_preview_ready = false;
+            *s.gtfs_url_progress = 0;
+            s.gtfs_url_job = std::async(std::launch::async, [url = std::string(s.gtfs_url), dir = gtfs_cache(), progress = s.gtfs_url_progress] {
+                return rg::preview_gtfs_url(url, dir, progress);
+            });
+        }
+        ImGui::EndDisabled();
+    }
+    if (s.gtfs_url_job.valid()) {
+        const auto got = s.gtfs_url_progress->load();
+        if (got > 0) ImGui::TextDisabled("Sto scaricando dentro Feditor... %d MB", static_cast<int>(got >> 20));
+        else say_dim("Sto leggendo il portale dentro Feditor...");
+    }
+    if (s.gtfs_preview_ready) {
+        const auto& pv = s.gtfs_preview;
+        ImGui::PushTextWrapPos(0.f);
+        if (!pv.error.empty()) {
+            ImGui::TextColored(theme::rgb(theme::danger), "%s", pv.error.c_str());
+        } else if (!pv.resources.empty()) {
+            ImGui::TextUnformatted("Trovati nel portale (scegli tu, poi anteprima dentro Feditor):");
+            for (std::size_t i = 0; i < pv.resources.size(); ++i) {
+                const auto& r = pv.resources[i];
+                const std::string label = std::string(r.kind == "gtfs_zip" ? "[GTFS .zip] " : "[PDF orari] ") + r.label + "##res" + std::to_string(i);
+                if (ImGui::SmallButton(label.c_str()) && !s.gtfs_url_job.valid()) {
+                    std::snprintf(s.gtfs_url, sizeof(s.gtfs_url), "%s", r.url.c_str());
+                    s.gtfs_preview_ready = false;
+                    *s.gtfs_url_progress = 0;
+                    s.gtfs_url_job = std::async(std::launch::async, [url = r.url, dir = gtfs_cache(), progress = s.gtfs_url_progress] {
+                        return rg::preview_gtfs_url(url, dir, progress);
+                    });
+                    break;
+                }
+                ImGui::TextDisabled("%s", r.url.c_str());
+            }
+        } else if (pv.is_pdf) {
+            ImGui::TextColored(theme::rgb(theme::success), "PDF orari completi scaricato in cache: %s (%d MB)", pv.agency.c_str(), static_cast<int>(pv.bytes >> 20));
+            ImGui::TextUnformatted(pv.period.c_str());
+            ImGui::TextDisabled("Per creare linee in Feditor serve lo .zip GTFS: se il portale lo pubblica, incolla quel link qui sopra.");
+        } else {
+            ImGui::TextColored(theme::rgb(theme::success), "Anteprima GTFS: %s", pv.agency.c_str());
+            ImGui::Text("%d linee · %d fermate · %d corse · periodo %s · %d MB in cache", pv.routes, pv.stops, pv.trips, pv.period.c_str(), static_cast<int>(pv.bytes >> 20));
+            for (const auto& name : pv.sample_routes) ImGui::TextDisabled("- %s", name.c_str());
+            if (ImGui::Button("Importa queste linee in Feditor (OK mio)")) {
+                s.gtfs = pv.file;
+                s.source = 1;
+                s.link_said.clear();
+                next = true;
+            }
+            ImGui::TextDisabled("Importa solo col tuo OK: poi cerchi la linea nella lista qui dentro, senza browser.");
+        }
+        ImGui::PopTextWrapPos();
+    }
+    ImGui::Separator();
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(tr_lit("Link de OpenStreetMap"));
     ImGui::SameLine(x);

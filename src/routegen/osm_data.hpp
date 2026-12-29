@@ -82,6 +82,27 @@ struct IndexLine {
     std::string ref, name, op, zone; // "60C", "Barracas - Est. Vicente Lopez", its company, where it is
 };
 // near: only that city's, where the file covers more (null: all of them). of: only that line, the way it goes most first.
+// Renew (Ovi, 2026-12-29): "Inserire URL dello .zip GTFS oppure portale orari dei PDF completi".
+// A pasted https URL is read inside the app, never handed to the browser: a direct GTFS .zip is
+// downloaded to the cache and previewed (agency, routes, stops, trips, feed period); a portal page
+// is scanned for GTFS .zip and timetable PDF links, listed for the user to pick. Importing the
+// previewed zip into the line search happens only on the user's explicit OK in the UI.
+struct PortalResource {
+    std::string url, label, kind; // kind: "gtfs_zip" or "pdf_orari"
+};
+struct GtfsUrlPreview {
+    std::filesystem::path file; // cached .zip (or .pdf) on disk, empty when only resources were found
+    std::string source_url, agency, period, error;
+    std::vector<std::string> sample_routes; // first route names, for the preview
+    std::vector<PortalResource> resources;  // links found on a portal page
+    std::uint64_t bytes = 0;
+    int routes = 0, stops = 0, trips = 0;
+    bool is_pdf = false;
+};
+// Blocking (call it on a worker thread). progress receives bytes downloaded so far.
+[[nodiscard]] GtfsUrlPreview preview_gtfs_url(const std::string& url, const std::filesystem::path& cache,
+                                              const std::shared_ptr<std::atomic<std::uint64_t>>& progress);
+
 [[nodiscard]] std::vector<LineVariant> search_gtfs(const std::filesystem::path& zip, const std::string& line, const CityHit* near_, std::string& err, const IndexLine* of = nullptr);
 // Everything there is about a line in a city: the files of all its agencies (GTFS, fetched when they are not here yet) and
 // OpenStreetMap, at the same time. The lines come into `lines` as they are found.
