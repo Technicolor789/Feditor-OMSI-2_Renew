@@ -463,8 +463,13 @@ void Gen::add_places(map::MapTileData& t) {
     std::error_code ec;
     const auto have = [&](fs::path p) { return fs::exists(p, ec) ? p : fs::path{}; };
     const auto so = opt.omsi_root / "Sceneryobjects";
-    const auto bench = have(so / "Streetobjects_MC" / "parkbench_1.sco"), bin = have(so / "Streetobjects_BA" / "Muelleimer.sco"),
-               lamp = have(so / "Streetobjects_MC" / "strlt_gwg_torte_1.sco"), fountain = have(so / "Streetobjects_MC" / "fountain_1.sco"),
+    const auto usual = [&](ObjectKind k, const fs::path& p) { // (the list's first, if it has any)
+        double turn = 0;
+        const auto own = listed(k, 0, turn);
+        return own.empty() ? have(p) : own;
+    };
+    const auto bench = usual(ObjectKind::bench, so / "Streetobjects_MC" / "parkbench_1.sco"), bin = usual(ObjectKind::bin, so / "Streetobjects_BA" / "Muelleimer.sco"),
+               lamp = usual(ObjectKind::lamp, so / "Streetobjects_MC" / "strlt_gwg_torte_1.sco"), fountain = have(so / "Streetobjects_MC" / "fountain_1.sco"),
                goal = have(so / "Streetobjects_BA" / "Fusballtor.sco"), column = have(so / "Streetobjects_BA" / "litfass.sco"),
                games = have(sco_dir / "juegos.sco"), monument = have(sco_dir / "monumento.sco"), flag = have(sco_dir / "mastil.sco");
     std::vector<std::pair<V2d, double>> taken;
@@ -763,8 +768,9 @@ void Gen::add_green(map::MapTileData& t) {
     std::size_t n = 0;
     const auto plant = [&](V2d p, double r, unsigned seed, double apart) {
         if (n >= kMost || !clear(p, apart) || on_crossing(p)) return false;
-        const double high = (std::clamp)(3.4 + r * 1.55 + 0.1 * (seed % 14), 4.5, 15.0);
+        double high = (std::clamp)(3.4 + r * 1.55 + 0.1 * (seed % 14), 4.5, 15.0);
         const int wood = area_at(p, 1u << 4);
+        if (opt.decor > 0 && high > 7 && (seed >> 7) % (opt.decor > 1 ? 4 : 8) == 0 && road_gap(p) > 7 && (wood >= 0 || area_at(p, 1u << 2) >= 0)) high *= 1.55; // (the old ones of a park, a wood)
         const std::string& leaf = wood >= 0 ? tag(*areas[static_cast<std::size_t>(wood)].tags, "leaf_type") : tag(kNoLeaf, "leaf_type");
         put_tree(t, p, high, seed, leaf == "needleleaved" || (leaf == "mixed" && (seed >> 5) % 2));
         // as wide as the crown on the photo

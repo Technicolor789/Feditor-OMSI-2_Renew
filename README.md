@@ -18,6 +18,16 @@
 
 </div>
 
+<div align="center">
+
+### Help keep Feditor getting better, for everyone ❤️
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/feditor) [![Cafecito](https://img.shields.io/badge/Cafecito-Argentina-3E95FF?style=for-the-badge&logo=buymeacoffee&logoColor=white)](https://cafecito.app/feditor) [![PayPal](https://img.shields.io/badge/PayPal-donate-0070BA?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/FeditorOMSI)
+
+Feditor is free and open source, and it stays that way. If it saves you hours, a coffee keeps the work going. [Other ways to help](#support-feditor)
+
+</div>
+
 Feditor is a free, open-source map editor for OMSI 2. It opens your maps as they are and saves them back in the
 original formats. While the editor is open you can spawn a bus from your installation and drive it with the
 [openOMSI](https://github.com/openOMSI-org/openOMSI) vehicle simulation: move a road and drive over it a second later.
@@ -25,11 +35,37 @@ original formats. While the editor is open you can spawn a bus from your install
 No ads, no accounts, no paid edition. You need Windows 10 or 11 and your own copy of OMSI 2. The only official download
 is the [Releases](https://github.com/FelixAyram/Feditor-OMSI-2/releases) page.
 
-**On this page:** [New in 1.41](#new-in-141) · [What you can do](#what-you-can-do) · [Install](#download-and-install) ·
+**On this page:** [New in 1.43](#new-in-143) · [What you can do](#what-you-can-do) · [Install](#download-and-install) ·
 [Requirements](#system-requirements) · [Controls](#controls) · [Performance](#performance-reaching-60-fps) · [FAQ](#faq) ·
 [Build](#building-from-source)
 
 ---
+
+## New in 1.43
+
+- **Decoration and backgrounds:** new maps bring suspension, cable-stayed, arch and iron bridges, platforms, steeples, monuments, towers, cranes and wind turbines where OpenStreetMap has them, some bigger trees, and a landscape that goes on past the map's edge. You choose how much: nothing, normal or a lot. When you add tiles to an existing map, what lies past its edge is not extended. The biggest rivers (those OpenStreetMap splits in more than 160 parts) are still missing.
+- **Trains and trams:** when you create a map you can choose one of the trains and one of the trams you have installed in OMSI 2 (or none), and they run all day on the map's tracks. They pass the stations without stopping, and only run where the track is at ground level: the route ends at bridges and tunnels. Feditor brings no trains of its own. In the editor, trains now also run on maps that already had them in their timetables.
+- **English houses:** outside London, maps of the United Kingdom use new fronts from the north of England and the Midlands (red brick, stone, render), made from freely licensed photographs; the authors are in `assets/looks/england/AUTORES.txt`.
+- **National Express:** several lines with the same number and company are now listed separately, each with its destination. The long-distance coaches are there too (Rhylie).
+- **Street lamps:** they no longer stand on another street's asphalt where two run side by side or join.
+- **Red box:** the error that came up when seeing objects in 3D in the lists is fixed (Rhylie).
+
+## New in 1.42
+
+- **Update a map in place:** a map you already generated is made again with the new improvements, in the same folder. Objects and streets you added, moved or deleted, the terrain and your own tiles stay; the timetables are written again. Crossings that did not change are not worked out again, and you can go back to the previous version.
+- **Free disk space:** in the Maps menu, a window shows what Feditor left that nothing uses any more, with its size, and deletes it if you want.
+- **Send error logs:** in Help, and by itself after an unexpected close, a button prepares the file, takes out your Windows user name, e-mail addresses and keys, copies it and opens Discord, GitHub or Gmail for you to paste it. Nothing is sent on its own.
+- **Incomplete maps:** if a file of the map could not be written, Feditor says so as an error, with the reason and the free space, instead of "Map finished".
+- **Milan (ATM):** the official file has its routes with wrongly converted coordinates; Feditor puts them right, so its lines can now be generated.
+- **Backup for when OpenStreetMap does not answer:** Feditor already moved from one server to another; now you can also keep the streets of the whole region on your PC (it tells you the size first, one download) and, if no server answers, the map is made from that file. You will find it under the generation progress. OpenStreetMap data, files by Geofabrik.
+- **Updates are required:** from this version on, when there is a newer one Feditor asks to install it before going on. With no internet, or if the installation fails, it opens all the same.
+- **Your changes come back:** if the editor closes unexpectedly, it offers the map with the changes you had not saved when you open it again.
+- **Object lists:** when you create a map you can choose which street lamps, trees, houses, shelters, signs, benches and bins it is built with. Make a list by hand or from a map you already have, ticking which ones and seeing them in 3D (Rhylie's idea).
+- **The city's depots:** a button finds those in OpenStreetMap; pick one and the lines leave from there and return. Depots on a dead-end street now work too (Luciano).
+- **Download the streets again:** if you fixed something in OpenStreetMap, the map no longer uses the old copy.
+- **Promenades:** they get their real width, with the bike path beside them (Luciano).
+- **Blackpool:** the tower, the arches of lights over the Promenade and the tram rails set in the paving (Liam).
+- **Find lines by name:** in cities whose lines have no number, a word of the route is enough.
 
 ## New in 1.41
 
@@ -626,7 +662,7 @@ texture limit** on cards with little video memory. Fewer AI cars also help (**Se
 
 ## Auto-update
 
-On start Feditor checks GitHub for a new version and asks before updating: it downloads, replaces its
+On start Feditor checks GitHub for a new version and, when there is one, asks to install it before going on (with no internet, or if the installation fails, it opens all the same): it downloads, replaces its
 files and restarts. Your settings and maps are not touched. To disable the check set
 `FEDITOR_NO_UPDATE_CHECK=1`.
 

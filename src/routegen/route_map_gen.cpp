@@ -18,6 +18,7 @@
 #include "omsi/tt_loader.hpp"
 #include "routegen/ai_source.hpp"
 #include "routegen/aerial_cross.hpp"
+#include "omsi/map_update.hpp"
 #include "routegen/crossing_fit.hpp"
 #include "routegen/cross_case.hpp"
 #include "routegen/art.hpp"
@@ -25,6 +26,7 @@
 #include "omsi/street_tools.hpp"
 #include "routegen/photo_read.hpp"
 #include "routegen/extend.hpp"
+#include "routegen/decor_shapes.hpp"
 #include "routegen/footprints.hpp"
 #include "routegen/fronts.hpp"
 #include "routegen/house_shapes.hpp"
@@ -491,6 +493,7 @@ struct Gen {
     static constexpr std::int32_t id_ceiling = 5000000; // the editor numbers its own objects from here on meanwhile
 
     Gen(const Options& o, Job& j) : opt(o), job(j) { sane_photo(); }
+    ~Gen();
     void sane_photo() { // a server that still answers, and no more pixels than it has
         opt.satellite = map::aerial_or_default(opt.satellite);
         opt.aerial_px = map::aerial_fit_px(opt.satellite, opt.aerial_px);
@@ -959,12 +962,27 @@ struct Gen {
         return t.objects.back().id;
     }
 
+    // One of the user's list (h: which of them); its heading's difference to the usual ones' in `turn`.
+    [[nodiscard]] fs::path listed(ObjectKind kind, unsigned h, double& turn) const {
+        const auto& v = mine[static_cast<std::size_t>(kind)];
+        turn = 0;
+        if (v.empty()) return {};
+        const auto& o = v[h % v.size()];
+        static constexpr double kTurn[4] = {90, 0, 270, 180}; // (clockwise from +y)
+        if (o.face >= 0) turn = kTurn[usual_face(kind)] - kTurn[o.face];
+        return opt.omsi_root / omsi::safe_crt::u8_path(o.path);
+    }
+    std::array<std::vector<ListedObject>, kObjectKinds> mine; // of opt.objects, what is installed
+    bool mine_read = false;
+    void read_listed();
+
     void put_tree(map::MapTileData& t, V2d p, double height_m, unsigned h, bool pine = false) {
         if (trees.empty()) return;
-        const auto& k = pine && !firs.empty() ? firs[h % firs.size()] : trees[h % trees.size()];
+        const auto& k = pine && !firs.empty() ? firs[h % firs.size()] : trees[(h ^ (h >> 11)) % trees.size()];
         const Beside by = beside(p); // (on a sidewalk it stands on that, not on the ground pressed down under it)
         if (by.gap < 0) put(t, k.sco, p, by.z + (by.walk && by.side > 0 ? 0.25 : 0.1), h % 360, {}, 0, true);
         else put(t, k.sco, p, 0, h % 360);
+        if (k.tex.empty()) return; // (a tree with a model of its own)
         auto& o = t.objects.back();
         const double ratio = 1.0 + 0.01 * ((h >> 9) % 25);
         char a[32], b[32];
@@ -1134,6 +1152,8 @@ struct Gen {
     std::map<std::pair<int, int>, std::vector<int>> zebra_grid; // by 40 m
     void load_zebras();
     [[nodiscard]] bool zebra_on(int cluster, int edge) const;
+    void add_towers(map::MapTileData& t);        // (route_map_gen_sights.inc.cpp)
+    void add_illuminations(map::MapTileData& t);
     void add_zebras(map::MapTileData& t); // the ones between two crossings
     void clip_water();
     void load_coast();
@@ -1159,6 +1179,10 @@ struct Gen {
     void lay_rails();
     std::vector<fs::path> write_rail_road() const;
     void put_rails(map::MapTileData& t) const;
+    // (route_map_gen_trains.inc.cpp) what runs on them
+    double rail_speed(const Rail& r, std::size_t i) const;
+    void write_trains(tt::TimeTableData& d, std::set<std::string>& names, const std::unordered_map<std::int32_t, int>& first_path);
+    void write_train_groups() const;
     void add_arrows(map::MapTileData& t);
     double measure(const Edge& e) const;
     void sample_palette();
@@ -1240,7 +1264,25 @@ struct Gen {
     std::vector<Island> isles; // (hints_once)
     [[nodiscard]] bool photo_crossing(int ci) const;
     bool fit_photo(int ci, const std::vector<map::SplineInst>& arms, editor::JunctionParams& p, editor::JunctionResult& r, const SeenAt& photo);
-    std::atomic<int> n_compared{0}, n_better{0};
+    std::atomic<int> n_compared{0}, n_better{0}, n_known{0};
+    // (route_map_gen_kept.inc.cpp) what was worked out before
+    struct Kept;
+    std::shared_ptr<Kept> kept_;
+    std::once_flag kept_once;
+    Kept& kept();
+    [[nodiscard]] std::uint64_t fit_key(const std::vector<map::SplineInst>& arms, const editor::JunctionResult& r, const CrossSeen& seen) const;
+    int fit_before(int ci, std::uint64_t key, const std::vector<map::SplineInst>& arms, editor::JunctionParams& p, editor::JunctionResult& r);
+    void keep_fit(int ci, std::uint64_t key, const std::vector<map::SplineInst>& arms, const CrossFit& f);
+    [[nodiscard]] std::uint64_t net_key() const;
+    bool net_before(std::uint64_t key);
+    void keep_net(std::uint64_t key);
+    // (route_map_gen_update.inc.cpp) a map made again beside the one there is: its folder and its library's name
+    fs::path aside_root;
+    std::atomic<int> n_unwritten{0};   // files of the map that could not be written
+    std::string why_unwritten;         // the first one's reason
+    std::mutex unwritten_mu;
+    void not_written(const std::string& name);
+    std::string aside_lib;
     std::atomic<long long> like_was{0}, like_now{0}; // (sums, in 1/10000)
     void add_crossing(map::MapTileData& t, int ci);
     bool build_crossing(int ci, editor::JunctionResult& r, V2d& at, bool* fitted = nullptr); // fitted: is it one of its own, off its photo?
@@ -1351,8 +1393,38 @@ struct Gen {
     [[nodiscard]] Rgb clear_color(V2d p, int r = 1);     // color() without the photo's haze and cast
     void sort_greens();                                  // which greens are squares somebody goes to
     void add_lamps(map::MapTileData& t);
+    std::atomic<bool> lamps_told{false};
     void add_parked(map::MapTileData& t);
     void add_pillars(map::MapTileData& t);
+    // (route_map_gen_decor.inc.cpp) great bridges, stations, landmarks, and what lies past the map's edge
+    struct Far { // what the servers told of it
+        OsmData osm;
+        std::vector<Footprint> prints;
+        bool lacking = false;
+    };
+    struct DecorMark {
+        decor::Mark m;
+        V2d p;
+        double heading = 0;
+        int area = -1;
+    };
+    std::shared_ptr<std::atomic<bool>> far_stop = std::make_shared<std::atomic<bool>>(false);
+    struct StopFar { // (before the future is waited for)
+        std::shared_ptr<std::atomic<bool>> s;
+        ~StopFar() { *s = true; }
+    };
+    std::future<std::unique_ptr<Far>> far_;
+    StopFar far_end{far_stop};
+    std::map<TileKey, std::vector<std::string>> decor_whole; // models at a tile's middle, their heights the world's
+    std::map<TileKey, std::vector<DecorMark>> decor_marks;
+    std::set<int> no_pillars; // edges on a bridge with towers of its own
+    bool far_lacking = true; // the decoration has nothing to go by
+    bool adding = false; // tiles to a map that is there already
+    [[nodiscard]] int far_rings() const;
+    void fetch_decor();
+    void plan_decor();
+    void add_decor(map::MapTileData& t);
+    static void clear_far(const fs::path& scos, const std::vector<TileKey>& on);
     void place_stops();
     // from p to the nearest other street: its asphalt, or its sidewalk where that is one (the strip of a metre at most
     // that an avenue has beside a bus road is the ground its platforms stand on)
@@ -1466,16 +1538,20 @@ struct Gen {
 #include "routegen/route_map_gen_green.inc.cpp"
 #include "routegen/route_map_gen_real.inc.cpp"
 #include "routegen/route_map_gen_marks.inc.cpp"
+#include "routegen/route_map_gen_sights.inc.cpp"
 #include "routegen/route_map_gen_water.inc.cpp"
 #include "routegen/route_map_gen_outdoors.inc.cpp"
 #include "routegen/route_map_gen_ground.inc.cpp"
 #include "routegen/route_map_gen_prints.inc.cpp"
 #include "routegen/route_map_gen_houses.inc.cpp"
 #include "routegen/route_map_gen_walls.inc.cpp"
+#include "routegen/route_map_gen_decor.inc.cpp"
 #include "routegen/route_map_gen_edits.inc.cpp"
 #include "routegen/route_map_gen_picture.inc.cpp"
+#include "routegen/route_map_gen_kept.inc.cpp"
 #include "routegen/route_map_gen_fit.inc.cpp"
 #include "routegen/route_map_gen_mouths.inc.cpp"
 #include "routegen/route_map_gen_depot.inc.cpp"
+#include "routegen/route_map_gen_trains.inc.cpp"
 #include "routegen/route_map_gen_build.inc.cpp"
 
