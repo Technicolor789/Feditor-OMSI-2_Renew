@@ -82,13 +82,16 @@ struct IndexLine {
     std::string ref, name, op, zone; // "60C", "Barracas - Est. Vicente Lopez", its company, where it is
 };
 // near: only that city's, where the file covers more (null: all of them). of: only that line, the way it goes most first.
-// Renew (Ovi, 2026-12-29): "Inserire URL dello .zip GTFS oppure portale orari dei PDF completi".
-// A pasted https URL is read inside the app, never handed to the browser: a direct GTFS .zip is
-// downloaded to the cache and previewed (agency, routes, stops, trips, feed period); a portal page
-// is scanned for GTFS .zip and timetable PDF links, listed for the user to pick. Importing the
+// Renew (Ovi, 2026-12-29): "Link al gtfs.zip oppure link al .PDF degli orari completi oppure
+// orari singola fermata". A pasted https URL is read inside the app, never handed to the
+// browser: a direct GTFS .zip is downloaded to the cache and previewed (agency, routes, stops,
+// trips, feed period); a direct timetable PDF (complete or single stop) is downloaded too. An
+// operator/comune site with no direct file (e.g. Autoguidovie) is understood by a bounded
+// same-domain crawl of its orari/linee/fermate/palina pages, classifying what it finds as
+// GTFS zip, complete-timetable PDF or single-stop PDF for the user to pick. Importing the
 // previewed zip into the line search happens only on the user's explicit OK in the UI.
 struct PortalResource {
-    std::string url, label, kind; // kind: "gtfs_zip" or "pdf_orari"
+    std::string url, label, kind; // kind: "gtfs_zip", "pdf_completi" or "pdf_fermata"
 };
 struct GtfsUrlPreview {
     std::filesystem::path file; // cached .zip (or .pdf) on disk, empty when only resources were found
@@ -97,6 +100,7 @@ struct GtfsUrlPreview {
     std::vector<PortalResource> resources;  // links found on a portal page
     std::uint64_t bytes = 0;
     int routes = 0, stops = 0, trips = 0;
+    int pages_scanned = 0; // site pages read by the bounded same-domain crawl
     bool is_pdf = false;
 };
 // Blocking (call it on a worker thread). progress receives bytes downloaded so far.

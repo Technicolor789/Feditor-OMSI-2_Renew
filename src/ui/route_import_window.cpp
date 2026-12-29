@@ -741,8 +741,8 @@ void draw_more(bool& next) {
     // Renew box, with Ovi's exact words: the app reads the URL itself, the browser is not the result.
     ImGui::Separator();
     ImGui::PushTextWrapPos(0.f);
-    ImGui::TextUnformatted("Inserire URL dello .zip GTFS oppure portale orari dei PDF completi");
-    ImGui::TextDisabled("Incolla l'URL https del portale ufficiale dell'operatore o del comune: Feditor cerca dentro la pagina i link .zip GTFS e i PDF orari, scarica in cache e ti mostra azienda, linee, fermate e periodo prima di importare. Niente browser.");
+    ImGui::TextUnformatted("Link al gtfs.zip oppure link al .PDF degli orari completi oppure orari singola fermata");
+    ImGui::TextDisabled("Incolla il link diretto, oppure il sito dell'operatore o del comune (es. Autoguidovie): Feditor lo capisce da solo, cerca nelle sue pagine orari/linee/fermate/palina il gtfs.zip e i PDF completi o di singola fermata, scarica in cache e ti mostra azienda, linee, fermate e periodo prima di importare. Niente browser.");
     ImGui::PopTextWrapPos();
     if (ready(s.gtfs_url_job)) {
         s.gtfs_preview = s.gtfs_url_job.get();
@@ -752,7 +752,7 @@ void draw_more(bool& next) {
         const char* const go_url = "Cerca / anteprima";
         const float bw_url = ImGui::CalcTextSize(go_url).x + ImGui::GetStyle().FramePadding.x * 2.f + 8.f;
         ImGui::SetNextItemWidth(-bw_url - ImGui::GetStyle().ItemSpacing.x);
-        const bool enter_url = ImGui::InputTextWithHint("##gtfs_url", "https://... (portale open data / orari, oppure .zip GTFS diretto)", s.gtfs_url, sizeof(s.gtfs_url), ImGuiInputTextFlags_EnterReturnsTrue);
+        const bool enter_url = ImGui::InputTextWithHint("##gtfs_url", "https://... (gtfs.zip, PDF orari, oppure sito operatore/comune)", s.gtfs_url, sizeof(s.gtfs_url), ImGuiInputTextFlags_EnterReturnsTrue);
         ImGui::SameLine();
         const bool can_url = s.gtfs_url[0] && !s.gtfs_url_job.valid();
         ImGui::BeginDisabled(!can_url);
@@ -768,7 +768,7 @@ void draw_more(bool& next) {
     if (s.gtfs_url_job.valid()) {
         const auto got = s.gtfs_url_progress->load();
         if (got > 0) ImGui::TextDisabled("Sto scaricando dentro Feditor... %d MB", static_cast<int>(got >> 20));
-        else say_dim("Sto leggendo il portale dentro Feditor...");
+        else say_dim("Sto leggendo il sito dentro Feditor (pagine orari/linee/fermate)...");
     }
     if (s.gtfs_preview_ready) {
         const auto& pv = s.gtfs_preview;
@@ -776,10 +776,10 @@ void draw_more(bool& next) {
         if (!pv.error.empty()) {
             ImGui::TextColored(theme::rgb(theme::danger), "%s", pv.error.c_str());
         } else if (!pv.resources.empty()) {
-            ImGui::TextUnformatted("Trovati nel portale (scegli tu, poi anteprima dentro Feditor):");
+            ImGui::Text("Trovati nel sito, %d pagine lette (scegli tu, poi anteprima dentro Feditor):", pv.pages_scanned);
             for (std::size_t i = 0; i < pv.resources.size(); ++i) {
                 const auto& r = pv.resources[i];
-                const std::string label = std::string(r.kind == "gtfs_zip" ? "[GTFS .zip] " : "[PDF orari] ") + r.label + "##res" + std::to_string(i);
+                const std::string label = std::string(r.kind == "gtfs_zip" ? "[gtfs.zip] " : r.kind == "pdf_fermata" ? "[PDF singola fermata] " : "[PDF orari completi] ") + r.label + "##res" + std::to_string(i);
                 if (ImGui::SmallButton(label.c_str()) && !s.gtfs_url_job.valid()) {
                     std::snprintf(s.gtfs_url, sizeof(s.gtfs_url), "%s", r.url.c_str());
                     s.gtfs_preview_ready = false;
@@ -792,7 +792,7 @@ void draw_more(bool& next) {
                 ImGui::TextDisabled("%s", r.url.c_str());
             }
         } else if (pv.is_pdf) {
-            ImGui::TextColored(theme::rgb(theme::success), "PDF orari completi scaricato in cache: %s (%d MB)", pv.agency.c_str(), static_cast<int>(pv.bytes >> 20));
+            ImGui::TextColored(theme::rgb(theme::success), "PDF orari scaricato in cache: %s (%d MB)", pv.agency.c_str(), static_cast<int>(pv.bytes >> 20));
             ImGui::TextUnformatted(pv.period.c_str());
             ImGui::TextDisabled("Per creare linee in Feditor serve lo .zip GTFS: se il portale lo pubblica, incolla quel link qui sopra.");
         } else {

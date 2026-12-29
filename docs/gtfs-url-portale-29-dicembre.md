@@ -1,22 +1,22 @@
-# Riquadro URL GTFS / portale PDF orari (29 dicembre 2026)
+# Riquadro link GTFS / PDF orari / singola fermata (29 dicembre 2026)
 
 Nella ricerca linee → **Más opciones**, sotto il file GTFS locale, c'è il riquadro chiesto da Ovi:
 
-> **Inserire URL dello .zip GTFS oppure portale orari dei PDF completi**
+> **Link al gtfs.zip oppure link al .PDF degli orari completi oppure orari singola fermata**
 
 ## Cosa fa, dentro Feditor (niente browser come risultato)
 
-1. Incolli un URL **https** del portale ufficiale dell'operatore o del comune, oppure l'URL diretto di uno `.zip` GTFS statico, e premi **Cerca / anteprima**.
-2. Se è uno zip diretto (o il portale serve direttamente il file): Feditor lo scarica nella cache `.feditor/gtfs/imported/` (download atomico `.part`, limite 400 MB), lo valida come GTFS (routes/stops/trips/stop_times obbligatori) e mostra **anteprima**: azienda, numero linee, fermate, corse, periodo del feed e prime linee.
-3. Se è una pagina portale: Feditor la legge e cerca dentro i link **.zip GTFS** e **PDF orari completi**, li elenca con etichetta e URL; scegli tu quale scaricare/anteprimare.
-4. I PDF orari vengono scaricati in cache (limite 50 MB, controllo `%PDF`) e mostrati; un PDF non diventa GTFS da solo, per creare linee serve lo zip GTFS.
-5. Le linee entrano nella ricerca solo premendo **Importa queste linee in Feditor (OK mio)**: da lì la ricerca linee usa il finder GTFS proprio esistente.
+1. Incolli un link diretto (gtfs.zip, PDF orari completi, PDF/endpoint orari singola fermata) **oppure il sito dell'operatore o del comune** (es. Autoguidovie, che non ha il PDF diretto in home) e premi **Cerca / anteprima**.
+2. Link diretto zip: scaricato nella cache `.feditor/gtfs/imported/` (atomico `.part`, limite 400 MB), validato GTFS (routes/stops/trips/stop_times obbligatori), **anteprima** con azienda, linee, fermate, corse, periodo e prime linee.
+3. Link diretto PDF (completi o singola fermata, anche endpoint palina senza `.pdf` nell'indirizzo tipo `OrariPaline/infoOrari.aspx?p=CODICE`): scaricato in cache (limite 50 MB, controllo `%PDF`) ed etichettato per tipo; un PDF non diventa GTFS da solo.
+4. Sito senza file diretto: Feditor lo **capisce da solo** con una scansione limitata dello stesso dominio — segue le pagine **orari/linee/fermate/palina** (max 25 pagine, profondità 2, circa 45 secondi, sottodomini inclusi, login/social/scarichi irrilevanti saltati) — e classifica ciò che trova: **[gtfs.zip]**, **[PDF orari completi]**, **[PDF singola fermata]**, con etichetta, URL e numero di pagine lette. Scegli tu quale anteprimare.
+5. Le linee entrano nella ricerca solo premendo **Importa queste linee in Feditor (OK mio)**.
 
 ## Sicurezza e limiti onesti
 
-- Solo https pubblici: niente credenziali nell'URL, niente localhost/rete locale.
-- Errori in italiano semplice se il portale chiede login, il file non è GTFS completo o è troppo grande.
-- Portali che caricano i link solo via JavaScript possono non mostrare risorse: in quel caso incolla l'URL diretto dello zip.
-- Nessun endpoint interno/non documentato viene usato: solo l'URL che incolli tu.
+- Solo https pubblici: niente credenziali nell'URL, niente localhost/rete locale; scansione solo stesso dominio registrabile del sito incollato.
+- Errori in italiano semplice: login, file non GTFS completo, troppo grande, oppure nessuna risorsa trovata nelle pagine lette (orari solo in app/dietro login → incolla il link diretto).
+- Siti che caricano link solo via JavaScript possono nascondere risorse alla scansione HTML.
+- Nessun endpoint interno viene inventato: si segue solo ciò che il sito linka pubblicamente, o l'URL che incolli tu.
 
-Prova vera: build Windows di Ovi, incollare un portale open data con GTFS zip e verificare anteprima + import senza apertura browser.
+Prova vera: build Windows di Ovi, incollare il sito Autoguidovie e verificare che trovi PDF orari/palina dentro Feditor senza apertura browser; poi un gtfs.zip diretto per anteprima + import.

@@ -19,6 +19,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <initializer_list>
 #include <functional>
 #include <locale>
 #include <map>
@@ -1603,44 +1604,125 @@ std::string strip_tags(std::string s) {
     if (clean.size() > 90) clean.resize(90);
     return trim_url(clean);
 }
-std::vector<PortalResource> portal_resources(const std::string& html, const std::string& base) {
+struct HtmlLink {
+    std::string url, label;
+};
+std::vector<HtmlLink> html_links(const std::string& html, const std::string& base) {
     const std::string low = lower(html);
-    std::vector<std::pair<int, PortalResource>> scored;
+    std::vector<HtmlLink> out;
     std::set<std::string> seen;
     for (std::size_t at = 0; (at = low.find("href", at)) != std::string::npos; at += 4) {
-        std::size_t p = at + 4;
-        while (p < html.size() && (html[p] == ' ' || html[p] == '\t')) ++p;
-        if (p >= html.size() || html[p] != '=') continue;
-        ++p;
-        while (p < html.size() && (html[p] == ' ' || html[p] == '\t')) ++p;
-        if (p >= html.size() || (html[p] != '"' && html[p] != '\'')) continue;
-        const char quote = html[p++];
-        const auto end = html.find(quote, p);
-        if (end == std::string::npos) continue;
-        const std::string url = resolve_url(base, html.substr(p, end - p));
+        std::size_t q = at + 4;
+        while (q < html.size() && (html[q] == ' ' || html[q] == '\t')) ++q;
+        if (q >= html.size() || html[q] != '=') continue;
+        ++q;
+        while (q < html.size() && (html[q] == ' ' || html[q] == '\t')) ++q;
+        if (q >= html.size() || (html[q] != '"' && html[q] != '\'')) continue;
+        const char quote = html[q++];
+        const auto endq = html.find(quote, q);
+        if (endq == std::string::npos) continue;
+        const std::string url = resolve_url(base, html.substr(q, endq - q));
         std::string err;
         if (url.empty() || !https_url_ok(url, err) || !seen.insert(url).second) continue;
-        const std::string path = url_path_lower(url);
-        const bool zip = path.ends_with(".zip"), pdf = path.ends_with(".pdf");
-        if (!zip && !pdf) continue;
         std::string label;
-        const auto gt = html.find('>', end), lt = gt == std::string::npos ? gt : low.find("</a", gt);
+        const auto gt = html.find('>', endq), lt = gt == std::string::npos ? gt : low.find("</a", gt);
         if (gt != std::string::npos && lt != std::string::npos && lt - gt < 600) label = strip_tags(html.substr(gt + 1, lt - gt - 1));
         if (label.empty()) label = url.substr(url.rfind('/') + 1);
-        const std::string hay = lower(url + " " + label);
-        int score = zip ? 100 : 0;
-        for (const char* word : {"gtfs", "orari", "orario", "timetable", "trasport", "bus", "linee", "completo", "completi"})
-            if (hay.find(word) != std::string::npos) score += 10;
-        scored.push_back({score, {url, label, zip ? "gtfs_zip" : "pdf_orari"}});
-    }
-    std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-    std::vector<PortalResource> out;
-    for (auto& [score, r] : scored) {
-        (void)score;
-        out.push_back(std::move(r));
-        if (out.size() >= 60) break;
+        out.push_back({url, label});
     }
     return out;
+}
+bool hay_has(const std::string& hay, std::initializer_list<const char*> words) {
+    for (const char* w : words)
+        if (hay.find(w) != std::string::npos) return true;
+    return false;
+}
+// What a link is, in Ovi's three kinds; "" when it is just a page. Single-stop endpoints
+// (Autoguidovie OrariPaline/infoOrari.aspx?p=CODICE) serve a PDF with no .pdf in the address.
+std::string resource_kind(const std::string& url, const std::string& label) {
+    const std::string path = url_path_lower(url), hay = lower(url + " " + label);
+    if (path.ends_with(".zip")) return "gtfs_zip";
+    const bool stop_pdf = hay_has(hay, {"oraripaline", "infoorari", "palina", "paline", "singola fermata", "orari fermata", "stop timetable"});
+    if (path.ends_with(".pdf")) return stop_pdf || hay_has(hay, {"fermata"}) ? "pdf_fermata" : "pdf_completi";
+    if (stop_pdf && hay_has(hay, {"infoorari", "oraripaline", ".aspx", ".php"})) return "pdf_fermata";
+    return {};
+}
+int resource_score(const PortalResource& r) {
+    const std::string hay = lower(r.url + " " + r.label);
+    int score = r.kind == "gtfs_zip" ? 300 : r.kind == "pdf_completi" ? 200 : 100;
+    for (const char* word : {"gtfs", "orari", "orario", "timetable", "trasport", "bus", "linee", "completo", "completi", "palina", "fermata"})
+        if (hay.find(word) != std::string::npos) score += 10;
+    return score;
+}
+// Pages worth following inside the operator's own site: orari/linee/fermate/palina and friends.
+int page_score(const HtmlLink& l) {
+    const std::string path = url_path_lower(l.url), hay = lower(l.url + " " + l.label);
+    if (hay_has(path, {".jpg", ".jpeg", ".png", ".gif", ".css", ".js", ".ico", ".svg", ".mp4", ".doc", ".xls", ".ppt"})) return -1;
+    if (hay_has(hay, {"login", "logout", "accedi", "registr", "carrello", "checkout", "wp-admin", "privacy", "cookie", "facebook", "instagram", "youtube", "twitter", "linkedin"}))
+        return -1;
+    int score = 0;
+    for (const char* word : {"orari", "orario", "linee", "linea", "fermate", "fermata", "palina", "paline", "timetable", "schedule", "gtfs", "open-data", "opendata", "open_data", "download", "trasport", "autobus", "bus"})
+        if (hay.find(word) != std::string::npos) score += 10;
+    return score;
+}
+std::string registrable_domain(const std::string& host) {
+    std::string bare = host.substr(0, host.find(':'));
+    const auto last = bare.rfind('.');
+    if (last == std::string::npos || last == 0) return bare;
+    const auto prev = bare.rfind('.', last - 1);
+    return prev == std::string::npos ? bare : bare.substr(prev + 1);
+}
+// Bounded same-domain crawl: the pasted site (e.g. Autoguidovie) has no direct PDF on its home
+// page, so Feditor follows its orari/linee/fermate/palina pages itself - at most 25 pages,
+// depth 2, about 45 seconds, same registrable domain only (subdomains like tools. included).
+struct PortalScan {
+    std::vector<PortalResource> resources;
+    int pages = 0;
+};
+PortalScan scan_portal_site(const std::string& start, const std::string& first_html) {
+    PortalScan scan;
+    const std::string domain = registrable_domain(url_host(start));
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
+    std::set<std::string> seen_pages{start}, seen_resources;
+    std::vector<std::pair<int, PortalResource>> scored;
+    std::vector<std::pair<std::string, int>> queue{{start, 0}}; // url, depth; first page already read
+    std::string html = first_html;
+    while (!queue.empty() && scan.pages < 25 && std::chrono::steady_clock::now() < deadline) {
+        const auto [url, depth] = queue.front();
+        queue.erase(queue.begin());
+        if (scan.pages > 0 || url != start) {
+            const auto page = http::http_get(widen(url));
+            if (page.status != 200 || !page.error.empty() || page.body.size() > (4ull << 20)) continue;
+            html.assign(page.body.begin(), page.body.end());
+        }
+        ++scan.pages;
+        std::vector<std::pair<int, HtmlLink>> next;
+        for (const auto& link : html_links(html, url)) {
+            if (const std::string kind = resource_kind(link.url, link.label); !kind.empty()) {
+                if (seen_resources.insert(link.url).second) {
+                    PortalResource r{link.url, link.label, kind};
+                    scored.push_back({resource_score(r), std::move(r)});
+                }
+                continue;
+            }
+            if (depth >= 2 || registrable_domain(url_host(link.url)) != domain) continue;
+            const int score = page_score(link);
+            if (score > 0 && seen_pages.insert(link.url).second) next.push_back({score, link});
+        }
+        std::sort(next.begin(), next.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        for (auto& [score, link] : next) {
+            (void)score;
+            if (queue.size() < 40) queue.push_back({link.url, depth + 1});
+        }
+        html.clear();
+    }
+    std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (auto& [score, r] : scored) {
+        (void)score;
+        scan.resources.push_back(std::move(r));
+        if (scan.resources.size() >= 80) break;
+    }
+    return scan;
 }
 std::string url_hash(const std::string& u) {
     std::uint64_t h = 1469598103934665603ull;
@@ -1740,7 +1822,8 @@ bool validate_gtfs_zip(GtfsUrlPreview& out) {
 }
 bool preview_downloaded(GtfsUrlPreview& out, const std::string& url, const fs::path& cache,
                         const std::shared_ptr<std::atomic<std::uint64_t>>& progress) {
-    const bool pdf = url_path_lower(url).ends_with(".pdf");
+    const std::string kind = resource_kind(url, "");
+    const bool pdf = kind == "pdf_completi" || kind == "pdf_fermata";
     out.file = imported_file(url, cache, pdf ? ".pdf" : ".zip");
     out.is_pdf = pdf;
     if (!download_limited(url, out.file, (pdf ? 50ull : 400ull) << 20, progress, out.error)) return false;
@@ -1755,7 +1838,8 @@ bool preview_downloaded(GtfsUrlPreview& out, const std::string& url, const fs::p
             return false;
         }
         out.agency = out.file.filename().string();
-        out.period = "PDF orari completi scaricato in cache; le linee PDF non diventano GTFS da sole";
+        out.period = kind == "pdf_fermata" ? "PDF orari singola fermata scaricato in cache; le linee PDF non diventano GTFS da sole"
+                                            : "PDF orari completi scaricato in cache; le linee PDF non diventano GTFS da sole";
         return true;
     }
     return validate_gtfs_zip(out);
@@ -1840,8 +1924,7 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
     const std::string url = trim_url(pasted);
     out.source_url = url;
     if (!https_url_ok(url, out.error)) return out;
-    const std::string path = url_path_lower(url);
-    if (path.ends_with(".zip") || path.ends_with(".pdf")) {
+    if (!resource_kind(url, "").empty()) { // direct gtfs.zip, complete PDF or single-stop PDF/endpoint
         preview_downloaded(out, url, cache, progress);
         return out;
     }
@@ -1873,13 +1956,19 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
         out.bytes = page.body.size();
         if (pdf_body) {
             out.agency = out.file.filename().string();
-            out.period = "PDF orari completi scaricato in cache; le linee PDF non diventano GTFS da sole";
+            out.period = "PDF orari scaricato in cache; le linee PDF non diventano GTFS da sole";
         } else validate_gtfs_zip(out);
         return out;
     }
-    out.resources = portal_resources(std::string(page.body.begin(), page.body.end()), url);
+    // No direct file on this page: understand the site - bounded same-domain crawl of its
+    // orari/linee/fermate/palina pages (Autoguidovie-style), classifying what turns up.
+    const auto scan = scan_portal_site(url, std::string(page.body.begin(), page.body.end()));
+    out.resources = scan.resources;
+    out.pages_scanned = scan.pages;
     if (out.resources.empty())
-        out.error = "Nel portale non ho trovato link .zip GTFS né PDF orari. Controlla che sia la pagina open data/orari dell'operatore o del comune, oppure incolla l'URL diretto dello .zip.";
+        out.error = "Ho letto " + std::to_string(scan.pages) +
+                    " pagine del sito (orari/linee/fermate) e non ho trovato gtfs.zip né PDF orari completi o di singola fermata. "
+                    "Forse gli orari sono solo in una app o dietro login: prova a incollare il link diretto al gtfs.zip o al PDF.";
     return out;
 }
 
