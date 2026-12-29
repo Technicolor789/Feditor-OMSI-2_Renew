@@ -664,12 +664,9 @@ void start_gtfs_url_preview(const std::string& url) {
         return rg::preview_gtfs_url(url, dir, bytes);
     });
 }
-bool cciss_preview_active() { // any Lombardia in-app source preview (CCISS/ATM/Agenzia), shown under its panel
+bool cciss_preview_active() { // any in-app source preview (PDF/NeTEx/GTFS/catalogue), shown under its panel
     const auto& s = is();
-    const std::string box = s.gtfs_url, src = s.gtfs_preview.source_url;
-    for (const char* host : {"cciss.it", "dati.comune.milano.it", "amat-mi.it", "agenziatpl.it"})
-        if (box.find(host) != std::string::npos || src.find(host) != std::string::npos) return true;
-    return false;
+    return s.gtfs_url_job.valid() || s.gtfs_preview_ready;
 }
 void draw_gtfs_preview(bool* next, const char* id) {
     auto& s = is();
@@ -700,7 +697,12 @@ void draw_gtfs_preview(bool* next, const char* id) {
         if (!pv.file.empty() && pv.error.empty()) {
             ImGui::PushTextWrapPos(0.f);
             if (pv.is_pdf) {
-                ImGui::TextUnformatted(("Anteprima PDF: " + pv.agency + " - " + pv.period).c_str());
+                char b[512];
+                std::snprintf(b, sizeof(b), "Anteprima PDF dentro Feditor: %s - %s | %d codici linea, %d orari trovati",
+                              pv.agency.c_str(), pv.period.c_str(), pv.routes, pv.trips);
+                ImGui::TextUnformatted(b);
+                for (const auto& route : pv.sample_routes) ImGui::BulletText("%s", route.c_str());
+                if (!pv.notes.empty()) ImGui::TextUnformatted(pv.notes.c_str());
             } else {
                 char b[512];
                 std::snprintf(b, sizeof(b), "Anteprima GTFS %s: %s | %d linee, %d fermate, %d corse | periodo %s",
@@ -711,6 +713,9 @@ void draw_gtfs_preview(bool* next, const char* id) {
                 if (!pv.notes.empty()) ImGui::TextUnformatted(pv.notes.c_str());
             }
             ImGui::PopTextWrapPos();
+            if (pv.is_pdf && ImGui::Button("Importa PDF in Feditor (sidecar orari, OK mio)")) {
+                pv.notes = "PDF importato in Feditor: sidecar .txt/.json salvato in cache accanto al PDF. Niente browser.";
+            }
             if (!pv.is_pdf && ImGui::Button("Importa queste linee in Feditor (OK mio)")) {
                 s.gtfs = pv.file;
                 s.source = 1;
@@ -736,14 +741,14 @@ void draw_more(bool& next) {
     }
     const float x = (std::max)(ImGui::CalcTextSize(tr_lit("Archivo GTFS (.zip)")).x, ImGui::CalcTextSize(tr_lit("Link de OpenStreetMap")).x) + 24.f;
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("File GTFS (.zip) o NeTEx (.xml/.xml.gz)");
+    ImGui::TextUnformatted("File GTFS (.zip), NeTEx (.xml/.xml.gz) o PDF orari");
     ImGui::SameLine(x);
     if (ImGui::Button((s.gtfs.empty() ? std::string(tr_lit("Elegir archivo...")) : path_utf8(s.gtfs.filename())).c_str(), ImVec2(-1.f, 0.f))) {
         wchar_t file[MAX_PATH]{};
         OPENFILENAMEW o{};
         o.lStructSize = sizeof(o);
         o.hwndOwner = GetActiveWindow();
-        o.lpstrFilter = L"GTFS / NeTEx (*.zip;*.xml;*.gz)\0*.zip;*.xml;*.gz\0";
+        o.lpstrFilter = L"GTFS / NeTEx / PDF (*.zip;*.xml;*.gz;*.pdf)\0*.zip;*.xml;*.gz;*.pdf\0";
         o.lpstrFile = file;
         o.nMaxFile = MAX_PATH;
         o.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
@@ -751,7 +756,12 @@ void draw_more(bool& next) {
             const fs::path chosen = file;
             std::string ext = chosen.filename().string();
             for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (ext.ends_with(".xml") || ext.ends_with(".gz")) {
+            if (ext.ends_with(".pdf")) {
+                s.gtfs_preview_ready = false;
+                s.gtfs_url_job = std::async(std::launch::async, [chosen, dir = gtfs_cache()] {
+                    return rg::preview_pdf_path(chosen, dir);
+                });
+            } else if (ext.ends_with(".xml") || ext.ends_with(".gz")) {
                 s.gtfs_preview_ready = false;
                 s.gtfs_url_job = std::async(std::launch::async, [chosen, dir = gtfs_cache()] {
                     return rg::preview_netex_path(chosen, dir);
@@ -815,8 +825,7 @@ void draw_more(bool& next) {
 // GTFS in the Mobility Database catalogue: no official direct GTFS zip
 // verified, so here are their verified catalogue/site/PDF links. The CCISS
 // NeTEx button is read inside Feditor (scan + preview + import), never in
-// the browser; the other site/PDF buttons still open on click only.
-void open_source_url(const char* url) { ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL); }
+// the browser; Ovi 2026-12-29: PDF timetable buttons too are read inside Feditor (scan, download to cache, text extraction, sidecar), never the browser.
 void draw_lombardia_sources(bool& next) {
     auto& s = is();
     if (s.cc != "IT") return;
@@ -835,31 +844,30 @@ void draw_lombardia_sources(bool& next) {
         {"ATM Milano GTFS dataset Comune ds929", kAtmGtfsDatasetUrl, true},
         {"ATM Milano GTFS AMAT", kAmatGtfsUrl, true},
         {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true},
-        {"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/"},
-        {"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425"},
-        {"AGI palina/Real Time SE", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE"},
-        {"AddaBus sito ufficiale", "https://addabus.it/"},
-        {"Trenord sito ufficiale", "https://www.trenord.it/"},
-        {"Arriva Bergamo orari", "https://bergamo.arriva.it/orari-e-percorsi/"},
-        {"Arriva Brescia orari", "https://brescia.arriva.it/orari-e-percorsi/"},
-        {"Arriva Cremona orari", "https://cremona.arriva.it/orari-e-percorsi/"},
-        {"Arriva GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
-        {"ASF Autolinee sito/PDF orari", "https://www.asfautolinee.it/"},
-        {"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749"},
-        {"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee"},
-        {"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/"},
-        {"Catalogo nazionale dati.gov.it GTFS", "https://www.dati.gov.it/node/192?tags=gtfs"},
+        {"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/", true},
+        {"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425", true},
+        {"AGI palina/Real Time SE", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE", true},
+        {"AddaBus sito ufficiale", "https://addabus.it/", true},
+        {"Trenord sito ufficiale", "https://www.trenord.it/", true},
+        {"Arriva Bergamo orari", "https://bergamo.arriva.it/orari-e-percorsi/", true},
+        {"Arriva Brescia orari", "https://brescia.arriva.it/orari-e-percorsi/", true},
+        {"Arriva Cremona orari", "https://cremona.arriva.it/orari-e-percorsi/", true},
+        {"Arriva GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746", true},
+        {"ASF Autolinee sito/PDF orari", "https://www.asfautolinee.it/", true},
+        {"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749", true},
+        {"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee", true},
+        {"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/", true},
+        {"Catalogo nazionale dati.gov.it GTFS", "https://www.dati.gov.it/node/192?tags=gtfs", true},
         {"CCISS NAP Lombardia NeTEx (Dataset 5486)", kCcissLombardiaUrl, true},
     };
     for (const auto& src : kSrc) {
         const std::string label = src.in_app ? std::string(src.label) + " - leggi dentro Feditor" : src.label;
         ImGui::BeginDisabled(src.in_app && s.gtfs_url_job.valid());
         if (ImGui::SmallButton(label.c_str())) {
-            if (src.in_app) start_gtfs_url_preview(src.url); // in-app scan/preview/import, niente browser
-            else open_source_url(src.url);
+            start_gtfs_url_preview(src.url); // always in-app scan/preview/import, niente browser (Ovi 2026-12-29)
         }
         ImGui::EndDisabled();
-        if (src.in_app) tip("Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS ATM o catalogo Agenzia TPL con usbshare KO segnato), anteprima e import solo col tuo OK. Niente browser.");
+        if (src.in_app) tip("Feditor legge questa fonte qui dentro (PDF orari completi/singola fermata, NeTEx CCISS, GTFS o catalogo): scan pagine, download in cache, anteprima e import/sidecar solo col tuo OK. Niente browser.");
     }
     if (cciss_preview_active()) draw_gtfs_preview(&next, "cciss_lombardia_preview");
 }
@@ -881,34 +889,34 @@ void draw_lombardia_zone_panel(const std::string& zone) {
     static const std::pair<const char*, std::vector<Src>> kByZone[] = {
         {"STAR", {{"STAR Mobility CCISS NeTEx Asset 132349", kCcissStarAssetUrl, true},
                   {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true},
-                  {"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/"},
+                  {"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/", true},
                   {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"AGI", {{"Autoguidovie CCISS NeTEx Asset 686247", kCcissAgiAssetUrl, true},
                  {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true},
-                 {"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425"},
-                 {"AGI palina/Real Time SE", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE"},
+                 {"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425", true},
+                 {"AGI palina/Real Time SE", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE", true},
                  {"CCISS NAP Lombardia NeTEx 5486 (Autoguidovie dentro)", kCcissLombardiaUrl, true}}},
         {"ATM", {{"ATM Milano GTFS Comune ds929 (gtfs.zip)", kAtmGtfsZipUrl, true},
                  {"ATM Milano GTFS AMAT", kAmatGtfsUrl, true},
                  {"ATM Milano CCISS NeTEx Asset 191301", kCcissAtmAssetUrl, true}}},
         {"AddaBus", {{"AddaBus CCISS NeTEx Asset 2000147", kCcissAddaBusAssetUrl, true},
-                 {"AddaBus sito ufficiale", "https://addabus.it/"},
+                 {"AddaBus sito ufficiale", "https://addabus.it/", true},
                  {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"NET", {{"NET Trasporti CCISS NeTEx Asset 131272", kCcissNetAssetUrl, true},
                  {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true},
                  {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
-        {"Trenord", {{"Trenord sito ufficiale", "https://www.trenord.it/"},
+        {"Trenord", {{"Trenord sito ufficiale", "https://www.trenord.it/", true},
                      {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
-        {"Arriva", {{"Arriva Bergamo orari", "https://bergamo.arriva.it/orari-e-percorsi/"},
-                    {"Arriva Brescia orari", "https://brescia.arriva.it/orari-e-percorsi/"},
-                    {"Arriva Cremona orari", "https://cremona.arriva.it/orari-e-percorsi/"},
-                    {"Arriva GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
+        {"Arriva", {{"Arriva Bergamo orari", "https://bergamo.arriva.it/orari-e-percorsi/", true},
+                    {"Arriva Brescia orari", "https://brescia.arriva.it/orari-e-percorsi/", true},
+                    {"Arriva Cremona orari", "https://cremona.arriva.it/orari-e-percorsi/", true},
+                    {"Arriva GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746", true},
                     {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
-        {"ASF", {{"ASF Autolinee sito/PDF orari", "https://www.asfautolinee.it/"},
-                 {"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749"}}},
-        {"APAM", {{"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee"},
+        {"ASF", {{"ASF Autolinee sito/PDF orari", "https://www.asfautolinee.it/", true},
+                 {"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749", true}}},
+        {"APAM", {{"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee", true},
                   {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
-        {"Linee Lecco", {{"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/"}}},
+        {"Linee Lecco", {{"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/", true}}},
     };
     ImGui::PushTextWrapPos(0.f);
     ImGui::TextUnformatted((zone + ": fonti verificate (PDF orari/catalogo/sito ufficiale). Nessun GTFS ufficiale diretto inventato; Trenord ha anche GTFS ufficiale indicizzato nella ricerca.").c_str());
@@ -920,11 +928,10 @@ void draw_lombardia_zone_panel(const std::string& zone) {
                 const std::string label = src.in_app ? std::string(src.label) + " - leggi dentro Feditor" : src.label;
                 ImGui::BeginDisabled(src.in_app && s.gtfs_url_job.valid());
                 if (ImGui::SmallButton(label.c_str())) {
-                    if (src.in_app) start_gtfs_url_preview(src.url); // in-app scan/preview/import, niente browser
-                    else open_source_url(src.url);
+                    start_gtfs_url_preview(src.url); // always in-app, niente browser (Ovi 2026-12-29)
                 }
                 ImGui::EndDisabled();
-                if (src.in_app) tip("Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS ATM o catalogo Agenzia TPL con usbshare KO segnato), anteprima e import solo col tuo OK. Niente browser.");
+                if (src.in_app) tip("Feditor legge questa fonte qui dentro (PDF orari completi/singola fermata, NeTEx CCISS, GTFS o catalogo): scan pagine, download in cache, anteprima e import/sidecar solo col tuo OK. Niente browser.");
             }
     if (cciss_preview_active()) draw_gtfs_preview(nullptr, "cciss_zone_preview");
 }

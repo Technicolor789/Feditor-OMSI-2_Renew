@@ -16,6 +16,7 @@
 //   validated alphanumeric, browser opens the official current timetable
 //   PDF. No scraping; current pole timetable, not historical proof.
 #include "ui/map_hub.hpp"
+#include "routegen/osm_data.hpp"
 #include "omsi/logger.hpp"
 #include "omsi/tile_guard.hpp"
 #include <imgui.h>
@@ -33,7 +34,11 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <atomic>
+#include <chrono>
 #include <fstream>
+#include <future>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,6 +55,11 @@ struct HistState {
     char line_search[32] = "z509";
     bool searched = false;
     std::string status;
+    // PDF orari import inside Feditor (Ovi 2026-12-29): no browser.
+    std::future<omsi::routegen::GtfsUrlPreview> pdf_job;
+    omsi::routegen::GtfsUrlPreview pdf_preview;
+    bool pdf_ready = false;
+    std::shared_ptr<std::atomic<std::uint64_t>> pdf_bytes = std::make_shared<std::atomic<std::uint64_t>>(0);
 };
 HistState& hs() { static HistState s; return s; }
 std::string lower(const char* p) {
@@ -114,6 +124,49 @@ bool autoguidovie_palina_url(const char* raw, std::string& url) {
         if (!std::isdigit(static_cast<unsigned char>(code[i]))) return false;
     url = "https://tools.autoguidovie.it/OrariPaline/infoOrari.aspx?p=" + code;
     return true;
+}
+void start_pdf_inapp(const std::string& url) {
+    auto& s = hs();
+    if (s.pdf_job.valid()) return;
+    s.pdf_ready = false;
+    *s.pdf_bytes = 0;
+    const std::filesystem::path cache = std::filesystem::current_path() / ".feditor" / "gtfs";
+    s.pdf_job = std::async(std::launch::async, [url, cache, bytes = s.pdf_bytes] {
+        return omsi::routegen::preview_gtfs_url(url, cache, bytes);
+    });
+    s.status = "Leggo il PDF orari dentro Feditor (niente browser)...";
+}
+void draw_pdf_inapp_preview() {
+    auto& s = hs();
+    if (s.pdf_job.valid() &&
+        s.pdf_job.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
+        s.pdf_preview = s.pdf_job.get();
+        s.pdf_ready = true;
+    }
+    if (s.pdf_job.valid()) {
+        ImGui::TextWrapped("Cerco/leggo PDF dentro Feditor... %d MB scaricati",
+                           static_cast<int>(s.pdf_bytes->load() >> 20));
+        return;
+    }
+    if (!s.pdf_ready) return;
+    auto& pv = s.pdf_preview;
+    if (!pv.error.empty()) ImGui::TextWrapped("%s", pv.error.c_str());
+    if (pv.pages_scanned > 0)
+        ImGui::TextWrapped("%d pagine lette dentro Feditor: scegli la risorsa PDF qui sotto", pv.pages_scanned);
+    for (const auto& r : pv.resources) {
+        ImGui::PushID(r.url.c_str());
+        if (ImGui::SmallButton(("[PDF] " + r.label + " - leggi dentro Feditor").c_str()))
+            start_pdf_inapp(r.url);
+        ImGui::PopID();
+    }
+    if (!pv.file.empty() && pv.error.empty()) {
+        ImGui::TextWrapped("Anteprima PDF dentro Feditor: %s - %s | %d codici linea, %d orari trovati",
+                           pv.agency.c_str(), pv.period.c_str(), pv.routes, pv.trips);
+        for (const auto& line : pv.sample_routes) ImGui::BulletText("%s", line.c_str());
+        if (!pv.notes.empty()) ImGui::TextWrapped("%s", pv.notes.c_str());
+        if (pv.is_pdf && ImGui::Button("Importa PDF in Feditor (sidecar orari, OK mio)", ImVec2(-1.f, 30.f)))
+            pv.notes = "PDF importato in Feditor: sidecar .txt/.json salvato in cache accanto al PDF. Niente browser.";
+    }
 }
 bool export_lazzi_sidecar(std::string& where) {
     namespace fs = std::filesystem;
@@ -280,15 +333,15 @@ void draw_historical_create() {
                 }
                 if (reg_ops[i].gtfs[0]) {
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("GTFS/Catalogo")) open_url(reg_ops[i].gtfs);
+                    if (ImGui::SmallButton("GTFS/Catalogo - leggi dentro Feditor")) start_pdf_inapp(reg_ops[i].gtfs);
                 }
                 if (reg_ops[i].pdf_complete[0]) {
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("PDF orari completi")) open_url(reg_ops[i].pdf_complete);
+                    if (ImGui::SmallButton("PDF orari completi - leggi dentro Feditor")) start_pdf_inapp(reg_ops[i].pdf_complete);
                 }
                 if (reg_ops[i].pdf_stop[0]) {
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("PDF palina/fermata")) open_url(reg_ops[i].pdf_stop);
+                    if (ImGui::SmallButton("PDF palina/fermata - leggi dentro Feditor")) start_pdf_inapp(reg_ops[i].pdf_stop);
                 }
                 ImGui::PopID();
             }
@@ -319,13 +372,14 @@ void draw_historical_create() {
             open_url("https://dolomitibus.it/it/l/orario-dolomiti/index");
         ImGui::TextWrapped("Nota: 110 è la rete AGI di Pavia. Nessun numero Instant System verificato per AGI Milano/linee Z, STAR Mobility, AddaBus o Trenord: non inventarlo, per loro si apre il sito ufficiale. Trenord usa Mia-Platform (MIA), non Instant System: linee S/R/RE dal sito ufficiale e GTFS dati.lombardia.it nella lista operatori Lombardia, nessun endpoint MIA inventato.");
         ImGui::SeparatorText("Autoguidovie: PDF orari singola palina");
-        ImGui::TextWrapped("Scrivi il codice palina: 3 lettere + 3 numeri (esempi PLT081, PLT082) e apri il PDF ufficiale Autoguidovie con gli orari attuali di quella fermata. Orari attuali della palina: NON è una prova storica per un anno passato. Nessuno scraping: si apre solo il browser.");
+        ImGui::TextWrapped("Scrivi il codice palina: 3 lettere + 3 numeri (esempi PLT081, PLT082) e Feditor importa il PDF ufficiale Autoguidovie con gli orari attuali di quella fermata, dentro l app (download in cache, testo estratto, sidecar). Orari attuali della palina: NON è una prova storica per un anno passato. Niente browser.");
         ImGui::InputText("Codice palina Autoguidovie", s.palina, sizeof(s.palina));
-        if (ImGui::Button("Apri PDF orari palina Autoguidovie", ImVec2(-1.f, 30.f))) {
+        if (ImGui::Button("Importa PDF orari palina Autoguidovie in Feditor", ImVec2(-1.f, 30.f))) {
             std::string url;
-            if (autoguidovie_palina_url(s.palina, url)) open_url(url);
+            if (autoguidovie_palina_url(s.palina, url)) start_pdf_inapp(url);
             else s.status = "Codice palina non valido: servono 3 lettere + 3 numeri, esempi PLT081 o PLT082.";
         }
+        draw_pdf_inapp_preview();
         // Lotti AGI Real Time (segnalati da Ovi, codici MAIUSCOLI):
         // SE Sud Est, MB Monza Brianza, PD Paderno Dugnano, CR Cremona,
         // PV Pavia. Allowlist fissa: nessun testo libero nell'URL e nessuna

@@ -1870,6 +1870,147 @@ bool preview_netex_downloaded(GtfsUrlPreview& out, const fs::path& netex_file, c
     out.is_netex = true;
     return true;
 }
+
+// Ovi, 2026-12-29: importing a timetable PDF means reading it inside Feditor,
+// not opening the browser. Best-effort text extraction from the PDF content
+// streams (FlateDecode via miniz, Tj/TJ strings), then a sidecar .txt/.json
+// with the text, the times and the line codes found. Honest limit: a PDF is
+// not GTFS, so no routes are invented - the sidecar is what gets imported.
+std::string pdf_inflate(const std::string& data) {
+    for (const int window : {MZ_DEFAULT_WINDOW_BITS, -MZ_DEFAULT_WINDOW_BITS}) {
+        mz_stream zs{};
+        if (mz_inflateInit2(&zs, window) != MZ_OK) continue;
+        zs.next_in = reinterpret_cast<const unsigned char*>(data.data());
+        zs.avail_in = static_cast<unsigned int>(data.size());
+        std::string out;
+        char buf[65536];
+        int status = MZ_OK;
+        while (status == MZ_OK && out.size() < (64ull << 20)) {
+            zs.next_out = reinterpret_cast<unsigned char*>(buf);
+            zs.avail_out = sizeof(buf);
+            status = mz_inflate(&zs, MZ_NO_FLUSH);
+            out.append(buf, sizeof(buf) - zs.avail_out);
+            if (zs.avail_out != 0 && status == MZ_OK) break;
+        }
+        mz_inflateEnd(&zs);
+        if ((status == MZ_STREAM_END || status == MZ_OK) && !out.empty()) return out;
+    }
+    return {};
+}
+std::string pdf_unescape(const std::string& in) {
+    std::string out;
+    for (std::size_t i = 0; i < in.size(); ++i) {
+        if (in[i] == '\\' && i + 1 < in.size()) {
+            const char c = in[++i];
+            out += c == 'n' ? '\n' : c == 'r' ? ' ' : c == 't' ? ' ' : c;
+        } else out += in[i];
+    }
+    return out;
+}
+std::string pdf_extract_text(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    const std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::string text;
+    std::size_t pos = 0;
+    while (true) {
+        const std::size_t begin = raw.find("stream", pos);
+        if (begin == std::string::npos) break;
+        std::size_t start = begin + 6;
+        if (start < raw.size() && raw[start] == '\r') ++start;
+        if (start < raw.size() && raw[start] == '\n') ++start;
+        const std::size_t end = raw.find("endstream", start);
+        if (end == std::string::npos) break;
+        pos = end + 9;
+        std::string chunk = raw.substr(start, end - start);
+        while (!chunk.empty() && (chunk.back() == '\n' || chunk.back() == '\r')) chunk.pop_back();
+        std::string content = pdf_inflate(chunk);
+        if (content.empty() && chunk.find("Tj") != std::string::npos) content = chunk; // uncompressed stream
+        // literal strings (...) shown by Tj / inside TJ arrays
+        for (std::size_t i = 0; i < content.size(); ++i) {
+            if (content[i] != '(') continue;
+            std::string lit;
+            int depth = 1;
+            for (++i; i < content.size() && depth > 0; ++i) {
+                if (content[i] == '\\' && i + 1 < content.size()) { lit += content[i]; lit += content[++i]; }
+                else if (content[i] == '(') { ++depth; lit += content[i]; }
+                else if (content[i] == ')') { if (--depth > 0) lit += content[i]; }
+                else lit += content[i];
+            }
+            --i;
+            const std::string clean = pdf_unescape(lit);
+            if (!clean.empty()) { text += clean; text += ' '; }
+            if (text.size() > (8ull << 20)) return text;
+        }
+        text += '\n';
+    }
+    return text;
+}
+bool pdf_preview_fill(GtfsUrlPreview& out, const std::string& kind) {
+    std::ifstream in(out.file, std::ios::binary);
+    char magic[4]{};
+    in.read(magic, 4);
+    if (std::memcmp(magic, "%PDF", 4) != 0) {
+        out.error = "Il file scaricato non è un PDF vero: forse il portale chiede login.";
+        return false;
+    }
+    out.is_pdf = true;
+    out.agency = out.file.filename().string();
+    const std::string text = pdf_extract_text(out.file);
+    // times HH:MM and line codes (z509, 965, M2...) found in the text
+    std::vector<std::string> times, codes;
+    std::set<std::string> seen_times, seen_codes;
+    for (std::size_t i = 0; i + 4 < text.size(); ++i) {
+        if (std::isdigit(static_cast<unsigned char>(text[i])) && std::isdigit(static_cast<unsigned char>(text[i + 1])) &&
+            text[i + 2] == ':' && std::isdigit(static_cast<unsigned char>(text[i + 3])) &&
+            std::isdigit(static_cast<unsigned char>(text[i + 4]))) {
+            const std::string t = text.substr(i, 5);
+            if (seen_times.insert(t).second) times.push_back(t);
+            i += 4;
+        }
+    }
+    std::istringstream words(text);
+    for (std::string w; words >> w;) {
+        while (!w.empty() && std::ispunct(static_cast<unsigned char>(w.front()))) w.erase(w.begin());
+        while (!w.empty() && std::ispunct(static_cast<unsigned char>(w.back()))) w.pop_back();
+        const bool has_digit = std::any_of(w.begin(), w.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+        const bool has_alpha = std::any_of(w.begin(), w.end(), [](char c) { return std::isalpha(static_cast<unsigned char>(c)); });
+        if (w.size() >= 2 && w.size() <= 6 && has_digit && has_alpha && seen_codes.insert(w).second) codes.push_back(w);
+        if (codes.size() >= 40) break;
+    }
+    out.routes = static_cast<int>(codes.size());
+    out.trips = static_cast<int>(times.size());
+    out.period = kind == "pdf_fermata" ? "PDF orari singola fermata" : "PDF orari completi";
+    // sample lines: text fragments around the first times, for the preview
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line) && out.sample_routes.size() < 12;) {
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.front()))) line.erase(line.begin());
+        if (line.size() > 3) out.sample_routes.push_back(line.substr(0, 140));
+    }
+    if (out.sample_routes.empty() && !codes.empty())
+        out.sample_routes.push_back("Codici linea trovati: " + codes.front());
+    // sidecar .txt + .json next to the cached PDF: this is the PDF import
+    fs::path txt = out.file; txt += ".txt";
+    fs::path json = out.file; json += ".json";
+    {
+        std::ofstream f(txt, std::ios::binary);
+        f << "Fonte: " << out.source_url << "\nTipo: " << out.period << "\n\n" << text;
+    }
+    {
+        std::ofstream f(json, std::ios::binary);
+        f << "{\"source_url\":\"" << out.source_url << "\",\"kind\":\"" << kind << "\",\"line_codes\":[";
+        for (std::size_t i = 0; i < codes.size(); ++i) f << (i ? "," : "") << '"' << codes[i] << '"';
+        f << "],\"times\":[";
+        for (std::size_t i = 0; i < times.size() && i < 500; ++i) f << (i ? "," : "") << '"' << times[i] << '"';
+        f << "]}\n";
+    }
+    out.notes = text.empty()
+        ? "PDF scaricato in cache, ma testo non estraibile (forse scansione/immagine): sidecar vuoto, nessuna linea inventata."
+        : "Testo PDF estratto dentro Feditor: " + std::to_string(codes.size()) + " codici linea, " +
+              std::to_string(times.size()) + " orari HH:MM trovati. Import = sidecar " + txt.filename().string() +
+              " + " + json.filename().string() + " in cache (un PDF non diventa GTFS da solo).";
+    return true;
+}
+
 bool preview_downloaded(GtfsUrlPreview& out, const std::string& url, const fs::path& cache,
                         const std::shared_ptr<std::atomic<std::uint64_t>>& progress) {
     const std::string kind = resource_kind(url, "");
@@ -1886,19 +2027,7 @@ bool preview_downloaded(GtfsUrlPreview& out, const std::string& url, const fs::p
     if (!download_limited(url, out.file, (pdf ? 50ull : 400ull) << 20, progress, out.error)) return false;
     std::error_code ec;
     out.bytes = fs::file_size(out.file, ec);
-    if (pdf) {
-        std::ifstream in(out.file, std::ios::binary);
-        char magic[4]{};
-        in.read(magic, 4);
-        if (std::memcmp(magic, "%PDF", 4) != 0) {
-            out.error = "Il file scaricato non è un PDF vero: forse il portale chiede login.";
-            return false;
-        }
-        out.agency = out.file.filename().string();
-        out.period = kind == "pdf_fermata" ? "PDF orari singola fermata scaricato in cache; le linee PDF non diventano GTFS da sole"
-                                            : "PDF orari completi scaricato in cache; le linee PDF non diventano GTFS da sole";
-        return true;
-    }
+    if (pdf) return pdf_preview_fill(out, kind);
     return validate_gtfs_zip(out);
 }
 
@@ -2017,10 +2146,8 @@ GtfsUrlPreview preview_gtfs_url(const std::string& pasted, const fs::path& cache
             fs::rename(part, out.file, ec);
         }
         out.bytes = page.body.size();
-        if (pdf_body) {
-            out.agency = out.file.filename().string();
-            out.period = "PDF orari scaricato in cache; le linee PDF non diventano GTFS da sole";
-        } else validate_gtfs_zip(out);
+        if (pdf_body) pdf_preview_fill(out, "pdf_completi");
+        else validate_gtfs_zip(out);
         return out;
     }
     const bool gz_body = page.body.size() > 2 && static_cast<unsigned char>(page.body[0]) == 0x1f &&
@@ -2551,6 +2678,19 @@ std::vector<LineVariant> find_official(std::vector<LineVariant> osm, const fs::p
     search_everywhere(c, osm[0].ref, cache, s, &osm);
     std::lock_guard<std::mutex> lk(s->mu);
     return official_of(s->lines, osm);
+}
+
+GtfsUrlPreview preview_pdf_path(const fs::path& input, const fs::path& cache) {
+    GtfsUrlPreview out;
+    out.source_url = input.string();
+    std::error_code ec;
+    fs::create_directories(cache / "imported", ec);
+    out.file = cache / "imported" / (url_hash(input.string()) + "_" + input.filename().string());
+    fs::copy_file(input, out.file, fs::copy_options::overwrite_existing, ec);
+    if (ec) { out.error = "Non riesco a copiare il PDF in cache."; return out; }
+    out.bytes = fs::file_size(out.file, ec);
+    pdf_preview_fill(out, "pdf_completi");
+    return out;
 }
 
 std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& line, std::string& err) { return search_gtfs(zip, line, nullptr, err); }

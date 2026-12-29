@@ -112,6 +112,10 @@ struct GtfsUrlPreview {
 // A NeTEx .xml/.xml.gz file already on disk: converted to internal GTFS and previewed.
 [[nodiscard]] GtfsUrlPreview preview_netex_path(const std::filesystem::path& input,
                                                 const std::filesystem::path& cache);
+// A timetable PDF already on disk (complete or single stop): text extracted
+// inside the app, preview + sidecar .txt/.json next to the cached PDF.
+[[nodiscard]] GtfsUrlPreview preview_pdf_path(const std::filesystem::path& input,
+                                              const std::filesystem::path& cache);
 
 [[nodiscard]] std::vector<LineVariant> search_gtfs(const std::filesystem::path& zip, const std::string& line, const CityHit* near_, std::string& err, const IndexLine* of = nullptr);
 // Everything there is about a line in a city: the files of all its agencies (GTFS, fetched when they are not here yet) and
