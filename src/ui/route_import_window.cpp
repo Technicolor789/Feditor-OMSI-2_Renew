@@ -627,7 +627,81 @@ void draw_by_hand(const std::string& ref) {
     tip(tr_lit("Para una línea que nadie publica: marcás en el mapa por dónde va y dónde para, y Feditor arma el resto. No es un recorrido oficial."));
 }
 
-void draw_lombardia_sources();
+
+// Ovi, 2026-12-29: the CCISS NeTEx button opened the browser - wrong. A source
+// button that Feditor can read itself starts the in-app preview instead:
+// scan the catalogue page inside Feditor, list its NeTEx resources here,
+// download/convert the chosen one here, import only on Ovi's OK. No browser.
+const char* const kCcissLombardiaUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486";
+void poll_gtfs_preview() {
+    auto& s = is();
+    poll_gtfs_preview();
+}
+void start_gtfs_url_preview(const std::string& url) {
+    auto& s = is();
+    if (s.gtfs_url_job.valid()) return;
+    std::snprintf(s.gtfs_url, sizeof(s.gtfs_url), "%s", url.c_str()); // the box shows what is being read
+    s.gtfs_preview_ready = false;
+    *s.gtfs_url_bytes = 0;
+    s.gtfs_url_job = std::async(std::launch::async, [url, dir = gtfs_cache(), bytes = s.gtfs_url_bytes] {
+        return rg::preview_gtfs_url(url, dir, bytes);
+    });
+}
+bool cciss_preview_active() {
+    const auto& s = is();
+    return std::string(s.gtfs_url).find("cciss.it/nap/mmtis/public/catalog/Dataset/5486") != std::string::npos ||
+           s.gtfs_preview.source_url.find("cciss.it") != std::string::npos;
+}
+void draw_gtfs_preview(bool* next, const char* id) {
+    auto& s = is();
+    poll_gtfs_preview();
+    ImGui::PushID(id);
+    if (s.gtfs_url_job.valid()) {
+        char b[160];
+        std::snprintf(b, sizeof(b), "Cerco/leggo dentro Feditor (niente browser)... %d MB scaricati",
+                      static_cast<int>(s.gtfs_url_bytes->load() >> 20));
+        say_dim(b);
+    } else if (s.gtfs_preview_ready) {
+        auto& pv = s.gtfs_preview;
+        if (!pv.error.empty()) say(pv.error.c_str(), theme::rgb(theme::warning));
+        if (pv.pages_scanned > 0) {
+            char b[128];
+            std::snprintf(b, sizeof(b), "%d pagine lette dentro Feditor: scegli la risorsa NeTEx/GTFS/PDF qui sotto", pv.pages_scanned);
+            say_dim(b);
+        }
+        for (const auto& r : pv.resources) {
+            const char* kind = r.kind == "gtfs_zip" ? "[gtfs.zip]" : r.kind == "netex" ? "[NeTEx]"
+                               : r.kind == "pdf_fermata" ? "[PDF singola fermata]" : "[PDF orari completi]";
+            ImGui::PushID(r.url.c_str());
+            if (ImGui::SmallButton((std::string(kind) + " " + r.label).c_str())) start_gtfs_url_preview(r.url);
+            ImGui::PopID();
+        }
+        if (!pv.file.empty() && pv.error.empty()) {
+            ImGui::PushTextWrapPos(0.f);
+            if (pv.is_pdf) {
+                ImGui::TextUnformatted(("Anteprima PDF: " + pv.agency + " - " + pv.period).c_str());
+            } else {
+                char b[512];
+                std::snprintf(b, sizeof(b), "Anteprima GTFS %s: %s | %d linee, %d fermate, %d corse | periodo %s",
+                              pv.is_netex ? "(NeTEx convertito in GTFS interno)" : "", pv.agency.c_str(),
+                              pv.routes, pv.stops, pv.trips, pv.period.c_str());
+                ImGui::TextUnformatted(b);
+                for (const auto& route : pv.sample_routes) ImGui::BulletText("%s", route.c_str());
+                if (!pv.notes.empty()) ImGui::TextUnformatted(pv.notes.c_str());
+            }
+            ImGui::PopTextWrapPos();
+            if (!pv.is_pdf && ImGui::Button("Importa queste linee in Feditor (OK mio)")) {
+                s.gtfs = pv.file;
+                s.source = 1;
+                s.link_said.clear();
+                if (next) *next = true;
+            }
+        }
+    }
+    ImGui::PopID();
+}
+
+void draw_lombardia_sources(bool& next);
 // The other ways in: a file of one's own, a link.
 void draw_more(bool& next) {
     auto& s = is();
@@ -672,13 +746,6 @@ void draw_more(bool& next) {
     ImGui::TextUnformatted("Link al gtfs.zip oppure link al .PDF degli orari completi oppure orari singola fermata oppure NeTEx (.xml/.xml.gz)");
     ImGui::PopTextWrapPos();
     {
-        const auto start_preview = [&](const std::string& url) {
-            s.gtfs_preview_ready = false;
-            *s.gtfs_url_bytes = 0;
-            s.gtfs_url_job = std::async(std::launch::async, [url, dir = gtfs_cache(), bytes = s.gtfs_url_bytes] {
-                return rg::preview_gtfs_url(url, dir, bytes);
-            });
-        };
         const char* const go_url = "Cerca / Anteprima";
         const float bw_url = ImGui::CalcTextSize(go_url).x + ImGui::GetStyle().FramePadding.x * 2.f + 8.f;
         ImGui::SetNextItemWidth(-bw_url - ImGui::GetStyle().ItemSpacing.x);
@@ -687,49 +754,9 @@ void draw_more(bool& next) {
         ImGui::SameLine();
         const bool can_url = s.gtfs_url[0] && !s.gtfs_url_job.valid();
         ImGui::BeginDisabled(!can_url);
-        if (ImGui::Button(go_url, ImVec2(bw_url, 0.f)) || (enter_url && can_url)) start_preview(s.gtfs_url);
+        if (ImGui::Button(go_url, ImVec2(bw_url, 0.f)) || (enter_url && can_url)) start_gtfs_url_preview(s.gtfs_url);
         ImGui::EndDisabled();
-        if (s.gtfs_url_job.valid()) {
-            char b[128];
-            std::snprintf(b, sizeof(b), "Cerco/leggo dentro Feditor... %d MB scaricati", static_cast<int>(s.gtfs_url_bytes->load() >> 20));
-            say_dim(b);
-        } else if (s.gtfs_preview_ready) {
-            auto& pv = s.gtfs_preview;
-            if (!pv.error.empty()) say(pv.error.c_str(), theme::rgb(theme::warning));
-            if (pv.pages_scanned > 0) {
-                char b[96];
-                std::snprintf(b, sizeof(b), "%d pagine lette nel sito dell'operatore", pv.pages_scanned);
-                say_dim(b);
-            }
-            for (const auto& r : pv.resources) {
-                const char* kind = r.kind == "gtfs_zip" ? "[gtfs.zip]" : r.kind == "netex" ? "[NeTEx]"
-                                   : r.kind == "pdf_fermata" ? "[PDF singola fermata]" : "[PDF orari completi]";
-                ImGui::PushID(r.url.c_str());
-                if (ImGui::SmallButton((std::string(kind) + " " + r.label).c_str())) start_preview(r.url);
-                ImGui::PopID();
-            }
-            if (!pv.file.empty() && pv.error.empty()) {
-                ImGui::PushTextWrapPos(0.f);
-                if (pv.is_pdf) {
-                    ImGui::TextUnformatted(("Anteprima PDF: " + pv.agency + " - " + pv.period).c_str());
-                } else {
-                    char b[512];
-                    std::snprintf(b, sizeof(b), "Anteprima GTFS %s: %s | %d linee, %d fermate, %d corse | periodo %s",
-                                  pv.is_netex ? "(NeTEx convertito in GTFS interno)" : "", pv.agency.c_str(),
-                                  pv.routes, pv.stops, pv.trips, pv.period.c_str());
-                    ImGui::TextUnformatted(b);
-                    for (const auto& route : pv.sample_routes) ImGui::BulletText("%s", route.c_str());
-                    if (!pv.notes.empty()) ImGui::TextUnformatted(pv.notes.c_str());
-                }
-                ImGui::PopTextWrapPos();
-                if (!pv.is_pdf && ImGui::Button("Importa queste linee in Feditor (OK mio)")) {
-                    s.gtfs = pv.file;
-                    s.source = 1;
-                    s.link_said.clear();
-                    next = true;
-                }
-            }
-        }
+        draw_gtfs_preview(&next, "gtfs_url_preview");
     }
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(tr_lit("Link de OpenStreetMap"));
@@ -756,7 +783,7 @@ void draw_more(bool& next) {
     ImGui::PushID("more"); // (the same button may be higher up)
     draw_by_hand({});
     ImGui::PopID();
-    draw_lombardia_sources();
+    draw_lombardia_sources(next);
 }
 
 // Lombardia operators that do not show up in the GTFS zone list (Ovi,
@@ -765,10 +792,11 @@ void draw_more(bool& next) {
 // osm_data.cpp). STAR/AGI/AddaBus/APAM/Linee Lecco publish NeTEx via the
 // national NAP and/or PDF timetables, Arriva/ASF only BusOne community
 // GTFS in the Mobility Database catalogue: no official direct GTFS zip
-// verified, so here are their verified catalogue/site/PDF links, opened
-// in the browser on click only. Nothing is scraped or invented.
+// verified, so here are their verified catalogue/site/PDF links. The CCISS
+// NeTEx button is read inside Feditor (scan + preview + import), never in
+// the browser; the other site/PDF buttons still open on click only.
 void open_source_url(const char* url) { ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL); }
-void draw_lombardia_sources() {
+void draw_lombardia_sources(bool& next) {
     auto& s = is();
     if (s.cc != "IT") return;
     if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
@@ -794,8 +822,18 @@ void draw_lombardia_sources() {
         {"Catalogo nazionale dati.gov.it GTFS", "https://www.dati.gov.it/node/192?tags=gtfs"},
         {"CCISS NAP Lombardia NeTEx (Dataset 5486)", "https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486"},
     };
-    for (const auto& src : kSrc)
-        if (ImGui::SmallButton(src.label)) open_source_url(src.url);
+    for (const auto& src : kSrc) {
+        const bool cciss = std::string(src.url) == kCcissLombardiaUrl;
+        const std::string label = cciss ? std::string(src.label) + " - leggi dentro Feditor" : src.label;
+        ImGui::BeginDisabled(cciss && s.gtfs_url_job.valid());
+        if (ImGui::SmallButton(label.c_str())) {
+            if (cciss) start_gtfs_url_preview(kCcissLombardiaUrl); // in-app scan/preview/import, niente browser
+            else open_source_url(src.url);
+        }
+        ImGui::EndDisabled();
+        if (cciss) tip("Feditor legge la scheda CCISS Dataset 5486 qui dentro, elenca le risorse NeTEx dei 50 operatori e importa solo col tuo OK. Niente browser.");
+    }
+    if (cciss_preview_active()) draw_gtfs_preview(&next, "cciss_lombardia_preview");
 }
 
 // Selecting a Lombardia source zone in the zone dropdown itself (the list
@@ -836,10 +874,21 @@ void draw_lombardia_zone_panel(const std::string& zone) {
     ImGui::PushTextWrapPos(0.f);
     ImGui::TextUnformatted((zone + ": fonti verificate (PDF orari/catalogo/sito ufficiale). Nessun GTFS ufficiale diretto inventato; Trenord ha anche GTFS ufficiale indicizzato nella ricerca.").c_str());
     ImGui::PopTextWrapPos();
+    auto& s = is();
     for (const auto& [key, srcs] : kByZone)
         if (zone.find(key) != std::string::npos)
-            for (const auto& src : srcs)
-                if (ImGui::SmallButton(src.label)) open_source_url(src.url);
+            for (const auto& src : srcs) {
+                const bool cciss = std::string(src.url) == kCcissLombardiaUrl;
+                const std::string label = cciss ? std::string(src.label) + " - leggi dentro Feditor" : src.label;
+                ImGui::BeginDisabled(cciss && s.gtfs_url_job.valid());
+                if (ImGui::SmallButton(label.c_str())) {
+                    if (cciss) start_gtfs_url_preview(kCcissLombardiaUrl); // in-app scan/preview/import, niente browser
+                    else open_source_url(src.url);
+                }
+                ImGui::EndDisabled();
+                if (cciss) tip("Feditor legge la scheda CCISS Dataset 5486 qui dentro, elenca le risorse NeTEx dei 50 operatori e importa solo col tuo OK. Niente browser.");
+            }
+    if (cciss_preview_active()) draw_gtfs_preview(nullptr, "cciss_zone_preview");
 }
 
 void step_country(bool& next) {

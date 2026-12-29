@@ -1612,8 +1612,16 @@ std::vector<HtmlLink> html_links(const std::string& html, const std::string& bas
     const std::string low = lower(html);
     std::vector<HtmlLink> out;
     std::set<std::string> seen;
-    for (std::size_t at = 0; (at = low.find("href", at)) != std::string::npos; at += 4) {
-        std::size_t q = at + 4;
+    for (std::size_t at = 0; at < low.size();) {
+        // href, plus the download-button spellings catalogues use (data-href, data-url, formaction)
+        std::size_t found = std::string::npos, attr = 0;
+        for (const char* name : {"href", "data-href", "data-url", "formaction"}) {
+            const std::size_t k = low.find(name, at);
+            if (k != std::string::npos && (found == std::string::npos || k < found)) found = k, attr = std::string(name).size();
+        }
+        if (found == std::string::npos) break;
+        at = found + attr;
+        std::size_t q = at;
         while (q < html.size() && (html[q] == ' ' || html[q] == '\t')) ++q;
         if (q >= html.size() || html[q] != '=') continue;
         ++q;
@@ -1642,6 +1650,12 @@ bool hay_has(const std::string& hay, std::initializer_list<const char*> words) {
 // (Autoguidovie OrariPaline/infoOrari.aspx?p=CODICE) serve a PDF with no .pdf in the address.
 std::string resource_kind(const std::string& url, const std::string& label) {
     const std::string path = url_path_lower(url), hay = lower(url + " " + label);
+    // CCISS NAP catalogue download links (the scheda Dataset page's own
+    // "ultima risorsa / risorsa validata" buttons): .../download/blob/Asset/<id>/checkedResource
+    // or .../resource serves the operator's gz:xml NeTEx with no extension in the address.
+    if (hay_has(hay, {"cciss.it/nap/mmtis/public/api/v1/download/blob/asset/"}) &&
+        (path.ends_with("/checkedresource") || path.ends_with("/resource")))
+        return "netex";
     // NeTEx Italian profile (CCISS NAP): .xml, .xml.gz, or a .gz named netex
     if (path.ends_with(".xml") || path.ends_with(".xml.gz") ||
         (path.ends_with(".gz") && hay_has(hay, {"netex", "cciss", "nap", "dataset"})))
@@ -1705,7 +1719,15 @@ PortalScan scan_portal_site(const std::string& start, const std::string& first_h
         for (const auto& link : html_links(html, url)) {
             if (const std::string kind = resource_kind(link.url, link.label); !kind.empty()) {
                 if (seen_resources.insert(link.url).second) {
-                    PortalResource r{link.url, link.label, kind};
+                    std::string label = link.label;
+                    if (kind == "netex") { // CCISS: 50 operators, generic "risorsa" labels - name the asset
+                        const std::string low_url = lower(link.url);
+                        if (const auto a = low_url.find("/asset/"); a != std::string::npos) {
+                            const std::string id = link.url.substr(a + 7, link.url.find('/', a + 7) - (a + 7));
+                            if (!id.empty() && label.find(id) == std::string::npos) label += " (Asset " + id + ")";
+                        }
+                    }
+                    PortalResource r{link.url, label, kind};
                     scored.push_back({resource_score(r), std::move(r)});
                 }
                 continue;
