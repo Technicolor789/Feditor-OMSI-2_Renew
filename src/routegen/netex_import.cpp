@@ -75,7 +75,7 @@ struct PatternPoint { std::string id, ssp; int order = 0; };
 struct Pattern { std::string id, line, route; std::vector<PatternPoint> points; };
 struct Passing { std::string point; int arr = -1, dep = -1, order = 0; };
 struct Journey {
-    std::string id, line, pattern, day_type;
+    std::string id, line, pattern, day_type, route, direction;
     int departure = -1;
     std::vector<Passing> passing;
 };
@@ -198,7 +198,7 @@ struct Parser {
             assign_ssp.clear(); assign_place.clear();
         } else if (name == "ServiceJourney" || name == "VehicleJourney" || name == "DatedVehicleJourney") {
             if (m.journeys.size() < kMaxJourneys) {
-                m.journeys.push_back({id, {}, {}, {}, -1, {}});
+                m.journeys.push_back({id, {}, {}, {}, {}, {}, -1, {}});
                 journey = static_cast<int>(m.journeys.size()) - 1;
             } else too_big = true;
         } else if (name == "TimetabledPassingTime" && journey >= 0 && passing_total < kMaxPassing) {
@@ -222,7 +222,9 @@ struct Parser {
             else if (name == "LineRef" && !route_id_.empty()) m.route_line[route_id_] = ref;
             else if ((name == "JourneyPatternRef" || name == "ServiceJourneyPatternRef") && journey >= 0)
                 m.journeys[journey].pattern = ref;
+            else if (name == "RouteRef" && journey >= 0) m.journeys[journey].route = ref;
             else if (name == "RouteRef" && pattern >= 0) m.patterns[pattern].route = ref;
+            else if (name == "DirectionRef" && journey >= 0) m.journeys[journey].direction = ref;
             else if (name == "ScheduledStopPointRef" && pattern >= 0 && !m.patterns[pattern].points.empty() &&
                      in("StopPointInJourneyPattern"))
                 m.patterns[pattern].points.back().ssp = ref;
@@ -405,7 +407,7 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
     std::unordered_map<std::string, std::string> point_ssp;
     for (auto& p : m.patterns) {
         if (p.line.empty() && !p.route.empty()) p.line = m.route_line[p.route];
-        std::sort(p.points.begin(), p.points.end(),
+        std::stable_sort(p.points.begin(), p.points.end(),
                   [](const PatternPoint& a, const PatternPoint& b) { return a.order < b.order; });
         pattern_by_id[p.id] = &p;
         for (const auto& pt : p.points)
@@ -452,7 +454,11 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
     std::set<std::string> line_ids;
     for (const auto& l : m.lines) {
         if (l.id.empty() || !line_ids.insert(l.id).second) continue;
-        const std::string op = agency_ids.count(l.op) ? l.op : *agency_ids.begin();
+        std::string op = agency_ids.count(l.op) ? l.op : std::string();
+        if (op.empty() && !l.op.empty())
+            for (const auto& id : agency_ids)
+                if (id.size() > l.op.size() && id.compare(id.size() - l.op.size(), std::string::npos, l.op) == 0) { op = id; break; }
+        if (op.empty()) op = *agency_ids.begin();
         routes += csv_cell(l.id) + "," + csv_cell(op) + "," + csv_cell(l.code) + "," + csv_cell(l.name) + "," +
                   std::to_string(route_type(l.mode)) + "\n";
         ++out.routes;
@@ -494,18 +500,20 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
     std::string trips = "route_id,service_id,trip_id,trip_headsign,direction_id\n";
     std::string stop_times = "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n";
     std::set<std::string> trip_ids;
+    std::map<std::string, std::pair<std::string, std::string>> termini; // line -> first termini pair seen
     int skipped = 0;
     for (const auto& j : m.journeys) {
         std::string line = j.line;
         const Pattern* pattern = nullptr;
         if (const auto it = pattern_by_id.find(j.pattern); it != pattern_by_id.end()) pattern = it->second;
         if (line.empty() && pattern) line = pattern->line;
+        if (line.empty() && !j.route.empty()) line = m.route_line[j.route];
         if (line.empty() || !line_ids.count(line) || j.id.empty() || !trip_ids.insert(j.id).second) { ++skipped; continue; }
         // passing times, or pattern points shifted from the journey departure
         std::vector<std::pair<std::string, std::pair<int, int>>> seq; // ssp, arr/dep
         if (!j.passing.empty()) {
             std::vector<Passing> passing = j.passing;
-            std::sort(passing.begin(), passing.end(),
+            std::stable_sort(passing.begin(), passing.end(),
                       [](const Passing& a, const Passing& b) { return a.order < b.order; });
             for (const auto& p : passing) {
                 std::string ssp = p.point;
@@ -520,7 +528,19 @@ NetexPreview convert_netex_file(const fs::path& input, const fs::path& gtfs_out)
         const std::string service = service_ids.count(j.day_type) ? j.day_type : *service_ids.begin();
         std::string headsign;
         if (const Stop last = stop_of(seq.back().first); !last.name.empty()) headsign = last.name;
-        trips += csv_cell(line) + "," + csv_cell(service) + "," + csv_cell(j.id) + "," + csv_cell(headsign) + ",0\n";
+        // Direction: explicit DirectionRef wins (inbound/return = 1);
+        // otherwise the reverse termini pair of the same line is direction 1,
+        // so andata/ritorno both reach the preview instead of one pattern.
+        const std::string dir_ref = lower_of(j.direction);
+        int direction = (dir_ref.find("inbound") != std::string::npos || dir_ref.find("return") != std::string::npos ||
+                         dir_ref.find("ritorno") != std::string::npos || dir_ref == "1") ? 1 : 0;
+        if (direction == 0 && dir_ref.empty()) {
+            const auto ends = std::pair<std::string, std::string>{seq.front().first, seq.back().first};
+            const auto it = termini.find(line);
+            if (it == termini.end()) termini[line] = ends;
+            else if (it->second.first == ends.second && it->second.second == ends.first && ends.first != ends.second) direction = 1;
+        }
+        trips += csv_cell(line) + "," + csv_cell(service) + "," + csv_cell(j.id) + "," + csv_cell(headsign) + "," + std::to_string(direction) + "\n";
         int last_time = j.departure >= 0 ? j.departure : 0;
         for (std::size_t i = 0; i < seq.size(); ++i) {
             add_stop(seq[i].first);

@@ -916,15 +916,37 @@ std::vector<LineVariant> ways_of(const LineHit& h, const std::string& cc, const 
     };
     const auto look_in = [&](const fs::path& zip) {
         say(tr_lit("leyendo su recorrido"), {});
-        IndexLine l = h.line;
+        const IndexLine want = h.line;
+        IndexLine l = want;
         std::string e;
         auto v = search_gtfs(zip, {}, nullptr, e, &l);
+        // Epic fix (Ovi 2026-12-29: C/B/A/9001/179 in NeTEx): an index entry is
+        // deduplicated by ref+name+operator, so its route_id may be a twin
+        // route with no trips while another route_id of the same line has
+        // them. Exact id first, then progressively forget id/name/operator;
+        // never let a stale exact id veto the whole line.
+        if (v.empty() && (!l.route_id.empty() || !l.agency_id.empty()))
+            l.route_id.clear(), l.agency_id.clear(), v = search_gtfs(zip, {}, nullptr, e, &l);
         if (v.empty() && !l.name.empty()) l.name.clear(), v = search_gtfs(zip, {}, nullptr, e, &l); // (renamed since the index was made)
-        if (v.empty() && !l.op.empty()) l.op.clear(), v = search_gtfs(zip, {}, nullptr, e, &l); // agency written differently (NeTEx)
-        if (v.empty() && !l.ref.empty()) { // last resort: the number alone, exact ref only (175 Pavia-Binasco-Milano)
-            v = search_gtfs(zip, l.ref, nullptr, e, nullptr);
-            std::erase_if(v, [&](const LineVariant& x) { return ref_key(x.ref) != ref_key(l.ref); });
+        if (v.empty() && !l.op.empty()) {
+            IndexLine by_name = want;
+            by_name.route_id.clear(), by_name.agency_id.clear(), by_name.op.clear();
+            v = search_gtfs(zip, {}, nullptr, e, &by_name); // agency written differently (NeTEx)
         }
+        if (v.empty() && !want.ref.empty()) { // last resort: exact ref, then keep the right operator/name
+            v = search_gtfs(zip, want.ref, nullptr, e, nullptr);
+            std::erase_if(v, [&](const LineVariant& x) { return ref_key(x.ref) != ref_key(want.ref); });
+            const auto same = [](const std::string& a, const std::string& c) {
+                return !a.empty() && !c.empty() && ref_key(a) == ref_key(c);
+            };
+            if (std::any_of(v.begin(), v.end(), [&](const LineVariant& x) { return same(x.op, want.op); }))
+                std::erase_if(v, [&](const LineVariant& x) { return !same(x.op, want.op); });
+            else if (std::any_of(v.begin(), v.end(), [&](const LineVariant& x) { return same(x.whole, want.name) || same(x.name, want.name); }))
+                std::erase_if(v, [&](const LineVariant& x) { return !same(x.whole, want.name) && !same(x.name, want.name); });
+        }
+        if (v.empty())
+            log::info("ways_of: linea " + want.ref + " non trovata in " + zip.filename().string() +
+                      " (route_id=" + want.route_id + ", agency_id=" + want.agency_id + ", op=" + want.op + ")");
         for (auto& x : v) x.place = l.zone, x.cc = cc;
         return v;
     };
@@ -954,7 +976,7 @@ std::vector<LineVariant> ways_of(const LineHit& h, const std::string& cc, const 
             v = look_in(file);
         }
     }
-    say({}, v.empty() ? std::string(tr_lit("Esa línea ya no está en el archivo de su empresa")) : std::string());
+    say({}, v.empty() ? std::string("non trovata nel file importato: reimporta NeTEx/GTFS e riprova (se nel file c'è, il log dice route_id/agency_id cercati)") : std::string());
     return v;
 }
 

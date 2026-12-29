@@ -80,3 +80,6 @@ Asset diretto verificato: si sceglie la risorsa operatore nell'elenco);
 PDF orari ufficiali ATB linee / Brescia Mobilità / TEB fermate-e-orari /
 STIE / FORTI orari / SAL nel rettangolo PDF. Air Pullman/Movibus/STAV/ATM
 restano zone GTFS Agenzia TPL già indicizzate. Nessun GTFS inventato.
+
+## Fix epico matching NeTEx (29/12/2026 sera)
+Linee C/B/A/9001/179 presenti nel NeTEx ma segnalate assenti: l'indice deduplica per numero+nome+operatore e può tenere un route_id gemello senza corse. Ora ways_of prova route_id esatto, poi dimentica id/nome/operatore in scala e infine numero esatto filtrato per operatore/nome: un id vecchio non blocca più la linea. Errore in italiano con consiglio reimporta e log con route_id/agency_id. NeTEx: RouteRef e DirectionRef delle corse letti, direzione ritorno inferita dai capolinea inversi, ordinamenti stabili.

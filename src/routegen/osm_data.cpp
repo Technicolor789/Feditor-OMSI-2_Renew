@@ -61,7 +61,9 @@ namespace {
 // A point of a drawn way. Milan's file (ATM, 2026) has them in the Gulf of Guinea: its degrees were taken for metres of the
 // Italian grid (Monte Mario, zone 1) and turned into degrees once more. That is undone: the grid's own way there.
 std::pair<double, double> shape_point(const std::string& la, const std::string& lo) {
-    const double lat = std::strtod(la.c_str(), nullptr), lon = std::strtod(lo.c_str(), nullptr);
+    double lat = std::strtod(la.c_str(), nullptr), lon = std::strtod(lo.c_str(), nullptr);
+    if (!std::isfinite(lat) || lat < -90 || lat > 90) lat = 0;
+    if (!std::isfinite(lon) || lon < -180 || lon > 180) lon = 0;
     if (std::fabs(lat) > 0.001 || lat == 0 || lon < -4.3568 || lon > -4.3553) return {lat, lon};
     constexpr double kRad = 3.14159265358979323846 / 180, a = 6378388, f = 1.0 / 297, n = f / (2 - f), k = 0.9996;
     const double A = a / (1 + n) * (1 + n * n / 4 + n * n * n * n / 64), s = 2 * std::sqrt(n) / (1 + n), p = std::sin(lat * kRad), l = (lon - 9) * kRad;
@@ -2782,7 +2784,10 @@ static void complete_ways(Zip& z, const fs::path& zip, std::vector<LineVariant>&
     });
     std::map<std::string, GtfsStop> stops;
     z.table("stops.txt", {"stop_id", "stop_name", "stop_lat", "stop_lon"}, [&](const auto& r) {
-        stops[r[0]] = {r[1], std::strtod(r[2].c_str(), nullptr), std::strtod(r[3].c_str(), nullptr)};
+        double la = std::strtod(r[2].c_str(), nullptr), lo = std::strtod(r[3].c_str(), nullptr);
+        if (!std::isfinite(la) || la < -90 || la > 90) la = 0;   // NaN coordinates poison preview sorting/tiles
+        if (!std::isfinite(lo) || lo < -180 || lo > 180) lo = 0;
+        stops[r[0]] = {r[1], la, lo};
         return true;
     });
     std::map<std::string, std::vector<const GtfsStop*>> way;
@@ -3144,7 +3149,10 @@ std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& lin
     }
     std::map<std::string, GtfsStop> stops;
     z.table("stops.txt", {"stop_id", "stop_name", "stop_lat", "stop_lon"}, [&](const auto& r) {
-        stops[r[0]] = {r[1], std::strtod(r[2].c_str(), nullptr), std::strtod(r[3].c_str(), nullptr)};
+        double la = std::strtod(r[2].c_str(), nullptr), lo = std::strtod(r[3].c_str(), nullptr);
+        if (!std::isfinite(la) || la < -90 || la > 90) la = 0;   // NaN coordinates poison preview sorting/tiles
+        if (!std::isfinite(lo) || lo < -180 || lo > 180) lo = 0;
+        stops[r[0]] = {r[1], la, lo};
         return true;
     });
     const auto nearest = [&](double la, double lo) -> std::string {
@@ -3212,7 +3220,12 @@ std::vector<LineVariant> search_gtfs(const fs::path& zip, const std::string& lin
         if (out.size() >= (want.empty() ? 4000u : 400u)) break;
         out.push_back(std::move(r.v));
     }
-    if (out.empty()) err = tr_lit("Ese GTFS no tiene esa línea");
+    if (out.empty()) {
+        err = tr_lit("Ese GTFS no tiene esa línea");
+        log::info("search_gtfs: nessuna variante per ref=" + line + " routes=" + std::to_string(routes.size()) +
+                  " picks=" + std::to_string(picks.size()) + " bare=" + std::to_string(bare.size()) +
+                  " best=" + std::to_string(best.size()) + " in " + zip.filename().string());
+    }
     if (few) complete_ways(z, zip, out);
     return out;
 }
