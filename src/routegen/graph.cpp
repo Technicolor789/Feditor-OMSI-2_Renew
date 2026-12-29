@@ -1488,6 +1488,96 @@ Network build_network(const OsmData& d,
     std::vector<const OWay*> ways;
     for (const auto& [id, w] : d.ways) ways.push_back(&w);
     std::sort(ways.begin(), ways.end(), [](const OWay* a, const OWay* b) { return a->id < b->id; });
+    // Lombardia "piazzali" (Binasco by the A7 exit is the textbook one): not a bus station, a square with a
+    // Q-shaped street - in one side, round, out the other, left of where you came in. A standard line pauses
+    // there, a non-stop one does not, but either way the street has to exist or the bus reaches the edge of
+    // nothing with nowhere to turn. In OSM that loop is usually service=parking_aisle or a plain paved area
+    // with no bus tag, so side_way()/drivable() threw it away before the line was even looked at, and the
+    // adjacent-streets walk below excludes parking aisles too. Keep such a piece whole, but only when it is
+    // anchored to the line: it touches a terminus, lies within 90 m of one, meets the route at two points
+    // (the Q's entrance and exit at an intermediate stop), or is a closed ring on the route. A lone parking
+    // aisle meeting the route once, a driveway, anything private, and any big car-park network (over 750 m
+    // of aisles, or straying over 180 m from its anchor) stay out: no car parks everywhere.
+    std::set<std::int64_t> piazzale;
+    {
+        std::set<std::int64_t> route_ends;
+        std::vector<V2d> end_pos;
+        for (const auto& r : routes)
+            if (!r.empty())
+                for (const auto n : {r.front(), r.back()})
+                    if (route_ends.insert(n).second)
+                        if (V2d p; pos(n, p)) end_pos.push_back(p);
+        const auto area_way = [](const Tags& t) {
+            const std::string& h = tag(t, "highway");
+            const std::string& ah = tag(t, "area:highway");
+            const auto paved = [](const std::string& s) {
+                return s == "service" || s == "residential" || s == "unclassified" || s == "living_street";
+            };
+            return (tag(t, "area") == "yes" && paved(h)) || paved(ah);
+        };
+        const auto candidate = [&](const OWay* w) {
+            if (w->nodes.size() < 2 || tag(w->tags, "tunnel") == "yes") return false;
+            const std::string &acc = tag(w->tags, "access"), &mv = tag(w->tags, "motor_vehicle"), &sv = tag(w->tags, "service");
+            if (acc == "private" || acc == "no" || mv == "private" || mv == "no") return false;
+            if (sv == "driveway" || sv == "drive-through" || sv == "emergency_access") return false;
+            return side_way(w->tags) || area_way(w->tags);
+        };
+        std::unordered_map<std::int64_t, std::vector<const OWay*>> touching;
+        std::unordered_map<std::int64_t, double> way_len;
+        for (const OWay* w : ways) {
+            if (!candidate(w)) continue;
+            double l = 0;
+            V2d a, b;
+            for (std::size_t i = 0; i + 1 < w->nodes.size(); ++i)
+                if (pos(w->nodes[i], a) && pos(w->nodes[i + 1], b)) l += len(b - a);
+            if (l > 600) continue; // one aisle longer than that is a road network, not a piazzale
+            way_len[w->id] = l;
+            for (const auto n : w->nodes) touching[n].push_back(w);
+        }
+        std::set<std::int64_t> seen;
+        for (const OWay* w0 : ways) {
+            if (!way_len.count(w0->id) || seen.count(w0->id)) continue;
+            std::vector<const OWay*> comp;
+            std::vector<const OWay*> stack{w0};
+            seen.insert(w0->id);
+            while (!stack.empty()) {
+                const OWay* w = stack.back();
+                stack.pop_back();
+                comp.push_back(w);
+                for (const auto n : w->nodes)
+                    if (const auto it = touching.find(n); it != touching.end())
+                        for (const OWay* x : it->second)
+                            if (seen.insert(x->id).second) stack.push_back(x);
+            }
+            double total = 0;
+            std::set<std::int64_t> touch;
+            bool end_touch = false, ring_touch = false;
+            std::vector<V2d> anchors;
+            for (const OWay* w : comp) {
+                total += way_len[w->id];
+                if (w->nodes.front() == w->nodes.back() && route_nodes_all.count(w->nodes.front())) ring_touch = true;
+                for (const auto n : w->nodes) {
+                    if (route_nodes_all.count(n) && touch.insert(n).second)
+                        if (V2d p; pos(n, p)) anchors.push_back(p);
+                    end_touch |= route_ends.count(n) > 0;
+                }
+            }
+            bool near_end = false;
+            for (const OWay* w : comp)
+                for (const auto n : w->nodes)
+                    if (V2d p; pos(n, p))
+                        for (const V2d e : end_pos)
+                            if (len(p - e) <= 90 && !near_end) near_end = true, anchors.push_back(e);
+            if (!(end_touch || near_end || ring_touch || touch.size() >= 2) || total > 750) continue;
+            bool compact = true;
+            for (const OWay* w : comp)
+                for (const auto n : w->nodes)
+                    if (V2d p; pos(n, p))
+                        compact &= std::any_of(anchors.begin(), anchors.end(), [&](V2d a) { return len(p - a) <= 180; });
+            if (compact)
+                for (const OWay* w : comp) piazzale.insert(w->id);
+        }
+    }
     // An underpass is a street like any other: a short tunnel, all its pieces together. A long one (a motorway under a
     // town) is there only where a line drives it.
     constexpr double kUnderpass = 200.0;
@@ -1512,8 +1602,8 @@ Network build_network(const OsmData& d,
         tunnel_len[tunnel_at(w->nodes[0])] += l;
     }
     for (const OWay* w : ways) {
-        if (!drivable(w->tags) || w->nodes.size() < 2) continue;
-        const bool minor = side_way(w->tags); // (only when the bus uses them)
+        if ((!drivable(w->tags) && !piazzale.count(w->id)) || w->nodes.size() < 2) continue;
+        const bool minor = side_way(w->tags); // (only when the bus uses them, or the piazzale above)
         bool only_added = false; // (a tunnel the line does not use: what was asked for of it)
         if (tag(w->tags, "tunnel") == "yes") {
             bool any = false, some = false;
@@ -1546,7 +1636,7 @@ Network build_network(const OsmData& d,
             const bool ok = pos(w->nodes[i], a) && pos(w->nodes[i + 1], b);
             const bool rt = on_route.count({(std::min)(w->nodes[i], w->nodes[i + 1]), (std::max)(w->nodes[i], w->nodes[i + 1])}) > 0;
             const bool keep = ok && (rt || (!dropped(w->nodes[i], w->nodes[i + 1]) &&
-                                            (added(w->nodes[i], w->nodes[i + 1]) ||
+                                            (piazzale.count(w->id) > 0 || added(w->nodes[i], w->nodes[i + 1]) ||
                                              (!minor && !only_added && ((!only && also && (also(a) || also(b) || also((a + b) * 0.5))) || wanted(a, b))))));
             if (!keep || (!cur.n.empty() && rt != cur.route)) flush();
             if (!keep) continue;
