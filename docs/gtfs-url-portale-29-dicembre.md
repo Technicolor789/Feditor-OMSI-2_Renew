@@ -65,3 +65,6 @@ Tutti i bottoni PDF orari completi / singola fermata (pannello Lombardia, zone o
 ## Rettangolo PDF separato (29/12/2026, richiesta Ovi)
 
 Subito sotto la barra di ricerca linee (Numero o nome), sempre visibile e non nascosto in Mas opciones, i PDF orari hanno un rettangolo separato con bordo: **Inserire link PDF orari completi oppure singola fermata**, campo URL suo, pulsante Leggi PDF / Anteprima e Scegli PDF dal computer (solo .pdf). Anteprima codici linea/orari e import sidecar avvengono solo dentro il rettangolo. Il riquadro GTFS/NeTEx non mescola piu i PDF; i bottoni PDF del pannello Lombardia puntano al rettangolo (link nel suo campo), i bottoni PDF duplicati nelle zone operatore sono stati rimossi.
+
+## Risorse duplicate deduplicate (29/12/2026, screenshot Ovi)
+Lo stesso Asset CCISS NeTEx compariva due volte (link `checkedResource` e `resource`, ritrovati su più pagine del catalogo). Ora lo scan deduplica per identità: id Asset CCISS quando presente, altrimenti URL normalizzato (maiuscole/frammento/slash finale/parametri tracking-sessione rimossi, parametri veri come palina `?p=` conservati). Una riga per Asset, con etichetta operatore per gli Asset verificati (STAR 132349, Autoguidovie 686247, ATM 191301, AddaBus 2000147, NET 131272) e guardia anti-duplicato anche nella lista UI.

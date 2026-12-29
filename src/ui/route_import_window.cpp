@@ -708,7 +708,18 @@ void draw_gtfs_preview(bool* next, const char* id, bool pdf_box = false) {
             std::snprintf(b, sizeof(b), "%d pagine lette dentro Feditor: scegli la risorsa NeTEx/GTFS/PDF qui sotto", pv.pages_scanned);
             say_dim(b);
         }
+        std::set<std::string> shown_resources; // belt and braces: same CCISS Asset / URL never twice in the list
         for (const auto& r : pv.resources) {
+            std::string shown_key = r.kind + ":" + r.url;
+            {
+                std::string low_url = r.url;
+                for (char& c : low_url) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                if (const auto a = low_url.find("/asset/"); a != std::string::npos) {
+                    const auto begin = a + 7, end = low_url.find_first_not_of("0123456789", begin);
+                    if (end != begin) shown_key = r.kind + ":cciss-asset:" + low_url.substr(begin, end - begin);
+                }
+            }
+            if (!shown_resources.insert(shown_key).second) continue;
             const char* kind = r.kind == "gtfs_zip" ? "[gtfs.zip]" : r.kind == "netex" ? "[NeTEx]"
                                : r.kind == "usbshare_ko" ? "[usbshare KO]"
                                : r.kind == "pdf_fermata" ? "[PDF singola fermata]" : "[PDF orari completi]";

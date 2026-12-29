@@ -1699,6 +1699,48 @@ std::string registrable_domain(const std::string& host) {
 // Bounded same-domain crawl: the pasted site (e.g. Autoguidovie) has no direct PDF on its home
 // page, so Feditor follows its orari/linee/fermate/palina pages itself - at most 25 pages,
 // depth 2, about 45 seconds, same registrable domain only (subdomains like tools. included).
+
+// Ovi 2026-12-29 (screenshot): the same CCISS NeTEx asset was listed twice,
+// once per download spelling (.../Asset/<id>/checkedResource and
+// .../Asset/<id>/resource, found again on every crawled catalogue page).
+// Dedupe by identity, not by exact URL: CCISS asset id when present, else a
+// normalized URL (case, fragment, trailing slash, tracking/session params).
+std::string cciss_asset_id(const std::string& url) {
+    const std::string low = lower(url);
+    const auto a = low.find("/asset/");
+    if (a == std::string::npos) return {};
+    const auto begin = a + 7;
+    const auto end = low.find_first_not_of("0123456789", begin);
+    return end == begin ? std::string{} : url.substr(begin, end - begin);
+}
+const char* cciss_known_operator(const std::string& id) { // assets Ovi verified 2026-12-29
+    if (id == "132349") return "STAR Mobility";
+    if (id == "686247") return "Autoguidovie";
+    if (id == "191301") return "ATM Milano";
+    if (id == "2000147") return "AddaBus";
+    if (id == "131272") return "NET Trasporti";
+    return "";
+}
+std::string resource_dedupe_key(const std::string& kind, const std::string& url) {
+    if (const std::string id = cciss_asset_id(url); !id.empty())
+        return kind + ":cciss-asset:" + id; // checkedResource == resource == same operator file
+    std::string key = lower(url.substr(0, url.find('#')));
+    if (const auto q = key.find('?'); q != std::string::npos) { // drop tracking/session noise, keep real params (palina ?p=)
+        std::string kept;
+        for (std::size_t at = q + 1; at < key.size();) {
+            const auto amp = key.find('&', at);
+            const std::string param = key.substr(at, amp == std::string::npos ? amp : amp - at);
+            const std::string name = param.substr(0, param.find('='));
+            if (name != "_" && !name.starts_with("utm_") && name.find("session") == std::string::npos)
+                kept += (kept.empty() ? "?" : "&") + param;
+            if (amp == std::string::npos) break;
+            at = amp + 1;
+        }
+        key = key.substr(0, q) + kept;
+    }
+    while (key.size() > 1 && key.ends_with('/')) key.pop_back();
+    return kind + ":" + key;
+}
 struct PortalScan {
     std::vector<PortalResource> resources;
     int pages = 0;
@@ -1707,7 +1749,8 @@ PortalScan scan_portal_site(const std::string& start, const std::string& first_h
     PortalScan scan;
     const std::string domain = registrable_domain(url_host(start));
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
-    std::set<std::string> seen_pages{start}, seen_resources;
+    std::set<std::string> seen_pages{start};
+    std::map<std::string, std::size_t> seen_resources; // dedupe key -> index in scored
     std::vector<std::pair<int, PortalResource>> scored;
     std::vector<std::pair<std::string, int>> queue{{start, 0}}; // url, depth; first page already read
     std::string html = first_html;
@@ -1723,18 +1766,28 @@ PortalScan scan_portal_site(const std::string& start, const std::string& first_h
         std::vector<std::pair<int, HtmlLink>> next;
         for (const auto& link : html_links(html, url)) {
             if (const std::string kind = resource_kind(link.url, link.label); !kind.empty()) {
-                if (seen_resources.insert(link.url).second) {
+                const std::string key = resource_dedupe_key(kind, link.url);
+                const auto dup = seen_resources.find(key);
+                if (dup == seen_resources.end()) {
                     std::string label = link.label;
-                    if (kind == "netex") { // CCISS: 50 operators, generic "risorsa" labels - name the asset
-                        const std::string low_url = lower(link.url);
-                        if (const auto a = low_url.find("/asset/"); a != std::string::npos) {
-                            const std::string id = link.url.substr(a + 7, link.url.find('/', a + 7) - (a + 7));
-                            if (!id.empty() && label.find(id) == std::string::npos) label += " (Asset " + id + ")";
+                    if (kind == "netex") { // CCISS: 50 operators, generic "Download" labels - name operator + asset
+                        if (const std::string id = cciss_asset_id(link.url); !id.empty()) {
+                            const std::string low_label = lower(label);
+                            const bool generic = low_label.empty() || hay_has(low_label, {"download", "risorsa", "resource", "checkedresource"});
+                            const char* op = cciss_known_operator(id);
+                            if (generic)
+                                label = std::string(op[0] ? op : "NeTEx CCISS") + " (Asset " + id + ")";
+                            else if (label.find(id) == std::string::npos)
+                                label += " (Asset " + id + ")";
                         }
                     }
                     if (kind == "usbshare_ko") label += " (usbshare KO: usa fallback CCISS NeTEx o GTFS ATM Comune/AMAT)";
                     PortalResource r{link.url, label, kind};
+                    seen_resources[key] = scored.size();
                     scored.push_back({resource_score(r), std::move(r)});
+                } else if (lower(link.url).find("/checkedresource") != std::string::npos &&
+                           lower(scored[dup->second].second.url).find("/checkedresource") == std::string::npos) {
+                    scored[dup->second].second.url = link.url; // same asset: keep the validated-resource spelling, one row only
                 }
                 continue;
             }
