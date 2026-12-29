@@ -753,6 +753,49 @@ void draw_gtfs_preview(bool* next, const char* id, bool pdf_box = false) {
     ImGui::PopID();
 }
 
+// Ovi 2026-12-29: drawn in step_line() immediately under the search bar.
+void draw_pdf_box(bool* next) {
+    auto& s = is();
+    // Ovi 2026-12-29: PDF rectangle right under the line search bar (Numero o nome), not hidden
+    // in Mas opciones (Ovi 2026-12-29, screenshot). One place for timetable
+    // PDFs: paste the link (complete timetables or single stop) or pick the
+    // file from the computer; preview and sidecar import happen in here.
+    ImGui::Separator();
+    if (ImGui::BeginChild("##pdf_box", ImVec2(0.f, 0.f), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY)) {
+    ImGui::SeparatorText("PDF orari");
+    ImGui::PushTextWrapPos(0.f);
+    ImGui::TextUnformatted("Inserire link PDF orari completi oppure singola fermata");
+    ImGui::PopTextWrapPos();
+    const char* const go_pdf = "Leggi PDF / Anteprima";
+    const float bw_pdf = ImGui::CalcTextSize(go_pdf).x + ImGui::GetStyle().FramePadding.x * 2.f + 8.f;
+    ImGui::SetNextItemWidth(-bw_pdf - ImGui::GetStyle().ItemSpacing.x);
+    const bool enter_pdf = ImGui::InputTextWithHint("##pdf_url", "https://.../orari.pdf  oppure  https://.../palina.pdf", s.pdf_url, sizeof(s.pdf_url), ImGuiInputTextFlags_EnterReturnsTrue);
+    tip("Incolla il link diretto al PDF degli orari completi oppure della singola fermata/palina: Feditor lo scarica in cache, ne legge il testo e mostra anteprima codici linea/orari qui nel rettangolo. Import sidecar solo col tuo OK. Niente browser. Solo https pubblico, limite 50 MB.");
+    ImGui::SameLine();
+    const bool can_pdf = s.pdf_url[0] && !s.gtfs_url_job.valid();
+    ImGui::BeginDisabled(!can_pdf);
+    if (ImGui::Button(go_pdf, ImVec2(bw_pdf, 0.f)) || (enter_pdf && can_pdf)) start_pdf_url_preview(s.pdf_url);
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(s.gtfs_url_job.valid());
+    const std::string pdf_btn = s.pdf_local_name.empty() ? "Scegli PDF dal computer..." : "PDF locale: " + s.pdf_local_name;
+    if (ImGui::Button(pdf_btn.c_str())) {
+        wchar_t file[MAX_PATH]{};
+        OPENFILENAMEW o{};
+        o.lStructSize = sizeof(o);
+        o.hwndOwner = GetActiveWindow();
+        o.lpstrFilter = L"PDF orari (*.pdf)\0*.pdf\0";
+        o.lpstrFile = file;
+        o.nMaxFile = MAX_PATH;
+        o.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (GetOpenFileNameW(&o)) start_pdf_path_preview(fs::path(file));
+    }
+    ImGui::EndDisabled();
+    tip("Oppure scegli un PDF orari gia sul computer (es. Linea_z402_FES_SPE.pdf): anteprima e import sidecar qui nel rettangolo, niente browser.");
+    draw_gtfs_preview(next, "pdf_box_preview", true);
+    }
+    ImGui::EndChild();
+}
+
 void draw_lombardia_sources(bool& next);
 // The other ways in: a file of one's own, a link.
 void draw_more(bool& next) {
@@ -791,10 +834,10 @@ void draw_more(bool& next) {
             } else s.gtfs = chosen, s.source = 1, s.link_said.clear(), next = true;
         }
     }
-    tip("Un GTFS tuo, oppure un NeTEx (.xml/.xml.gz, es. CCISS NAP Lombardia): Feditor lo legge e lo converte in GTFS interno, con anteprima prima di importare. I PDF orari stanno nel rettangolo PDF qui sotto.");
+    tip("Un GTFS tuo, oppure un NeTEx (.xml/.xml.gz, es. CCISS NAP Lombardia): Feditor lo legge e lo converte in GTFS interno, con anteprima prima di importare. I PDF orari stanno nel rettangolo PDF sotto la barra di ricerca linee.");
     // Ovi's GTFS/NeTEx box: gtfs.zip, NeTEx, or the operator site itself
     // (Autoguidovie-style: Feditor crawls its orari pages). PDF timetables have
-    // their own separate rectangle below (Ovi 2026-12-29). Niente browser.
+    // their own rectangle under the line search bar (Ovi 2026-12-29). Niente browser.
     ImGui::Separator();
     ImGui::PushTextWrapPos(0.f);
     ImGui::TextUnformatted("Link al gtfs.zip oppure NeTEx (.xml/.xml.gz) oppure sito operatore/comune");
@@ -804,7 +847,7 @@ void draw_more(bool& next) {
         const float bw_url = ImGui::CalcTextSize(go_url).x + ImGui::GetStyle().FramePadding.x * 2.f + 8.f;
         ImGui::SetNextItemWidth(-bw_url - ImGui::GetStyle().ItemSpacing.x);
         const bool enter_url = ImGui::InputTextWithHint("##gtfs_url", "https://.../gtfs.zip  oppure  https://.../netex.xml.gz  oppure  https://sito-operatore/...", s.gtfs_url, sizeof(s.gtfs_url), ImGuiInputTextFlags_EnterReturnsTrue);
-        tip("Incolla gtfs.zip, NeTEx .xml/.xml.gz (CCISS NAP) oppure il sito dell'operatore/comune: Feditor cerca dentro le sue pagine orari/linee/fermate/palina, scarica in cache e mostra anteprima. Per i PDF usa il rettangolo PDF qui sotto. Niente browser. Solo https pubblico, limite 400 MB.");
+        tip("Incolla gtfs.zip, NeTEx .xml/.xml.gz (CCISS NAP) oppure il sito dell'operatore/comune: Feditor cerca dentro le sue pagine orari/linee/fermate/palina, scarica in cache e mostra anteprima. Per i PDF usa il rettangolo PDF sotto la barra di ricerca linee. Niente browser. Solo https pubblico, limite 400 MB.");
         ImGui::SameLine();
         const bool can_url = s.gtfs_url[0] && !s.gtfs_url_job.valid();
         ImGui::BeginDisabled(!can_url);
@@ -812,43 +855,7 @@ void draw_more(bool& next) {
         ImGui::EndDisabled();
         draw_gtfs_preview(&next, "gtfs_url_preview");
     }
-    // Ovi 2026-12-29: separate visible PDF rectangle. One place for timetable
-    // PDFs: paste the link (complete timetables or single stop) or pick the
-    // file from the computer; preview and sidecar import happen in here.
-    ImGui::Separator();
-    if (ImGui::BeginChild("##pdf_box", ImVec2(0.f, 0.f), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY)) {
-        ImGui::SeparatorText("PDF orari");
-        ImGui::PushTextWrapPos(0.f);
-        ImGui::TextUnformatted("Inserire link PDF orari completi oppure singola fermata");
-        ImGui::PopTextWrapPos();
-        const char* const go_pdf = "Leggi PDF / Anteprima";
-        const float bw_pdf = ImGui::CalcTextSize(go_pdf).x + ImGui::GetStyle().FramePadding.x * 2.f + 8.f;
-        ImGui::SetNextItemWidth(-bw_pdf - ImGui::GetStyle().ItemSpacing.x);
-        const bool enter_pdf = ImGui::InputTextWithHint("##pdf_url", "https://.../orari.pdf  oppure  https://.../palina.pdf", s.pdf_url, sizeof(s.pdf_url), ImGuiInputTextFlags_EnterReturnsTrue);
-        tip("Incolla il link diretto al PDF degli orari completi oppure della singola fermata/palina: Feditor lo scarica in cache, ne legge il testo e mostra anteprima codici linea/orari qui nel rettangolo. Import sidecar solo col tuo OK. Niente browser. Solo https pubblico, limite 50 MB.");
-        ImGui::SameLine();
-        const bool can_pdf = s.pdf_url[0] && !s.gtfs_url_job.valid();
-        ImGui::BeginDisabled(!can_pdf);
-        if (ImGui::Button(go_pdf, ImVec2(bw_pdf, 0.f)) || (enter_pdf && can_pdf)) start_pdf_url_preview(s.pdf_url);
-        ImGui::EndDisabled();
-        ImGui::BeginDisabled(s.gtfs_url_job.valid());
-        const std::string pdf_btn = s.pdf_local_name.empty() ? "Scegli PDF dal computer..." : "PDF locale: " + s.pdf_local_name;
-        if (ImGui::Button(pdf_btn.c_str())) {
-            wchar_t file[MAX_PATH]{};
-            OPENFILENAMEW o{};
-            o.lStructSize = sizeof(o);
-            o.hwndOwner = GetActiveWindow();
-            o.lpstrFilter = L"PDF orari (*.pdf)\0*.pdf\0";
-            o.lpstrFile = file;
-            o.nMaxFile = MAX_PATH;
-            o.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-            if (GetOpenFileNameW(&o)) start_pdf_path_preview(fs::path(file));
-        }
-        ImGui::EndDisabled();
-        tip("Oppure scegli un PDF orari gia sul computer (es. Linea_z402_FES_SPE.pdf): anteprima e import sidecar qui nel rettangolo, niente browser.");
-        draw_gtfs_preview(&next, "pdf_box_preview", true);
-    }
-    ImGui::EndChild();
+    // PDF rectangle lives under the line search bar in step_line() (Ovi).
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(tr_lit("Link de OpenStreetMap"));
     ImGui::SameLine(x);
@@ -930,7 +937,7 @@ void draw_lombardia_sources(bool& next) {
             else start_gtfs_url_preview(src.url);
         }
         ImGui::EndDisabled();
-        tip(src.pdf ? "Il link va nel rettangolo PDF qui sopra in Mas opciones: anteprima e import sidecar li dentro. Niente browser."
+        tip(src.pdf ? "Il link va nel rettangolo PDF sotto la barra di ricerca linee: anteprima e import sidecar li dentro. Niente browser."
                     : "Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS o catalogo): scan pagine, download in cache, anteprima e import solo col tuo OK. Niente browser.");
     }
     (void)next; // previews live in their boxes above, not duplicated under this panel
@@ -975,7 +982,7 @@ void draw_lombardia_zone_panel(const std::string& zone) {
         {"Linee Lecco", {{"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/", true}}},
     };
     ImGui::PushTextWrapPos(0.f);
-    ImGui::TextUnformatted((zone + ": fonti NeTEx/GTFS/catalogo verificate, lette dentro Feditor. Per i PDF orari usa il rettangolo PDF in Mas opciones (link o file dal computer). Nessun GTFS ufficiale diretto inventato; Trenord ha anche GTFS ufficiale indicizzato nella ricerca.").c_str());
+    ImGui::TextUnformatted((zone + ": fonti NeTEx/GTFS/catalogo verificate, lette dentro Feditor. Per i PDF orari usa il rettangolo PDF sotto la barra di ricerca linee (link o file dal computer). Nessun GTFS ufficiale diretto inventato; Trenord ha anche GTFS ufficiale indicizzato nella ricerca.").c_str());
     ImGui::PopTextWrapPos();
     auto& s = is();
     for (const auto& [key, srcs] : kByZone)
@@ -987,7 +994,7 @@ void draw_lombardia_zone_panel(const std::string& zone) {
                     start_gtfs_url_preview(src.url); // always in-app, niente browser (Ovi 2026-12-29)
                 }
                 ImGui::EndDisabled();
-                if (src.in_app) tip("Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS o catalogo): scan pagine, download in cache, anteprima e import solo col tuo OK. I PDF stanno nel rettangolo PDF in Mas opciones. Niente browser.");
+                if (src.in_app) tip("Feditor legge questa fonte qui dentro (NeTEx CCISS, GTFS o catalogo): scan pagine, download in cache, anteprima e import solo col tuo OK. I PDF stanno nel rettangolo PDF sotto la barra di ricerca linee. Niente browser.");
             }
     if (cciss_preview_active()) draw_gtfs_preview(nullptr, "cciss_zone_preview");
 }
@@ -1329,6 +1336,7 @@ void step_line() {
         }
         tip(tr_lit("Opcional: deja sólo las de una ciudad o provincia. El número es cuántas líneas de la búsqueda hay ahí."));
     }
+    draw_pdf_box(nullptr); // Ovi: PDF rectangle under the search bar, always visible
     if (s.cc == "IT") draw_lombardia_zone_panel(s.zone);
     const bool mine = v.own == own && (own || v.cc == s.cc); // (else it still answers for the country before)
     if (mine) draw_state(v);

@@ -34,7 +34,7 @@ def test_pdf_rectangle_separate_visible():
     assert 'L"PDF orari (*.pdf)' in ui
     assert "start_pdf_url_preview" in ui and "start_pdf_path_preview" in ui
     assert "preview_owner" in ui  # preview only in its own box, no chaos
-    assert 'draw_gtfs_preview(&next, "pdf_box_preview", true)' in ui
+    assert 'draw_gtfs_preview(next, "pdf_box_preview", true)' in ui
     # GTFS box no longer mixes PDF in its label
     assert "Link al gtfs.zip oppure NeTEx" in ui
 def test_pdf_buttons_point_to_rectangle_zone_decluttered():
@@ -44,7 +44,17 @@ def test_pdf_buttons_point_to_rectangle_zone_decluttered():
     zone = ui.split("draw_lombardia_zone_panel",1)[1].split("void step_country",1)[0]
     for gone in ["STAR Mobility PDF orari","AGI Milano Sud-Est PDF orari","APAM PDF orari completi","ASF Autolinee sito/PDF orari"]:
         assert gone not in zone
-    assert "rettangolo PDF in Mas opciones" in zone
+    assert "rettangolo PDF sotto la barra di ricerca linee" in zone
+def test_pdf_box_under_search_bar_not_mas_opciones():
+    ui = read("src/ui/route_import_window.cpp")
+    assert "void draw_pdf_box(bool* next)" in ui
+    step = ui.split("void step_line()",1)[1].split("void step_what()",1)[0]
+    # search bar first, then PDF rectangle immediately below it
+    assert step.index('"##line"') < step.index("draw_pdf_box(nullptr)")
+    assert step.index("draw_pdf_box(nullptr)") < step.index("draw_lombardia_zone_panel")
+    more = ui.split("void draw_more(bool& next)",1)[1].split("void draw_lombardia_sources(bool& next) {",1)[0]
+    assert 'BeginChild("##pdf_box"' not in more  # not hidden in Mas opciones
+    assert 'draw_gtfs_preview(next, "pdf_box_preview", true)' in ui
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"): fn(); print("OK", name)
