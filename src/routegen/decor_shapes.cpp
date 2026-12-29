@@ -141,7 +141,7 @@ bool pictures(const fs::path& dir) {
            spread(kFiles[kSea], 128, {44, 72, 88}, 3, 8, 8) && tiles.save(dir / kFiles[kTiles]);
 }
 
-double v_of(Paint p) { return (p + 0.5) / kPaints; }
+double v_of(Paint p) { return (static_cast<double>(p) + 0.5) / static_cast<double>(kPaints); }
 unsigned mixed(unsigned s) {
     s = (s ^ (s >> 15)) * 2246822519u;
     s = (s ^ (s >> 13)) * 3266489917u;
@@ -163,7 +163,7 @@ void begin(o3d::WritableMesh& m) {
 }
 
 void quad(o3d::WritableMesh& m, V3 a, V3 b, V3 c, V3 d, Paint paint) {
-    const double v = v_of(paint), w = 0.3 / kPaints, l = long_of(b - a) * 0.2;
+    const double v = v_of(paint), w = 0.3 / static_cast<double>(kPaints), l = long_of(b - a) * 0.2;
     face(m, {a, b, c, d}, {{0, v + w}, {l, v + w}, {l, v - w}, {0, v - w}}, kPlain);
 }
 

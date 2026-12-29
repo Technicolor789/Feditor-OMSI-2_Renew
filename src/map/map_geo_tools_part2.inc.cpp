@@ -276,22 +276,22 @@ GeoJobResult download_tile_aerial_satellite(const SatelliteProvider provider, co
         r.message = msg.str();
     }
     if (provider == SatelliteProvider::GeoportalPlOrto) {
-        write_aerial_sidecar(out_jpg, "Geoportal PL ORTO WMTS StandardResolution",
-                             "orthophoto=latest aggregate (see geoportal.gov.pl skorowidze for flight dates)\r\n");
+        if (!write_aerial_sidecar(out_jpg, "Geoportal PL ORTO WMTS StandardResolution",
+                             "orthophoto=latest aggregate (see geoportal.gov.pl skorowidze for flight dates)\r\n")) log::warn("aerial sidecar write failed: " + out_jpg.string());
     } else if (provider == SatelliteProvider::GeoportalPlOrtoHiRes) {
-        write_aerial_sidecar(out_jpg, "Geoportal PL ORTO WMTS HighResolution",
-                             "orthophoto=hi-res aggregate (see geoportal.gov.pl skorowidze for flight dates)\r\n");
+        if (!write_aerial_sidecar(out_jpg, "Geoportal PL ORTO WMTS HighResolution",
+                             "orthophoto=hi-res aggregate (see geoportal.gov.pl skorowidze for flight dates)\r\n")) log::warn("aerial sidecar write failed: " + out_jpg.string());
     } else if (provider == SatelliteProvider::GcbaAerial2017) {
-        write_aerial_sidecar(out_jpg, "GCBA fotografias_aereas_2017_caba TMS",
-                             "orthophoto=2017 CABA (GCBA USIG mapcache)\r\n");
+        if (!write_aerial_sidecar(out_jpg, "GCBA fotografias_aereas_2017_caba TMS",
+                             "orthophoto=2017 CABA (GCBA USIG mapcache)\r\n")) log::warn("aerial sidecar write failed: " + out_jpg.string());
     } else if (provider == SatelliteProvider::IgnArgentinaVant) {
-        write_aerial_sidecar(out_jpg, "IGN Argentina mosaicos_vuelos_vant TMS",
-                             "orthophoto=UAV mosaic (IGN Geoserver GWC)\r\n");
+        if (!write_aerial_sidecar(out_jpg, "IGN Argentina mosaicos_vuelos_vant TMS",
+                             "orthophoto=UAV mosaic (IGN Geoserver GWC)\r\n")) log::warn("aerial sidecar write failed: " + out_jpg.string());
     } else if (provider == SatelliteProvider::GoogleMtSatellite) {
         std::ostringstream side;
         side << "experimental=1;scale=" << google_mt_scale << ";tile_px=" << tile_px
              << ";tos=violates Google Maps Platform ToS; local test only\r\n";
-        write_aerial_sidecar(out_jpg, "Google mt*.google.com vt/lyrs=s&scale (unofficial)", side.str());
+        if (!write_aerial_sidecar(out_jpg, "Google mt*.google.com vt/lyrs=s&scale (unofficial)", side.str())) log::warn("aerial sidecar write failed: " + out_jpg.string());
     }
     return r;
 }

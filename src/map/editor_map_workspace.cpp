@@ -711,7 +711,7 @@ std::optional<EditorMapWorkspace> ensure_editor_map_workspace(const std::filesys
             return std::nullopt;
         }
         if (progress) progress(0.54f, omsi::ui::i18n::tr_lit("Workspace listo"));
-        ensure_global_cfg_utf16(ws.actual_dir);
+        if (!ensure_global_cfg_utf16(ws.actual_dir)) log::warn("global.cfg UTF-16 ensure failed: " + ws.actual_dir.string());
         std::ofstream(session_mark(ws.actual_dir), std::ios::binary | std::ios::trunc) << "Feditor\n";
         log::info("editor workspace live=" + ws_u8(live) + " edit copy=" + ws_u8(ws.actual_dir));
         return ws;
@@ -739,7 +739,7 @@ std::optional<EditorMapWorkspace> ensure_editor_map_workspace(const std::filesys
         }
         // Stay below 1.0 — caller closes the loading dialog after editor boot.
         if (progress) progress(0.54f, omsi::ui::i18n::tr_lit("Workspace listo"));
-        ensure_global_cfg_utf16(ws.actual_dir);
+        if (!ensure_global_cfg_utf16(ws.actual_dir)) log::warn("global.cfg UTF-16 ensure failed: " + ws.actual_dir.string());
         log::info("editor workspace actual=" + ws.actual_dir.string());
         return ws;
     }
@@ -754,7 +754,7 @@ std::optional<EditorMapWorkspace> ensure_editor_map_workspace(const std::filesys
         restore_editor_cfg_from_live(ws.actual_dir, live_map);
         ws.actual_global_cfg = ws.actual_dir / "global.cfg";
         if (progress) progress(0.54f, omsi::ui::i18n::tr_lit("Workspace listo"));
-        ensure_global_cfg_utf16(ws.actual_dir);
+        if (!ensure_global_cfg_utf16(ws.actual_dir)) log::warn("global.cfg UTF-16 ensure failed: " + ws.actual_dir.string());
         log::info("editor workspace from original → actual=" + ws.actual_dir.string());
         return ws;
     }
@@ -776,7 +776,7 @@ std::optional<EditorMapWorkspace> ensure_editor_map_workspace(const std::filesys
         return std::nullopt;
     }
     if (progress) progress(0.54f, omsi::ui::i18n::tr_lit("Workspace listo"));
-    ensure_global_cfg_utf16(ws.actual_dir);
+    if (!ensure_global_cfg_utf16(ws.actual_dir)) log::warn("global.cfg UTF-16 ensure failed: " + ws.actual_dir.string());
     log::info("editor workspace original=" + ws.original_dir.string() +
               " actual=" + ws.actual_dir.string());
     return ws;
@@ -794,7 +794,7 @@ bool workspace_prepare_global_cfg_for_write(EditorMapWorkspace& ws) {
     std::filesystem::create_directories(ws.actual_dir, ec);
     ws.actual_global_cfg = ws.actual_dir / "global.cfg";
     if (std::filesystem::exists(ws.actual_global_cfg)) {
-        ensure_global_cfg_utf16(ws.actual_dir);
+        if (!ensure_global_cfg_utf16(ws.actual_dir)) log::warn("global.cfg UTF-16 ensure failed: " + ws.actual_dir.string());
         return true;
     }
     const auto src = ws.original_dir / "global.cfg";
@@ -808,7 +808,7 @@ bool workspace_prepare_global_cfg_for_write(EditorMapWorkspace& ws) {
         log::warn("workspace_prepare_global_cfg copy failed: " + ec.message());
         return false;
     }
-    ensure_global_cfg_utf16(ws.actual_dir);
+    if (!ensure_global_cfg_utf16(ws.actual_dir)) log::warn("global.cfg UTF-16 ensure failed: " + ws.actual_dir.string());
     log::info("overlay COW global.cfg → " + ws.actual_global_cfg.string());
     return true;
 }

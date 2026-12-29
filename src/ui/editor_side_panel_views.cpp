@@ -661,6 +661,19 @@ void EditorSidePanel::set_tile_page(const EditorTilePageInfo& info, const map::E
     }
 }
 
+namespace {
+// Wide edit-box text -> UTF-8 (URLs/API keys may hold non-ASCII; narrowing wchar->char lost data, C4244).
+std::string wide_to_utf8(const wchar_t* buf) {
+    const int len = static_cast<int>(wcslen(buf));
+    if (len == 0) return {};
+    const int need = WideCharToMultiByte(CP_UTF8, 0, buf, len, nullptr, 0, nullptr, nullptr);
+    if (need <= 0) return {};
+    std::string out(static_cast<std::size_t>(need), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, buf, len, out.data(), need, nullptr, nullptr);
+    return out;
+}
+} // namespace
+
 void EditorSidePanel::read_tile_page_edits(map::EditorGeoSettings& out) const {
     if (imgui_primary_) {
         out = imgui_state_.tile_geo;
@@ -692,7 +705,7 @@ void EditorSidePanel::read_tile_page_edits(map::EditorGeoSettings& out) const {
     if (t_link_aerial_) {
         wchar_t buf[1024]{};
         GetWindowTextW(t_link_aerial_, buf, 1024);
-        const std::string url(buf, buf + wcslen(buf));
+        const std::string url = wide_to_utf8(buf);
         if (out.satellite_provider == map::SatelliteProvider::CustomAerialUrl)
             out.custom_aerial_url = url;
         else if (out.satellite_provider == map::SatelliteProvider::OmsiLinkAerial)
@@ -701,7 +714,7 @@ void EditorSidePanel::read_tile_page_edits(map::EditorGeoSettings& out) const {
     if (t_api_key_) {
         wchar_t buf[512]{};
         GetWindowTextW(t_api_key_, buf, 512);
-        const std::string key(buf, buf + wcslen(buf));
+        const std::string key = wide_to_utf8(buf);
         if (!key.empty()) {
             if (out.satellite_provider == map::SatelliteProvider::MapTiler) out.maptiler_api_key = key;
             else if (out.satellite_provider == map::SatelliteProvider::BingAerial ||
