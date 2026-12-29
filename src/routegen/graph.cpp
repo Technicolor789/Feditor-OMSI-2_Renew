@@ -1000,10 +1000,21 @@ static void put_in_place(Network& net, const std::vector<Island>& isles) {
     for (std::size_t i = 0; i < off.size(); ++i) at[i] = {off[i], off[i]};
     int aside = 0;
     std::map<std::pair<int, int>, std::vector<std::size_t>> grid;
+    std::vector<std::size_t> large_isles; // bbox too big to fill cell by cell
     const auto cell = [](double v) { return static_cast<int>(std::floor(v / 40.0)); };
     for (std::size_t k = 0; k < isles.size(); ++k) {
+        if (isles[k].rim.empty()) continue;
         V2d lo = isles[k].rim[0], hi = lo;
         for (const V2d q : isles[k].rim) lo = {(std::min)(lo.x, q.x), (std::min)(lo.y, q.y)}, hi = {(std::max)(hi.x, q.x), (std::max)(hi.y, q.y)};
+        // Filling every 40 m cell of the bbox is quadratic in its side: one
+        // stray rim node 100 km away meant millions of entries. Huge islands
+        // go on a short list checked at every query instead.
+        const double cells = (std::floor((hi.x + 12) / 40.0) - std::floor((lo.x - 12) / 40.0) + 1) *
+                             (std::floor((hi.y + 12) / 40.0) - std::floor((lo.y - 12) / 40.0) + 1);
+        if (!std::isfinite(cells) || cells > 10000) {
+            large_isles.push_back(k);
+            continue;
+        }
         for (int x = cell(lo.x - 12); x <= cell(hi.x + 12); ++x)
             for (int y = cell(lo.y - 12); y <= cell(hi.y + 12); ++y) grid[{x, y}].push_back(k);
     }
@@ -1031,10 +1042,13 @@ static void put_in_place(Network& net, const std::vector<Island>& isles) {
                 ++seen;
                 const V2d p = e.pts[k - 1] + d * (next - s0);
                 const auto g = grid.find({cell(p.x), cell(p.y)});
-                if (g == grid.end()) continue;
+                if (g == grid.end() && large_isles.empty()) continue;
                 const double hr = e.cls.road_half();
                 double right = 0, left = 0;
-                for (const auto q : g->second) {
+                std::vector<std::size_t> cand;
+                if (g != grid.end()) cand = g->second;
+                cand.insert(cand.end(), large_isles.begin(), large_isles.end());
+                for (const auto q : cand) {
                     double u0 = 1e9, u1 = -1e9; // the island across the street here, from its middle
                     const auto& rim = isles[q].rim;
                     for (std::size_t a = 0; a < rim.size(); ++a) {
@@ -1140,9 +1154,22 @@ static void ramps_aside(Network& net) {
     const auto cell = [](double x) { return static_cast<int>(std::floor(x / kCell)); };
     for (std::size_t i = 0; i < net.edges.size(); ++i) {
         const auto& p = net.edges[i].pts;
-        for (std::size_t k = 1; k < p.size(); ++k)
-            for (int x = cell((std::min)(p[k - 1].x, p[k].x)); x <= cell((std::max)(p[k - 1].x, p[k].x)); ++x)
-                for (int y = cell((std::min)(p[k - 1].y, p[k].y)); y <= cell((std::max)(p[k - 1].y, p[k].y)); ++y) grid[{x, y}].push_back({i, p[k - 1], p[k]});
+        for (std::size_t k = 1; k < p.size(); ++k) {
+            // Walk the segment instead of filling its whole bounding box
+            // (quadratic in the side: one stray node meant millions of Seg
+            // records). Queries reach at most road_half+15 m, so the 3x3
+            // cells round a sample every 20 m always cover the query cell.
+            const double l = len(p[k] - p[k - 1]);
+            if (!std::isfinite(l)) continue;
+            const int n = (std::max)(1, static_cast<int>(std::ceil(l / 20.0)));
+            std::set<std::pair<int, int>> done;
+            for (int q = 0; q <= n; ++q) {
+                const V2d at = p[k - 1] + (p[k] - p[k - 1]) * (static_cast<double>(q) / n);
+                for (int x = cell(at.x) - 1; x <= cell(at.x) + 1; ++x)
+                    for (int y = cell(at.y) - 1; y <= cell(at.y) + 1; ++y)
+                        if (done.insert({x, y}).second) grid[{x, y}].push_back({i, p[k - 1], p[k]});
+            }
+        }
     }
     int moved = 0;
     for (std::size_t i = 0; i < net.edges.size(); ++i) {
@@ -2537,22 +2564,32 @@ Network build_network(const OsmData& d,
         std::string which;
         std::set<std::int64_t> short_; // (of a long one only its beginning is there)
         for (const auto& e : net.edges) {
+            if (e.osm.size() < 2) continue;
             if (e.osm.front() < 0) short_.insert(e.osm[1]);
             if (e.osm.back() < 0) short_.insert(e.osm[e.osm.size() - 2]);
         }
-        for (const auto& c : net.clusters) {
-            if (std::none_of(c.edges.begin(), c.edges.end(), [&](int ei) { return net.edges[static_cast<std::size_t>(ei)].on_route; })) continue;
-            for (const OWay* w : ways) {
-                if (!drivable(w->tags) || side_way(w->tags) || tag(w->tags, "tunnel") == "yes") continue;
-                for (std::size_t i = 0; i < w->nodes.size(); ++i) {
-                    if (std::find(c.nodes.begin(), c.nodes.end(), w->nodes[i]) == c.nodes.end()) continue;
-                    for (const int s : {-1, 1}) {
-                        const auto k = static_cast<std::ptrdiff_t>(i) + s;
-                        if (k < 0 || k >= static_cast<std::ptrdiff_t>(w->nodes.size())) continue;
-                        const auto o = w->nodes[static_cast<std::size_t>(k)];
-                        if (net.seg_edge.count({w->nodes[i], o}) || dropped(w->nodes[i], o) || short_.count(w->nodes[i])) continue;
-                        if (++gone <= 12) which += " " + std::to_string(w->id) + "@" + std::to_string(&c - net.clusters.data());
-                    }
+        // One pass over the ways, resolving nodes through a map: this log
+        // line used to rescan every downloaded way for every route cluster.
+        std::map<std::int64_t, std::size_t> route_node;
+        for (std::size_t ci = 0; ci < net.clusters.size(); ++ci) {
+            const auto& c = net.clusters[ci];
+            if (std::none_of(c.edges.begin(), c.edges.end(), [&](int ei) {
+                    return ei >= 0 && static_cast<std::size_t>(ei) < net.edges.size() && net.edges[static_cast<std::size_t>(ei)].on_route;
+                }))
+                continue;
+            for (const auto n : c.nodes) route_node.try_emplace(n, ci);
+        }
+        for (const OWay* w : ways) {
+            if (!drivable(w->tags) || side_way(w->tags) || tag(w->tags, "tunnel") == "yes") continue;
+            for (std::size_t i = 0; i < w->nodes.size(); ++i) {
+                const auto at = route_node.find(w->nodes[i]);
+                if (at == route_node.end()) continue;
+                for (const int s : {-1, 1}) {
+                    const auto k = static_cast<std::ptrdiff_t>(i) + s;
+                    if (k < 0 || k >= static_cast<std::ptrdiff_t>(w->nodes.size())) continue;
+                    const auto o = w->nodes[static_cast<std::size_t>(k)];
+                    if (net.seg_edge.count({w->nodes[i], o}) || dropped(w->nodes[i], o) || short_.count(w->nodes[i])) continue;
+                    if (++gone <= 12) which += " " + std::to_string(w->id) + "@" + std::to_string(at->second);
                 }
             }
         }
