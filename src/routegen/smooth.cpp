@@ -72,12 +72,26 @@ double off(const Arc& a, V2d q) { // how far q is from the arc's line
 }
 
 void thin(const std::vector<V2d>& p, std::size_t a, std::size_t b, double tol, std::vector<V2d>& out) {
-    double best = tol;
-    std::size_t k = 0;
-    for (std::size_t i = a + 1; i < b; ++i)
-        if (const double d = seg_dist(p[i], p[a], p[b]); d > best) best = d, k = i;
-    if (k) thin(p, a, k, tol, out), thin(p, k, b, tol, out);
-    else out.push_back(p[b]);
+    // Douglas-Peucker with an explicit stack, same points in the same order
+    // as the recursive form: on a zigzag/tangle the recursion depth was the
+    // point count (a dense shape could overflow the stack).
+    std::vector<std::pair<std::size_t, std::size_t>> stack{{a, b}};
+    while (!stack.empty()) {
+        const auto [lo, hi] = stack.back();
+        stack.pop_back();
+        double best = tol;
+        std::size_t k = 0;
+        for (std::size_t i = lo + 1; i < hi; ++i)
+            if (const double d = seg_dist(p[i], p[lo], p[hi]); d > best) best = d, k = i;
+        if (!k) {
+            out.push_back(p[hi]);
+            continue;
+        }
+        // Right half first on the stack, so the left half is emitted first.
+        // A leaf on the left emits p[k] at once, exactly as recursion did.
+        stack.push_back({k, hi});
+        stack.push_back({lo, k});
+    }
 }
 
 } // namespace
