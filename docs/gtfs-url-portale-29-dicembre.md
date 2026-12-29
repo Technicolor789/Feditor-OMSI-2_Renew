@@ -1,22 +1,17 @@
-# Riquadro link GTFS / PDF orari / singola fermata (29 dicembre 2026)
+# Import GTFS da URL o portale orari
 
-Nella ricerca linee → **Más opciones**, sotto il file GTFS locale, c'è il riquadro chiesto da Ovi:
+Riquadro in ricerca linee → Más opciones, testo esatto:
+**Inserire URL dello .zip GTFS oppure portale orari dei PDF completi**
 
-> **Link al gtfs.zip oppure link al .PDF degli orari completi oppure orari singola fermata**
+- Link diretto `.zip` GTFS: scaricato dentro Feditor in cache `.feditor/gtfs`, validato (`routes.txt`, `stops.txt`, `trips.txt`), poi indicizzato dal finder linee esistente (`source=1`, come file GTFS proprio). Nessun browser.
+- Link portale orari: Feditor legge la pagina e cerca link `.zip` GTFS; se trova solo PDF orari completi li segnala in italiano (i PDF non sono linee importabili).
+- Sicurezza: solo `https://` pubblico, niente credenziali nel link, niente localhost/rete privata, limite 400 MB, download `.part` + rename atomico, errori italiani.
 
-## Cosa fa, dentro Feditor (niente browser come risultato)
 
-1. Incolli un link diretto (gtfs.zip, PDF orari completi, PDF/endpoint orari singola fermata) **oppure il sito dell'operatore o del comune** (es. Autoguidovie, che non ha il PDF diretto in home) e premi **Cerca / anteprima**.
-2. Link diretto zip: scaricato nella cache `.feditor/gtfs/imported/` (atomico `.part`, limite 400 MB), validato GTFS (routes/stops/trips/stop_times obbligatori), **anteprima** con azienda, linee, fermate, corse, periodo e prime linee.
-3. Link diretto PDF (completi o singola fermata, anche endpoint palina senza `.pdf` nell'indirizzo tipo `OrariPaline/infoOrari.aspx?p=CODICE`): scaricato in cache (limite 50 MB, controllo `%PDF`) ed etichettato per tipo; un PDF non diventa GTFS da solo.
-4. Sito senza file diretto: Feditor lo **capisce da solo** con una scansione limitata dello stesso dominio — segue le pagine **orari/linee/fermate/palina** (max 25 pagine, profondità 2, circa 45 secondi, sottodomini inclusi, login/social/scarichi irrilevanti saltati) — e classifica ciò che trova: **[gtfs.zip]**, **[PDF orari completi]**, **[PDF singola fermata]**, con etichetta, URL e numero di pagine lette. Scegli tu quale anteprimare.
-5. Le linee entrano nella ricerca solo premendo **Importa queste linee in Feditor (OK mio)**.
+## CCISS NAP nazionale — Dataset 5486 Lombardia (29 dicembre 2026)
 
-## Sicurezza e limiti onesti
+Fonte segnalata da Ovi: https://www.cciss.it/nap/mmtis/public/catalog/Dataset/5486
 
-- Solo https pubblici: niente credenziali nell'URL, niente localhost/rete locale; scansione solo stesso dominio registrabile del sito incollato.
-- Errori in italiano semplice: login, file non GTFS completo, troppo grande, oppure nessuna risorsa trovata nelle pagine lette (orari solo in app/dietro login → incolla il link diretto).
-- Siti che caricano link solo via JavaScript possono nascondere risorse alla scansione HTML.
-- Nessun endpoint interno viene inventato: si segue solo ciò che il sito linka pubblicamente, o l'URL che incolli tu.
+Verifica: **non è GTFS**. È il dataset TPL Regione Lombardia del National Access Point italiano (CCISS, Regolamento UE 1926/2017) in **NeTEx profilo italiano livello 1**, distribuzione `gz:xml`, **50 elementi/operatori**: tra gli altri STAR Mobility, Autoguidovie, Arriva Italia, APAM, NET, Movibus, STIE, Autoservizi Forti, ATM, Trenord, Trenitalia, Brescia Trasporti, ATB, Lecco Trasporti. Contiene calendario, topologia/linee, orari e fermate.
 
-Prova vera: build Windows di Ovi, incollare il sito Autoguidovie e verificare che trovi PDF orari/palina dentro Feditor senza apertura browser; poi un gtfs.zip diretto per anteprima + import.
+Scheda catalogo pubblica senza login; licenza CC non dichiarata nella scheda (termini per dataset sul portale). Nessun endpoint download/API interno usato o inventato. In Feditor è registrata come fonte catalogo (`cciss-nap-lombardia-netex` in `tools/gtfs_sources.py`) e pulsante nel pannello Lombardia: serve a scoprire/ricercare, **non importa linee finché la conversione NeTEx→GTFS non sarà implementata e verificata**. Il NAP raccoglie dataset anche di altre regioni/operatori.
