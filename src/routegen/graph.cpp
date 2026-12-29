@@ -23,7 +23,7 @@ double lat_of_row(double yt) { return std::atan(std::sinh(kPi * (1.0 - 2.0 * yt 
 
 struct Uf {
     std::vector<int> p;
-    explicit Uf(int n) : p(static_cast<std::size_t>(n)) { std::iota(p.begin(), p.end(), 0); }
+    explicit Uf(int n) : p(static_cast<std::size_t>((std::max)(0, n))) { std::iota(p.begin(), p.end(), 0); }
     int find(int x) {
         while (p[static_cast<std::size_t>(x)] != x)
             x = p[static_cast<std::size_t>(x)] = p[static_cast<std::size_t>(p[static_cast<std::size_t>(x)])];
@@ -255,21 +255,36 @@ double seg_dist(V2d p, V2d a, V2d b, double* t) {
 }
 
 void Frame::set_origin(double lat, double lon) {
+    // Renew audit 1.44c: coordinates come from OSM/GTFS/user files; a NaN or a pole must not
+    // poison every tile cast downstream (UB) or make the tile span zero.
+    if (!std::isfinite(lat)) lat = 0;
+    if (!std::isfinite(lon)) lon = 0;
+    lat = (std::clamp)(lat, -85.05112878, 85.05112878);
+    lon = (std::clamp)(lon, -180.0, 179.999999);
     const double r = lat * kPi / 180.0;
     xt0_ = std::floor((lon + 180.0) / 360.0 * kN);
     yt0_ = std::floor((1.0 - std::asinh(std::tan(r)) / kPi) / 2.0 * kN);
     s0_ = kTileEq * std::cos(lat_of_row(yt0_ + 0.5));
 }
 V2d Frame::to_plane(double lat, double lon) const {
+    if (!std::isfinite(lat) || !std::isfinite(lon)) return {0, 0};
+    lat = (std::clamp)(lat, -85.05112878, 85.05112878);
+    lon = (std::clamp)(lon, -180.0, 179.999999);
     const double r = lat * kPi / 180.0;
     const double xt = (lon + 180.0) / 360.0 * kN, yt = (1.0 - std::asinh(std::tan(r)) / kPi) / 2.0 * kN;
     return {(xt - xt0_) * s0_, (yt0_ + 1.0 - yt) * s0_};
 }
 void Frame::to_latlon(V2d p, double& lat, double& lon) const {
+    if (!std::isfinite(p.x)) p.x = 0;
+    if (!std::isfinite(p.y)) p.y = 0;
+    p.x = (std::clamp)(p.x, -4.0e7, 4.0e7), p.y = (std::clamp)(p.y, -4.0e7, 4.0e7);
     lon = (p.x / s0_ + xt0_) / kN * 360.0 - 180.0;
     lat = lat_of_row(yt0_ + 1.0 - p.y / s0_) * 180.0 / kPi;
 }
 void Frame::tile_of(V2d p, std::int32_t& gx, std::int32_t& gy, double* lx, double* ly) const {
+    if (!std::isfinite(p.x)) p.x = 0;
+    if (!std::isfinite(p.y)) p.y = 0;
+    p.x = (std::clamp)(p.x, -4.0e7, 4.0e7), p.y = (std::clamp)(p.y, -4.0e7, 4.0e7);
     const double fx = std::floor(p.x / s0_), fy = std::floor(p.y / s0_);
     gx = static_cast<std::int32_t>(fx + xt0_ - 32768.0);
     gy = static_cast<std::int32_t>(fy + 32767.0 - yt0_);

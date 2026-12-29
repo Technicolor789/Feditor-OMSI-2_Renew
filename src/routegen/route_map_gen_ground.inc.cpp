@@ -8,6 +8,7 @@ fs::path Gen::ground_mask(const fs::path& tile, int layer) {
 }
 
 bool Gen::write_mask(const fs::path& f, const std::vector<char>& a, int n) {
+    if (n <= 0 || n > 8192 || a.size() < static_cast<std::size_t>(n) * static_cast<std::size_t>(n)) return false;
     std::error_code ec;
     fs::create_directories(f.parent_path(), ec);
     std::uint32_t h[31]{};
@@ -38,6 +39,7 @@ const char* first_there(const fs::path& dir, std::initializer_list<const char*> 
 }
 
 bool write_bmp(const fs::path& f, const Image& im) { // 24 bits, its last row first
+    if (!im.ok()) return false;
     const std::uint32_t line = (static_cast<std::uint32_t>(im.w) * 3 + 3) / 4 * 4, size = line * static_cast<std::uint32_t>(im.h);
     std::uint8_t h[54] = {'B', 'M'};
     const auto put32 = [&](int at, std::uint32_t v) {
@@ -133,7 +135,7 @@ void Gen::ground_layers(std::string& raw) {
         for (int i = 0; i < 5 && p != std::wstring::npos; ++i) {
             p = t.find(L'\n', p + 1);
             if (i == 1 && layer_found >= 0 && p != std::wstring::npos) // (its third line: the masks are 2 to that many points a side)
-                if (const int e = static_cast<int>(std::wcstol(t.c_str() + p + 1, nullptr, 10)); e >= 6 && e <= 11) layer_px[static_cast<std::size_t>(layer_found)] = 1 << e;
+                if (const long e = std::wcstol(t.c_str() + p + 1, nullptr, 10); e >= 6 && e <= 11) layer_px[static_cast<std::size_t>(layer_found)] = 1 << e;
         }
         end = p == std::wstring::npos ? t.size() : p + 1;
     }
@@ -239,6 +241,7 @@ void Gen::note_streets() {
             if (a == osm.nodes.end() || b == osm.nodes.end()) continue;
             const V2d p = fr.to_plane(a->second.lat, a->second.lon), q = fr.to_plane(b->second.lat, b->second.lon);
             const double l = len(q - p);
+            if (!std::isfinite(l) || l > 200000) continue; // Renew audit 1.44c: no UB cast / endless sampling
             const int n = (std::max)(1, static_cast<int>(l / 20));
             for (int k = 0; k < n; ++k) street_m[cell(p + (q - p) * ((k + 0.5) / n), 50)] += static_cast<float>(l / n);
         }

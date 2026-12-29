@@ -249,6 +249,9 @@ void start_fetching(const SessionPtr& s) { // (s->mu held)
                 } catch (const std::exception& e) {
                     log::warn(std::string("preview: download: ") + e.what());
                     g.ok = false;
+                } catch (...) {
+                    log::warn("preview: download failed");
+                    g.ok = false;
                 }
                 std::lock_guard<std::mutex> lk(s->mu);
                 s->got.push_back(std::move(g));
@@ -530,6 +533,8 @@ void Work::ask_others() { // the other lines on the map's tiles
             }, 50);
         } catch (const std::exception& e) {
             log::warn(std::string("preview: other lines: ") + e.what());
+        } catch (...) {
+            log::warn("preview: other lines failed");
         }
         std::lock_guard<std::mutex> lk(s->mu);
         s->near_lines = std::move(v);
@@ -978,9 +983,16 @@ void PreviewJob::open(const Options& opt, int radius, const RouteEdits& edits) {
     s->times_left = static_cast<int>(ask.size());
     for (const auto& [zip, trips] : ask)
         std::thread([s, zip = zip, trips = trips] {
-            auto t = gtfs_times(zip, trips, [&] { return s->job.cancelled(); });
+            // Renew audit 1.44c: a detached thread must never let an exception escape
+            // (std::terminate), and times_left must fall even when the read fails.
+            try {
+                auto t = gtfs_times(zip, trips, [&] { return s->job.cancelled(); });
+                std::lock_guard<std::mutex> lk(s->mu);
+                for (auto& [id, l] : t) s->times[path_utf8(zip) + "|" + id] = std::make_shared<const LineTimes>(std::move(l));
+            } catch (...) {
+                log::warn("preview: timetable times failed");
+            }
             std::lock_guard<std::mutex> lk(s->mu);
-            for (auto& [id, l] : t) s->times[path_utf8(zip) + "|" + id] = std::make_shared<const LineTimes>(std::move(l));
             --s->times_left;
         }).detach();
     start(s);

@@ -106,6 +106,11 @@ bool Job::start(const Options& opt) {
                 s.failed = true;
                 s.error = e.what();
             });
+        } catch (...) { // Renew audit 1.44c: nothing may escape the job thread (terminate)
+            edit([](Snapshot& s) {
+                s.failed = true;
+                s.error = "generation failed";
+            });
         }
         if (SUCCEEDED(co)) CoUninitialize();
         edit([&](Snapshot& s) {
@@ -149,10 +154,15 @@ unsigned hash_of(std::int64_t a, std::int64_t b = 0) {
 }
 
 std::string to_ansi(const std::string& u8) {
+    // Renew audit 1.44c: names come from GTFS/OSM files; invalid UTF-8 makes the API
+    // return 0/negative, and casting that to size_t asked for an impossible allocation.
+    if (u8.empty() || u8.size() > 1000000) return u8.substr(0, 1000000);
     const int n = MultiByteToWideChar(CP_UTF8, 0, u8.data(), static_cast<int>(u8.size()), nullptr, 0);
+    if (n <= 0) return std::string(u8.size(), '?');
     std::wstring w(static_cast<std::size_t>(n), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, u8.data(), static_cast<int>(u8.size()), w.data(), n);
     const int m = WideCharToMultiByte(1252, 0, w.data(), n, nullptr, 0, "?", nullptr);
+    if (m <= 0) return std::string(u8.size(), '?');
     std::string o(static_cast<std::size_t>(m), '\0');
     WideCharToMultiByte(1252, 0, w.data(), n, o.data(), m, "?", nullptr);
     for (char& c : o)
@@ -183,6 +193,8 @@ template <class F> void parallel(int n, int threads, const Job& job, F&& f) {
                     f(i);
                 } catch (const std::exception& e) {
                     log::warn(std::string("routegen: ") + e.what());
+                } catch (...) {
+                    log::warn("routegen: a worker failed");
                 }
             }
             if (SUCCEEDED(co)) CoUninitialize();
@@ -265,7 +277,7 @@ private:
 
 using TileKey = std::pair<std::int32_t, std::int32_t>;
 
-int workers() { return (std::max)(2, static_cast<int>(std::thread::hardware_concurrency())); }
+int workers() { return (std::clamp)(static_cast<int>(std::thread::hardware_concurrency()), 2, 32); }
 
 // a crossing's car paths, kept to find the way through it
 struct Hop {

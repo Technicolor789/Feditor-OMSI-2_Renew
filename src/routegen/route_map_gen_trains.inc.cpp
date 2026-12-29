@@ -8,7 +8,8 @@ constexpr const char *kTrainGroup = "Feditor_Trenes", *kTramGroup = "Feditor_Tra
 double Gen::rail_speed(const Rail& r, std::size_t i) const {
     const bool tram = tag(r.e.tags, "railway") == "tram";
     double v = limit_of(r.e).kmh;
-    if (v <= 0) v = tram ? (r.in_road[i] == 1 ? 35 : 45) : 90;
+    if (v <= 0) v = tram ? (i < r.in_road.size() && r.in_road[i] == 1 ? 35 : 45) : 90;
+    if (i >= r.e.pieces.size()) return (std::max)(10.0, v);
     if (const double R = std::fabs(r.e.pieces[i].radius); R > 0) v = (std::min)(v, 3.6 * std::sqrt(0.9 * R));
     return (std::max)(10.0, std::floor(v / 5) * 5);
 }
@@ -103,7 +104,8 @@ void Gen::write_trains(tt::TimeTableData& d, std::set<std::string>& names, const
             for (std::size_t i = 0; i < tracks[t].e.pieces.size(); ++i) run += tracks[t].e.pieces[i].length / (rail_speed(tracks[t], i) / 3.6 * 0.85) / 60.0;
         run = (std::max)(0.5, std::ceil(run * 2) / 2);
         const double every = (std::max)({tram ? 5.0 : 10.0, std::ceil(run) + 3.0, runs.size() > 1 ? 2 * (std::ceil(run) + 3.0) : 0.0});
-        const double off = static_cast<double>(hash_of(tracks[way.front().first].e.pieces.front().id) % 1000u) / 1000.0 * every;
+        const auto& first_pieces = tracks[way.front().first].e.pieces;
+        const double off = first_pieces.empty() ? 0.0 : static_cast<double>(hash_of(first_pieces.front().id) % 1000u) / 1000.0 * every;
         for (std::size_t k = 0; k < runs.size(); ++k) {
             const std::string base = tram ? "Tranvia" : "Tren";
             std::string nm;

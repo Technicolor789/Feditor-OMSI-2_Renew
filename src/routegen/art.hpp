@@ -20,8 +20,13 @@ struct Rgb {
 struct Image {
     int w = 0, h = 0;
     std::vector<std::uint8_t> bgr;
-    [[nodiscard]] bool ok() const { return w > 0; }
+    // Renew audit 1.44c: ok() must prove the pixel buffer really holds w*h pixels;
+    // a half-filled image (failed decode) used to pass and at() read out of bounds.
+    [[nodiscard]] bool ok() const {
+        return w > 0 && h > 0 && bgr.size() >= static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 3;
+    }
     [[nodiscard]] Rgb at(int x, int y) const {
+        if (!ok()) return {};
         x = x < 0 ? 0 : x >= w ? w - 1 : x;
         y = y < 0 ? 0 : y >= h ? h - 1 : y;
         const auto* p = &bgr[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 3];

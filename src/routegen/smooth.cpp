@@ -84,6 +84,8 @@ void thin(const std::vector<V2d>& p, std::size_t a, std::size_t b, double tol, s
 
 std::vector<V2d> smooth_line(const std::vector<V2d>& in, const V2d* before, const V2d* after) {
     if (in.size() < 2) return in;
+    for (const V2d q : in)
+        if (!std::isfinite(q.x) || !std::isfinite(q.y)) return in; // Renew audit 1.44c: NaN spreads through every arc
     std::vector<V2d> v{in.front()};
     thin(in, 0, in.size() - 1, 0.2, v);
     for (std::size_t i = 1; i + 1 < v.size();) // (points on top of each other)
@@ -165,8 +167,10 @@ std::vector<V2d> smooth_line(const std::vector<V2d>& in, const V2d* before, cons
 }
 
 bool open_bends(std::vector<V2d>& p, double r, double most) {
+    if (!std::isfinite(r) || !std::isfinite(most) || r <= 0 || most < 0) return false;
     double all = 0;
     for (std::size_t i = 1; i < p.size(); ++i) all += len(p[i] - p[i - 1]);
+    if (!std::isfinite(all)) return false; // (ceil(NaN) cast to size_t is UB)
     const auto n = static_cast<std::size_t>(std::ceil(all));
     if (n < 6 || n > 20000) return false;
     std::vector<V2d> was; // a point every metre
@@ -280,6 +284,7 @@ bool round_joint(std::vector<V2d>& p, std::vector<V2d>& q) {
 }
 
 std::vector<Arc> fit_arcs(const std::vector<V2d>& in, double tol) {
+    if (!std::isfinite(tol) || tol < 0) tol = 0.12;
     std::vector<V2d> v;
     for (const auto& q : in)
         if (v.empty() || len(q - v.back()) > 0.02) v.push_back(q);

@@ -47,10 +47,16 @@ float vnoise(float x, float y, int px, int py, unsigned s) {
 struct Canvas {
     int w, h;
     std::vector<float> px; // rgb
-    Canvas(int W, int H, Rgb c) : w(W), h(H), px(static_cast<std::size_t>(W) * static_cast<std::size_t>(H) * 3) {
+    Canvas(int W, int H, Rgb c)
+        : w((std::clamp)(W, 0, 8192)), h((std::clamp)(H, 0, 8192)),
+          px(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 3) {
         for (std::size_t i = 0; i < px.size(); i += 3) px[i] = c.r, px[i + 1] = c.g, px[i + 2] = c.b;
     }
-    float* at(int x, int y) { return &px[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 3]; }
+    float* at(int x, int y) {
+        x = (std::clamp)(x, 0, (std::max)(0, w - 1)), y = (std::clamp)(y, 0, (std::max)(0, h - 1));
+        return px.empty() ? sink_ : &px[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 3];
+    }
+    float sink_[3] = {};
     void add(int x, int y, float v) {
         float* p = at(x, y);
         p[0] += v;
@@ -288,7 +294,7 @@ std::string road_tile(int tone) { return tone ? "f4_asfalto_" + std::to_string(t
 std::string side_tile(int walk) { return walk ? "f4_vereda_" + std::to_string(walk) + ".dds" : "f4_vereda.bmp"; }
 
 Image half_image(Image im, int most) {
-    if (im.w <= most || im.h < 2) return im;
+    if (!im.ok() || most < 1 || im.w <= most || im.h < 2) return im;
     Image o;
     o.w = im.w / 2, o.h = im.h / 2;
     o.bgr.resize(static_cast<std::size_t>(o.w) * o.h * 3);
@@ -315,6 +321,9 @@ Image load_image(const fs::path& p) {
                                          WICBitmapPaletteTypeCustom))) {
                 UINT w = 0, h = 0;
                 cv->GetSize(&w, &h);
+                // Renew audit 1.44c: a hostile/corrupt photo must not ask for gigabytes
+                // (or overflow the UINT stride) before anyone checks it.
+                if (w > 16384 || h > 16384 || static_cast<std::uint64_t>(w) * h > 67108864ull) w = h = 0;
                 im.bgr.resize(static_cast<std::size_t>(w) * h * 3);
                 if (w && h && SUCCEEDED(cv->CopyPixels(nullptr, w * 3, static_cast<UINT>(im.bgr.size()), im.bgr.data())))
                     im.w = static_cast<int>(w), im.h = static_cast<int>(h);

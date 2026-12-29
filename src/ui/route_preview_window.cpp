@@ -1213,7 +1213,7 @@ void times_popup(const rg::LineVariant& v) {
     if (!ImGui::BeginPopup("##hours")) return;
     static int s_day = 1;
     ImGui::TextUnformatted(v.name.c_str());
-    if (t->to.size() >= 8)
+    if (t->from.size() >= 6 && t->to.size() >= 6) // Renew audit 1.44c: substr on a short date threw in the draw loop
         ImGui::TextDisabled(tr_lit("Horarios oficiales del %s/%s al %s/%s"), t->from.substr(4, 2).c_str(), t->from.substr(0, 4).c_str(), t->to.substr(4, 2).c_str(), t->to.substr(0, 4).c_str());
     ImGui::RadioButton(tr_lit("Día hábil"), &s_day, 1);
     ImGui::SameLine();
