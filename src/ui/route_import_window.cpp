@@ -23,6 +23,7 @@
 
 #include <windows.h>
 #include <commdlg.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -621,6 +622,7 @@ void draw_by_hand(const std::string& ref) {
     tip(tr_lit("Para una línea que nadie publica: marcás en el mapa por dónde va y dónde para, y Feditor arma el resto. No es un recorrido oficial."));
 }
 
+void draw_lombardia_sources();
 // The other ways in: a file of one's own, a link.
 void draw_more(bool& next) {
     auto& s = is();
@@ -669,6 +671,45 @@ void draw_more(bool& next) {
     ImGui::PushID("more"); // (the same button may be higher up)
     draw_by_hand({});
     ImGui::PopID();
+    draw_lombardia_sources();
+}
+
+// Lombardia operators that do not show up in the GTFS zone list (Ovi,
+// 2026-12-29: only ATM/AirPullman/Movibus/NET/STAV/Lombardy were there).
+// Trenord's official GTFS is indexed by the core finder (kOwn in
+// osm_data.cpp). STAR/AGI/AddaBus/APAM/Linee Lecco publish NeTEx via the
+// national NAP and/or PDF timetables, Arriva/ASF only BusOne community
+// GTFS in the Mobility Database catalogue: no official direct GTFS zip
+// verified, so here are their verified catalogue/site/PDF links, opened
+// in the browser on click only. Nothing is scraped or invented.
+void open_source_url(const char* url) { ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL); }
+void draw_lombardia_sources() {
+    auto& s = is();
+    if (s.cc != "IT") return;
+    if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
+    ImGui::PushTextWrapPos(0.f);
+    ImGui::TextUnformatted("Questi operatori possono non comparire nella lista GTFS: Trenord ha GTFS ufficiale indicizzato qui; STAR/AGI/AddaBus/APAM/Linee Lecco pubblicano NeTEx (NAP nazionale) e/o PDF orari; Arriva/ASF hanno solo GTFS community BusOne nel catalogo Mobility Database. Nessun GTFS ufficiale diretto inventato: apri catalogo, sito ufficiale o PDF orari.");
+    ImGui::PopTextWrapPos();
+    struct Src { const char* label; const char* url; };
+    static const Src kSrc[] = {
+        {"STAR Mobility PDF orari", "https://starmobility.it/orari-autobus/"},
+        {"STAR/AGI catalogo GTFS Agenzia TPL", "https://agenziatpl.it/open-data/gtfs"},
+        {"AGI Milano Sud-Est PDF orari", "https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425"},
+        {"AGI palina/Real Time SE", "https://tools.autoguidovie.it/agiwebtools/realtimeMobile.aspx?lotto=SE"},
+        {"AddaBus sito ufficiale", "https://addabus.it/"},
+        {"Trenord sito ufficiale", "https://www.trenord.it/"},
+        {"Arriva Bergamo orari", "https://bergamo.arriva.it/orari-e-percorsi/"},
+        {"Arriva Brescia orari", "https://brescia.arriva.it/orari-e-percorsi/"},
+        {"Arriva Cremona orari", "https://cremona.arriva.it/orari-e-percorsi/"},
+        {"Arriva GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"},
+        {"ASF Autolinee sito/PDF orari", "https://www.asfautolinee.it/"},
+        {"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749"},
+        {"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee"},
+        {"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/"},
+        {"Catalogo nazionale dati.gov.it GTFS", "https://www.dati.gov.it/node/192?tags=gtfs"},
+    };
+    for (const auto& src : kSrc)
+        if (ImGui::SmallButton(src.label)) open_source_url(src.url);
 }
 
 void step_country(bool& next) {

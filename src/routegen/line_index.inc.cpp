@@ -281,9 +281,13 @@ std::vector<Feed> country_files(const fs::path& cache, const std::string& cc, st
                 out.push_back(std::move(f));
             });
     for (const auto& o : kOwn)
-        if (cc == o.cc && !*o.url) { // (the others are in the second list)
+        if (cc == o.cc && !ids.count(o.id) && (!*o.url || !urls.count(bare(o.url)))) {
+            // Renew: own verified feeds belong in the core finder too (e.g. Trenord official GTFS),
+            // not only page-only ones; Transitous duplicates are skipped below by provider name.
             Feed f;
-            f.id = o.id, f.provider = o.provider, f.place = o.place, f.page = o.page, f.license = o.license;
+            f.id = o.id, f.provider = o.provider, f.place = o.place, f.url = o.url, f.page = o.page, f.license = o.license;
+            ids.insert(f.id);
+            if (*o.url) urls.insert(bare(o.url));
             out.push_back(std::move(f));
         }
     const std::string low = lower(cc);
@@ -322,6 +326,9 @@ std::vector<Feed> country_files(const fs::path& cache, const std::string& cc, st
                     else r.skip();
                 });
                 if (r.bad || skip || name.empty() || spec != "gtfs" || (!twin.empty() && ids.count(twin)) || (!url.empty() && urls.count(bare(url)))) return;
+                // (the same operator already added from kOwn with its official file: e.g. Lombardia-Trenord)
+                for (const auto& o : kOwn)
+                    if (cc == o.cc && lower(name).find(lower(o.provider)) != std::string::npos) return;
                 Feed f;
                 f.id = low + "_" + name;
                 f.url = "https://api.transitous.org/gtfs/" + url_escape(f.id) + ".gtfs.zip";
@@ -334,7 +341,7 @@ std::vector<Feed> country_files(const fs::path& cache, const std::string& cc, st
                     if ((i == 0 || f.provider[i - 1] == ' ') && f.provider[i] >= 'a' && f.provider[i] <= 'z') f.provider[i] = static_cast<char>(f.provider[i] - 32);
                 if (f.provider != "DELFI") f.place = f.provider; // (it says the region; that one is all of Germany)
                 for (const auto& o : kOwn)
-                    if (f.url == o.url) f.provider = o.provider, f.place = o.place, f.page = o.page, f.license = o.license;
+                    if (f.url == o.url) return; // (already added above from kOwn, with its official name/page)
                 if (ids.insert(f.id).second) out.push_back(std::move(f));
             });
         });

@@ -14,7 +14,8 @@ from dataclasses import dataclass, asdict
 
 AGENZIA_TPL_GTFS = "https://agenziatpl.it/open-data/gtfs"  # CC BY 4.0, bacino Milano/Monza/Lodi/Pavia
 DATI_GOV_IT_GTFS = "https://www.dati.gov.it/node/192?tags=gtfs"  # catalogo nazionale, scoperta dataset GTFS
-ARRIVA_GTFS_CATALOG = "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"  # Mobility Database: feed Arriva Italia BusOne, Community Feed (non ufficiale operatore)
+ARRIVA_GTFS_CATALOG = "https://mobilitydatabase.org/feeds/gtfs/mdb-3746"
+ASF_GTFS_CATALOG = "https://mobilitydatabase.org/feeds/gtfs/mdb-3749"  # Mobility Database: ASF Autolinee BusOne Community Feed (non ufficiale operatore)  # Mobility Database: feed Arriva Italia BusOne, Community Feed (non ufficiale operatore)
 ARRIVA_GTFS_NOTE = "GTFS Arriva Italia: nessun download ufficiale operatore/Agenzia TPL/dati.gov.it verificato (controllo 2026-12-29; Agenzia TPL copre bacino Milano/Monza/Lodi/Pavia, non Bergamo/Brescia/Cremona). Catalogo Mobility Database mdb-3746 elenca feed BusOne Community, rielaborato, periodo 2026-08-28/2027-06-08: usarlo solo con attribuzione BusOne e fonte originale, non spacciarlo per ufficiale Arriva. Nessuna API Origami/Aesys usata."
 
 @dataclass
@@ -32,7 +33,7 @@ LOMBARDIA = [
  Operator("star-mobility", "STAR Mobility", "Lombardia",
    "Milano sud-ovest, Lodi, Pavia", site="https://starmobility.it/orari-autobus/",
    catalog=AGENZIA_TPL_GTFS, lines_hint="z509 Motta Visconti-Milano Famagosta M2",
-   notes="z509 è STAR Mobility (PDF ufficiali starmobility.it, dal 14/09/2026). Dataset estratto: tools/z509_star_dataset.json. GTFS area Milano nel catalogo Agenzia TPL. Nessun numero Instant System verificato."),
+   notes="z509 è STAR Mobility (PDF ufficiali starmobility.it, dal 14/09/2026). Dataset estratto: tools/z509_star_dataset.json. GTFS area Milano nel catalogo Agenzia TPL; orari anche NeTEx via NAP nazionale/Regione Lombardia. Nessun numero Instant System verificato. Se non compare nella lista GTFS core, pannello fonti Lombardia in route_import_window.cpp."),
  Operator("autoguidovie-milano", "Autoguidovie AGI Milano Sud-Est", "Lombardia",
    "Milano sud-est (linee Z)", site="https://milanosudest.autoguidovie.it/it/orario-milano-sudest-scolastico2425",
    catalog=AGENZIA_TPL_GTFS, lines_hint="z401 z405 z407",
@@ -41,7 +42,7 @@ LOMBARDIA = [
    "Pavia", site="https://sim.110.prod.instant-system.com/it",
    catalog=AGENZIA_TPL_GTFS, notes="Instant System 110 = rete AGI Pavia. GTFS Agenzia TPL non ancora disponibile."),
  Operator("addabus", "AddaBus", "Lombardia", "Lodi / Adda",
-   site="https://addabus.it/", notes="Nessun numero Instant System verificato: sito ufficiale."),
+   site="https://addabus.it/", notes="Nessun numero Instant System verificato: sito ufficiale. Orari NeTEx via NAP nazionale/Regione Lombardia, nessun GTFS ufficiale diretto verificato."),
  Operator("atm-milano", "ATM Milano", "Lombardia", "Milano urbano",
    catalog=AGENZIA_TPL_GTFS,
    notes="GTFS ATM via Agenzia Mobilità Ambiente e Territorio Comune di Milano, linkato dal catalogo Agenzia TPL."),
@@ -67,7 +68,7 @@ LOMBARDIA = [
    catalog=AGENZIA_TPL_GTFS, notes="GTFS Agenzia TPL area Lodi: non ancora disponibile."),
  Operator("asf-autolinee", "ASF Autolinee", "Lombardia", "Como, Lecco",
    site="https://www.asfautolinee.it/", lines_hint="C110 C130 C140",
-   notes="Orari PDF ufficiali sul sito. GTFS diretto ufficiale non verificato."),
+   catalog=ASF_GTFS_CATALOG, notes="Orari PDF ufficiali sul sito. GTFS diretto ufficiale non verificato: catalogo Mobility Database mdb-3749 = BusOne Community Feed, rielaborato, non ufficiale ASF. Pannello fonti anche nella ricerca linee core (route_import_window.cpp, More options)."),
  Operator("arriva-bergamo", "Arriva Italia Bergamo (ex SAL/SAB)", "Lombardia",
    "Bergamo, Lecco", site="https://bergamo.arriva.it/orari-e-percorsi/",
    catalog=ARRIVA_GTFS_CATALOG,
@@ -83,9 +84,9 @@ LOMBARDIA = [
  Operator("brescia-mobilita", "Brescia Trasporti / Brescia Mobilità", "Lombardia",
    "Brescia urbano e metro", site="https://www.bresciamobilita.it/"),
  Operator("apam-mantova", "APAM Mantova", "Lombardia", "Mantova urbano e interurbano",
-   site="https://www.apam.it/it/orari-completi-linee"),
+   site="https://www.apam.it/it/orari-completi-linee", notes="PDF orari completi ufficiali; orari NeTEx via NAP nazionale, nessun GTFS ufficiale diretto verificato."),
  Operator("linee-lecco", "Linee Lecco / Lecco Trasporti", "Lombardia", "Lecco",
-   site="https://www.leccotrasporti.it/"),
+   site="https://www.leccotrasporti.it/", notes="Sito ufficiale Lecco Trasporti/Linee Lecco; orari NeTEx via NAP nazionale, nessun GTFS ufficiale diretto verificato."),
  Operator("sal", "SAL Autoservizi (ora Arriva)", "Lombardia", "Bergamo-Lecco",
    site="https://www.sal-autoservizi.it/", notes="Verificare confluenza Arriva prima dell'uso storico."),
 ]

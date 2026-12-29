@@ -1419,6 +1419,16 @@ constexpr Own kOwn[] = {
      "https://dati.regione.liguria.it/api/3/action/package_show?id=ds-639", "CC BY 4.0 - Regione Liguria", 43.76, 44.15, 7.49, 8.25},
     {"liguria-tpl", "TPL Linea", "Savona, Liguria", "IT", "", "https://dati.regione.liguria.it/api/3/action/package_show?id=ds-638", "CC BY 4.0 - Regione Liguria", 43.95,
      44.55, 8.00, 8.70},
+    // Lombardia (Ovi, 2026-12-29): the zone list only had ATM/AirPullman/Movibus/NET/STAV/Lombardy.
+    // Trenord publishes an official GTFS (dati.lombardia.it, CC BY 4.0): add it here so the core line
+    // finder indexes it, not only the historical window. STAR/AGI/AddaBus/APAM/Linee Lecco publish
+    // NeTEx via the national NAP and/or PDF timetables, Arriva/ASF only BusOne community GTFS in the
+    // Mobility Database catalogue: no official direct GTFS zip verified, so no invented feed here;
+    // their verified catalogue/site/PDF links are in route_import_window.cpp (More options) and
+    // tools/operator_registry.py.
+    {"lombardia-trenord", "Trenord", "Lombardia", "IT",
+     "https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip", "https://www.trenord.it/",
+     "CC BY 4.0 - Regione Lombardia / Trenord", 44.68, 46.65, 8.48, 11.42},
 };
 
 std::string zip_on_page(const std::string& t) { // (the first one)

@@ -143,3 +143,26 @@ hanno ora due pulsanti separati dove la fonte è verificata:
   palina singola non verificata, campo vuoto.
 - PDF attuali NON sono una prova storica: per un anno passato
   servono PDF datati con periodo stampato che copre quell'anno.
+
+## Lista GTFS core Lombardia: operatori mancanti (2026-12-29)
+
+Ovi ha mostrato la lista zone GTFS core con solo Lombardia ATM,
+AirPullman, Movibus, NET, STAV e Lombardy: «non hai messo niente».
+Quella lista viene dal finder core (`country_files` in
+`src/routegen/line_index.inc.cpp`: catalogo Mobility Database +
+Transitous), non dalla finestra storica.
+
+- **Trenord**: GTFS ufficiale dati.lombardia.it CC BY 4.0 aggiunto a
+  `kOwn` in `src/routegen/osm_data.cpp`, cosi' il finder core lo
+  indicizza; duplicato Transitous Lombardia-Trenord saltato.
+- **STAR Mobility, AGI, AddaBus, APAM, Linee Lecco**: orari NeTEx via
+  NAP nazionale/Regione Lombardia e/o PDF ufficiali; nessun GTFS
+  ufficiale diretto verificato, quindi nessun feed inventato nel core.
+- **Arriva, ASF**: solo GTFS BusOne Community nel catalogo Mobility
+  Database (Arriva mdb-3746, ASF mdb-3749), rielaborato e non
+  ufficiale operatore; nessuna API Origami/Aesys usata.
+- Nella stessa UI core (ricerca linee, «More options», paese Italia)
+  pannello «Lombardia: STAR, AGI, AddaBus, Trenord, Arriva, ASF, APAM,
+  Linee Lecco» con pulsanti catalogo/sito ufficiale/PDF orari,
+  aperti nel browser su click. Registro allineato in
+  `tools/operator_registry.py`.
