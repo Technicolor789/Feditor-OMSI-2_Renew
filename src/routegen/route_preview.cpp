@@ -130,6 +130,7 @@ struct Session {
     bool retry = false;
     std::shared_ptr<const Preview> shown;
     std::string stage, error;
+    int missing_tiles = 0; // streets OSM did not answer for: generation must not pretend complete
     bool working = true;
 
     std::deque<Batch> queue;
@@ -925,6 +926,10 @@ void Work::run() {
             e += (e.empty() ? "" : "\n") + (rest.empty() ? std::string(b) : rest);
         }
         say(e);
+        {
+            std::lock_guard<std::mutex> lk(s->mu);
+            s->missing_tiles = static_cast<int>(failed.size());
+        }
         if (s->job.cancelled()) return;
         if (!dirty) continue;
         dirty = false;
@@ -1108,6 +1113,12 @@ std::string PreviewJob::stage() const {
     if (!s) return {};
     std::lock_guard<std::mutex> lk(s->mu);
     return s->working ? s->stage : std::string{};
+}
+int PreviewJob::missing_tiles() const {
+    const auto s = p_ ? p_->now() : nullptr;
+    if (!s) return 0;
+    std::lock_guard<std::mutex> lk(s->mu);
+    return s->missing_tiles;
 }
 std::string PreviewJob::error() const {
     const auto s = p_ ? p_->now() : nullptr;

@@ -3439,6 +3439,8 @@
 {"The star count could not be read right now, no problem.", "In questo momento non si è potuto leggere il numero di stelle, nessun problema."},
 {"The start stays where it is.", "L'inizio resta dov'è."},
 {"The streets of %d tiles are missing: OpenStreetMap did not answer", "Mancano le strade di %d tile: OpenStreetMap non ha risposto"},
+{"Faltan calles: la mapa no se genera incompleta. Espera a que OpenStreetMap responda y pulsa «Volver a bajar las calles»; lo ya bajado queda en caché.", "Mancano strade: la mappa non viene generata incompleta. Aspetta che OpenStreetMap risponda e premi «Riscarica le strade»; quello già scaricato resta in cache."},
+{"Faltan las calles de %d de %d grupos de tiles: OpenStreetMap no respondió. La mapa NO se generó incompleta; lo bajado queda en caché, reintenta cuando responda.", "Mancano le strade di %d gruppi di tile su %d: OpenStreetMap non ha risposto. La mappa NON è stata generata incompleta; quello scaricato resta in cache, riprova quando risponde."},
 {"The streets of this crossing are no longer on the map: it cannot be edited.", "Le strade di questo incrocio non sono più sulla mappa: non si può modificare."},
 {"The texture looks bigger", "La texture si vede più grande"},
 {"The texture looks smaller", "La texture si vede più piccola"},

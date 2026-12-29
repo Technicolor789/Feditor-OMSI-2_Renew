@@ -837,6 +837,17 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
             }
         });
     for (auto& t : th) t.join();
+    if (!good && !job.cancelled()) {
+        // Never pretend complete: say how much is missing; what did arrive
+        // stays in the cache, so a later retry only asks for the rest and
+        // does not hammer the mirrors again for the whole map.
+        char b[256];
+        std::snprintf(b, sizeof(b), tr_lit("Faltan las calles de %d de %d grupos de tiles: OpenStreetMap no respondió. La mapa NO se generó incompleta; lo bajado queda en caché, reintenta cuando responda."),
+                      static_cast<int>(total) - finished, static_cast<int>(total));
+        log::warn(std::string("routegen: fetch_features incomplete: ") + b);
+        if (all_err.empty()) all_err = b;
+        else all_err += "\n" + std::string(b);
+    }
     return good;
 }
 

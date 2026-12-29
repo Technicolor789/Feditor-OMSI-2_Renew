@@ -87,6 +87,7 @@ public:
     [[nodiscard]] bool times_busy() const;
     [[nodiscard]] std::string stage() const; // translated, "" when idle
     [[nodiscard]] std::string error() const; // translated, "" when fine
+    [[nodiscard]] int missing_tiles() const; // tiles whose streets OSM did not answer for (0: complete)
 
 private:
     struct Impl;

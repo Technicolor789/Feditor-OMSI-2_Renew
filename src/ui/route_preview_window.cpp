@@ -211,7 +211,7 @@ omsi::tile_guard::Workload workload_now() {
 // is refused; the thresholds themselves are unchanged.
 bool preview_settled() {
     const auto& s = ps();
-    return s.pv && !rg::preview_job().busy() && s.pv->edits_no >= s.last_no;
+    return s.pv && !rg::preview_job().busy() && s.pv->edits_no >= s.last_no && rg::preview_job().missing_tiles() == 0;
 }
 
 TileXY tile_at(const rg::Preview& p, V2d q) {
@@ -1771,6 +1771,8 @@ void draw_bottom(float w) {
         return close(false);
     }
     ImGui::SameLine();
+    if (const int missing = rg::preview_job().missing_tiles(); missing > 0 && !rg::preview_job().busy())
+        ImGui::TextWrapped("%s", tr_lit("Faltan calles: la mapa no se genera incompleta. Espera a que OpenStreetMap responda y pulsa «Volver a bajar las calles»; lo ya bajado queda en caché."));
     const bool can = preview_settled() && !rg::global_job().running() && guard.allowed_single_shot;
     ImGui::BeginDisabled(!can);
     ImGui::PushStyleColor(ImGuiCol_Button, theme::rgb(theme::accent, can ? 0.95f : 0.35f));
