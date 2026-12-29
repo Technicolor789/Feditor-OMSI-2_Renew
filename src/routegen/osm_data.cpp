@@ -1719,6 +1719,7 @@ const char* cciss_known_operator(const std::string& id) { // assets Ovi verified
     if (id == "191301") return "ATM Milano";
     if (id == "2000147") return "AddaBus";
     if (id == "131272") return "NET Trasporti";
+    if (id == "132312") return "Brescia Trasporti"; // verified 2026-12-29 audit ATB
     return "";
 }
 std::string resource_dedupe_key(const std::string& kind, const std::string& url) {

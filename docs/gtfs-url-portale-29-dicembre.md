@@ -68,3 +68,15 @@ Subito sotto la barra di ricerca linee (Numero o nome), sempre visibile e non na
 
 ## Risorse duplicate deduplicate (29/12/2026, screenshot Ovi)
 Lo stesso Asset CCISS NeTEx compariva due volte (link `checkedResource` e `resource`, ritrovati su più pagine del catalogo). Ora lo scan deduplica per identità: id Asset CCISS quando presente, altrimenti URL normalizzato (maiuscole/frammento/slash finale/parametri tracking-sessione rimossi, parametri veri come palina `?p=` conservati). Una riga per Asset, con etichetta operatore per gli Asset verificati (STAR 132349, Autoguidovie 686247, ATM 191301, AddaBus 2000147, NET 131272) e guardia anti-duplicato anche nella lista UI.
+
+## Audit operatori Lombardia (Ovi 2026-12-29 sera: manca ATB Bergamo e non solo)
+
+Dropdown zone fonti: da 9 a 15 voci Lombardia. Aggiunte **ATB Bergamo,
+Brescia Trasporti, TEB Tram Bergamo, STIE, FORTI, SAL** (registro operatori
+ora 22 con TEB, prima assente del tutto). Pannello Lombardia e pannelli zona
+con bottoni leggi-dentro: Brescia Trasporti NeTEx CCISS **Asset 132312**
+verificato; ATB/TEB/STIE/FORTI dentro **Dataset 5486** (50 operatori, senza
+Asset diretto verificato: si sceglie la risorsa operatore nell'elenco);
+PDF orari ufficiali ATB linee / Brescia Mobilità / TEB fermate-e-orari /
+STIE / FORTI orari / SAL nel rettangolo PDF. Air Pullman/Movibus/STAV/ATM
+restano zone GTFS Agenzia TPL già indicizzate. Nessun GTFS inventato.

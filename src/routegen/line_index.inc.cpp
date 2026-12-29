@@ -677,6 +677,9 @@ void look(const std::vector<FinderState::File>& files, const fs::path& cache, co
         "Lombardia STAR Mobility", "Lombardia AGI Autoguidovie", "Lombardia AddaBus", "Lombardia NET",
         "Lombardia Trenord", "Lombardia Arriva", "Lombardia ASF",
         "Lombardia APAM", "Lombardia Linee Lecco",
+        // Ovi 2026-12-29 audit: ATB Bergamo e non solo mancavano dal dropdown
+        "Lombardia ATB Bergamo", "Lombardia Brescia Trasporti", "Lombardia TEB Tram Bergamo",
+        "Lombardia STIE", "Lombardia FORTI", "Lombardia SAL",
     };
     const auto lombardia_source_zone = [&](const std::string& z) {
         return v.cc == "IT" && std::any_of(std::begin(kLombardiaSourceZones), std::end(kLombardiaSourceZones),

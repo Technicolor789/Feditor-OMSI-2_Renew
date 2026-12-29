@@ -646,6 +646,7 @@ const char* const kCcissAgiAssetUrl = "https://www.cciss.it/nap/mmtis/public/cat
 const char* const kCcissAtmAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/191301";
 const char* const kCcissAddaBusAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/2000147"; // Ovi, 2026-12-29
 const char* const kCcissNetAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/131272"; // NET Nord Est Trasporti, Ovi 2026-12-29
+const char* const kCcissBresciaAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/132312"; // Brescia Trasporti, verified 2026-12-29 (audit ATB: mancava anche lei)
 const char* const kAtmGtfsZipUrl = "https://dati.comune.milano.it/gtfs.zip";
 const char* const kAtmGtfsDatasetUrl = "https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs";
 const char* const kAmatGtfsUrl = "https://www.amat-mi.it/it/servizi/pubblicazione-orari-trasporto-pubblico-locale-formato-gtfs/";
@@ -907,7 +908,7 @@ void draw_more(bool& next) {
 void draw_lombardia_sources(bool& next) {
     auto& s = is();
     if (s.cc != "IT") return;
-    if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, NET, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
+    if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, NET, ATB Bergamo, Brescia, TEB, STIE, FORTI, SAL, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
     ImGui::PushTextWrapPos(0.f);
     ImGui::TextUnformatted("Questi operatori possono non comparire nella lista GTFS: Trenord ha GTFS ufficiale indicizzato qui; STAR/Autoguidovie/ATM/AddaBus/NET hanno NeTEx CCISS (Asset 132349/686247/191301/2000147/131272) e ATM anche GTFS Comune di Milano ds929/AMAT, letti dentro Feditor coi bottoni qui sotto; il catalogo GTFS Agenzia TPL si legge qui dentro ma i suoi file stanno su usbshare, KO il 29/12/2026, segnati [usbshare KO] con fallback NeTEx/GTFS ATM; Arriva/ASF hanno solo GTFS community BusOne. Nessun GTFS ufficiale diretto inventato.");
     ImGui::PopTextWrapPos();
@@ -918,6 +919,11 @@ void draw_lombardia_sources(bool& next) {
         {"ATM Milano CCISS NeTEx Asset 191301", kCcissAtmAssetUrl, true},
         {"AddaBus CCISS NeTEx Asset 2000147", kCcissAddaBusAssetUrl, true},
         {"NET Trasporti CCISS NeTEx Asset 131272", kCcissNetAssetUrl, true},
+        {"Brescia Trasporti CCISS NeTEx Asset 132312", kCcissBresciaAssetUrl, true},
+        {"ATB Bergamo nel CCISS Dataset 5486 (50 operatori, ATB dentro)", kCcissLombardiaUrl, true},
+        {"TEB Tram Bergamo nel CCISS Dataset 5486 (TEB dentro)", kCcissLombardiaUrl, true},
+        {"STIE nel CCISS Dataset 5486 (STIE dentro)", kCcissLombardiaUrl, true},
+        {"FORTI nel CCISS Dataset 5486 (Autoservizi Forti dentro)", kCcissLombardiaUrl, true},
         {"ATM Milano GTFS Comune ds929 (gtfs.zip)", kAtmGtfsZipUrl, true},
         {"ATM Milano GTFS dataset Comune ds929", kAtmGtfsDatasetUrl, true},
         {"ATM Milano GTFS AMAT", kAmatGtfsUrl, true},
@@ -935,6 +941,12 @@ void draw_lombardia_sources(bool& next) {
         {"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749", true},
         {"APAM PDF orari completi", "https://www.apam.it/it/orari-completi-linee", true, true},
         {"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/", true},
+        {"ATB Bergamo PDF orari linee", "https://www.atb.bergamo.it/trasporti-pubblici/linee", true, true},
+        {"Brescia Mobilita sito orari", "https://www.bresciamobilita.it/", true, true},
+        {"TEB Tram Bergamo fermate e orari", "https://www.teb.bergamo.it/it/il-mio-viaggio/fermate-e-orari", true, true},
+        {"STIE PDF orari linee", "https://stie.it/", true, true},
+        {"FORTI PDF orari", "https://www.autoserviziforti.com/index.php/it/servizi/autolinee/orari", true, true},
+        {"SAL Autoservizi orari", "https://www.sal-autoservizi.it/", true, true},
         {"Catalogo nazionale dati.gov.it GTFS", "https://www.dati.gov.it/node/192?tags=gtfs", true},
         {"CCISS NAP Lombardia NeTEx (Dataset 5486)", kCcissLombardiaUrl, true},
     };
@@ -963,7 +975,10 @@ bool lombardia_source_zone(const std::string& zone) {
             zone.find("ATM") != std::string::npos ||
             zone.find("AddaBus") != std::string::npos || zone.find("NET") != std::string::npos || zone.find("Trenord") != std::string::npos ||
             zone.find("Arriva") != std::string::npos || zone.find("ASF") != std::string::npos ||
-            zone.find("APAM") != std::string::npos || zone.find("Linee Lecco") != std::string::npos);
+            zone.find("APAM") != std::string::npos || zone.find("Linee Lecco") != std::string::npos ||
+            zone.find("ATB Bergamo") != std::string::npos || zone.find("Brescia Trasporti") != std::string::npos ||
+            zone.find("TEB") != std::string::npos || zone.find("STIE") != std::string::npos ||
+            zone.find("FORTI") != std::string::npos || zone.find("SAL") != std::string::npos);
 }
 void draw_lombardia_zone_panel(const std::string& zone) {
     if (!lombardia_source_zone(zone)) return;
@@ -990,7 +1005,18 @@ void draw_lombardia_zone_panel(const std::string& zone) {
                     {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"ASF", {{"ASF GTFS catalogo (BusOne community)", "https://mobilitydatabase.org/feeds/gtfs/mdb-3749", true}}},
         {"APAM", {{"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
-        {"Linee Lecco", {{"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/", true}}},
+        {"Linee Lecco", {{"Linee Lecco / Lecco Trasporti", "https://www.leccotrasporti.it/", true},
+                         {"CCISS NAP Lombardia NeTEx 5486 (Lecco Trasporti dentro)", kCcissLombardiaUrl, true}}},
+        {"ATB Bergamo", {{"ATB Bergamo nel CCISS Dataset 5486 (ATB dentro, scegli la sua risorsa)", kCcissLombardiaUrl, true}}},
+        {"Brescia Trasporti", {{"Brescia Trasporti CCISS NeTEx Asset 132312", kCcissBresciaAssetUrl, true},
+                               {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
+        {"TEB", {{"TEB Tram Bergamo nel CCISS Dataset 5486 (TEB dentro)", kCcissLombardiaUrl, true}}},
+        {"STIE", {{"STIE nel CCISS Dataset 5486 (STIE dentro)", kCcissLombardiaUrl, true},
+                  {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true}}},
+        {"FORTI", {{"FORTI nel CCISS Dataset 5486 (Autoservizi Forti dentro)", kCcissLombardiaUrl, true},
+                   {"Catalogo GTFS Agenzia TPL (usbshare KO, fallback dentro)", kAgenziaTplGtfsUrl, true}}},
+        {"SAL", {{"SAL Autoservizi orari", "https://www.sal-autoservizi.it/", true},
+                 {"CCISS NAP Lombardia NeTEx 5486 (Bergamo Trasporti dentro)", kCcissLombardiaUrl, true}}},
     };
     ImGui::PushTextWrapPos(0.f);
     ImGui::TextUnformatted((zone + ": fonti NeTEx/GTFS/catalogo verificate, lette dentro Feditor. Per i PDF orari usa il rettangolo PDF sotto la barra di ricerca linee (link o file dal computer). Nessun GTFS ufficiale diretto inventato; Trenord ha anche GTFS ufficiale indicizzato nella ricerca.").c_str());
