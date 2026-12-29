@@ -268,10 +268,11 @@ void draw_historical_create() {
             if (ImGui::SmallButton("Catalogo Mobility Database##regioni"))
                 open_url("https://mobilitydatabase.org/");
         } else {
-            ImGui::BeginChild("operatori_regione", ImVec2(0.f, 220.f), true);
+            ImGui::Text("%s: %d operatori caricati (scorri la lista per vederli tutti)", regions[s.region], reg_count);
+            ImGui::BeginChild("operatori_regione", ImVec2(0.f, 320.f), true, ImGuiWindowFlags_AlwaysVerticalScrollbar);
             for (int i = 0; i < reg_count; ++i) {
                 ImGui::PushID(i);
-                ImGui::BulletText("%s - %s", reg_ops[i].name, reg_ops[i].area);
+                ImGui::BulletText("%d/%d %s - %s", i + 1, reg_count, reg_ops[i].name, reg_ops[i].area);
                 if (reg_ops[i].site[0]) {
                     ImGui::SameLine();
                     if (ImGui::SmallButton("Sito ufficiale")) open_url(reg_ops[i].site);

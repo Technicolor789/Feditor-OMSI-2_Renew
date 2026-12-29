@@ -79,3 +79,18 @@ def test_arriva_bergamo_origami_swagger_not_used():
     assert "origami.aesys.com" not in SRC
     d = (ROOT / "docs/operatori-regioni-28-dicembre.md").read_text(encoding="utf-8")
     assert "getNextStopTransitsBERGAMO" in d and "NON usato" in d
+
+
+def test_lombardia_ui_shows_all_21_numbered_scrollable():
+    for must in ("STAR Mobility", "Autoguidovie AGI Milano", "Autoguidovie AGI Pavia",
+                 "AddaBus", "Trenord", "Arriva Bergamo", "Arriva Brescia",
+                 "Arriva Cremona", "ASF Autolinee", "APAM Mantova", "Linee Lecco",
+                 "ATM Milano", "Air Pullman", "Movibus", "NET Nord Est", "STAV",
+                 "STIE", "FORTI", "Bergamo Trasporti", "Brescia Trasporti",
+                 "SAL Autoservizi"):
+        assert must in SRC, must
+    assert "operatori caricati (scorri la lista" in SRC
+    assert "ImVec2(0.f, 320.f)" in SRC
+    assert "ImGuiWindowFlags_AlwaysVerticalScrollbar" in SRC
+    assert '"%d/%d %s - %s"' in SRC
+    assert len(opreg.operators_for_region("Lombardia")) == 21
