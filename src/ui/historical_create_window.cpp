@@ -19,6 +19,7 @@
 #include "routegen/osm_data.hpp"
 #include "omsi/logger.hpp"
 #include "omsi/tile_guard.hpp"
+#include "omsi/historical_year.hpp"
 #include <imgui.h>
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -194,6 +195,34 @@ bool export_lazzi_sidecar(std::string& where) {
     omsi::log::info("FEDITOR-RENEW historical sidecar exported: " + where);
     return true;
 }
+
+bool export_year_map_plan(const std::string& city, int year, std::string& where) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path file = fs::current_path(ec) /
+        ("feditor_mappa_" + lower(city.c_str()) + "_" + std::to_string(year) + ".json");
+    std::ofstream j(file, std::ios::binary);
+    if (!j) return false;
+    const std::string cl = lower(city.c_str());
+    const auto verdict = omsi::historical::verdict_for(cl, year, 2026);
+    j << "{\n  \"city\":\"" << city << "\",\"year\":" << year << ",\n"
+      << "  \"verdict\":\"" << omsi::historical::verdict_label(verdict) << "\",\n"
+      << "  \"operators_of_year\":\"" << omsi::historical::operators_for_year(cl, year) << "\",\n"
+      << "  \"rule\":\"green only printed period covering year; Wayback alone yellow; wrong/future year red, never relabelled\",\n"
+      << "  \"geometry\":\"OSM today labelled today unless dated snapshot proven\",\n"
+      << "  \"proven_routes\":[";
+    const auto routes = omsi::historical::proven_routes(cl, year);
+    for (std::size_t i = 0; i < routes.size(); ++i) {
+        if (i) j << ",";
+        j << "\n    {\"name\":\"" << routes[i].name << "\",\"operator\":\"" << routes[i].operator_name
+          << "\",\"printed_period\":\"" << routes[i].printed_period << "\",\"source\":\"" << routes[i].source << "\"}";
+    }
+    j << (routes.empty() ? "],\n" : "\n  ],\n")
+      << "  \"tile_guard\":{\"safe\":400,\"warn\":900,\"block\":1600,\"phase\":100}\n}\n";
+    where = file.string();
+    omsi::log::info("FEDITOR-RENEW year map plan exported: " + where);
+    return true;
+}
 } // namespace
 
 void open_historical_create() { hs().open = true; }
@@ -205,6 +234,14 @@ void open_historical_create_city(const std::string& city) {
     s.searched = false;
     s.status = "Macchina del tempo: solo orari d'epoca veri. Verde = periodo stampato nel PDF copre l'anno; Wayback da solo = giallo; GTFS moderno mai rietichettato.";
     s.open = true;
+}
+
+void open_historical_create_city_year(const std::string& city, int year) {
+    open_historical_create_city(city);
+    auto& s = hs();
+    s.year = year < 1900 ? 1900 : (year > 2100 ? 2100 : year);
+    s.searched = true; // percorsi e aziende subito secondo l'anno scelto
+    s.status = "Anno scelto: percorsi e aziende qui sotto sono di quell'anno. Verde solo periodo stampato nel PDF; giallo da provare; rosso nessun dato.";
 }
 
 void draw_historical_create() {
@@ -224,6 +261,47 @@ void draw_historical_create() {
         const std::string city = lower(s.city);
         const auto ops = operators_for(city);
         ImGui::Separator();
+        // Ovi 2026-12-30: percorsi e aziende secondo l'anno scelto +
+        // bottone crea mappa in base all'anno. Semaforo onesto.
+        {
+            const auto verdict = omsi::historical::verdict_for(city, s.year, 2026);
+            const auto routes = omsi::historical::proven_routes(city, s.year);
+            ImGui::SeparatorText("Percorsi e aziende dell'anno scelto");
+            ImGui::TextWrapped("Anno %d - aziende: %s", s.year,
+                               omsi::historical::operators_for_year(city, s.year).c_str());
+            if (verdict == omsi::historical::Verdict::Green) {
+                ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f),
+                    "VERDE: percorsi provati, periodo stampato copre il %d", s.year);
+                for (const auto& r : routes)
+                    ImGui::BulletText("%s (%s, %s)", r.name, r.operator_name, r.printed_period);
+            } else if (verdict == omsi::historical::Verdict::Yellow) {
+                ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.3f, 1.f),
+                    "GIALLO: nessun percorso provato per il %d - cerca PDF datati qui sotto, poi leggi il periodo stampato", s.year);
+                ImGui::TextWrapped("I percorsi di oggi NON diventano %d: entrano in mappa solo quelli con periodo stampato che copre l'anno.", s.year);
+            } else {
+                ImGui::TextColored(ImVec4(0.95f, 0.4f, 0.35f, 1.f),
+                    "ROSSO: nessun dato storico per il %d (anno futuro o era non documentata), mai rietichettare anni vicini", s.year);
+            }
+            const std::string create_label = "Crea mappa anno " + std::to_string(s.year) +
+                (verdict == omsi::historical::Verdict::Green ? " (percorsi provati)" : " (base: percorsi da provare)");
+            ImGui::BeginDisabled(verdict == omsi::historical::Verdict::Red);
+            if (ImGui::Button((create_label + "##crea_mappa_anno").c_str(), ImVec2(-1.f, 38.f))) {
+                std::string where;
+                const bool plan_ok = export_year_map_plan(s.city, s.year, where);
+                if (verdict == omsi::historical::Verdict::Green) {
+                    std::string sidecar;
+                    export_lazzi_sidecar(sidecar);
+                }
+                s.status = plan_ok
+                    ? ("Piano mappa anno " + std::to_string(s.year) + " esportato: " + where +
+                       ". Geometria OSM di oggi etichettata oggi; percorsi solo quelli provati sopra. Ora scegli/genera la linea nel wizard.")
+                    : "Export piano mappa fallito: cartella non scrivibile.";
+                s.open = false;
+                open_route_import();
+            }
+            ImGui::EndDisabled();
+            ImGui::TextWrapped("Anti-crash invariato: fasi da 100 tile, blocco sopra 1600 tile.");
+        }
         if (city == "viareggio" && s.year == 2005) {
             ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f), "VERDE: Lazzi 2005 provato da PDF");
             ImGui::BulletText("Casoli - Camaiore - Ospedale Versilia - Viareggio");
@@ -243,6 +321,7 @@ void draw_historical_create() {
         }
         ImGui::SeparatorText("Operatori di quell'anno / Wayback");
         for (const auto& op : ops) {
+            if (!omsi::historical::operator_fits_year(op.name, s.year)) continue; // aziende solo dell'anno scelto
             ImGui::BulletText("%s", op.name);
             for (const char* d : op.domains) {
                 ImGui::SameLine();
@@ -251,7 +330,7 @@ void draw_historical_create() {
             }
         }
         std::string queries;
-        for (const auto& op : ops) for (const char* d : op.domains)
+        for (const auto& op : ops) if (omsi::historical::operator_fits_year(op.name, s.year)) for (const char* d : op.domains)
             queries += "filetype:pdf " + std::string(s.city) + " site:" + d + "\norari " + s.city + " filetype:pdf site:" + d + "\n";
         queries += "libretto orari " + std::string(s.city) + " " + std::to_string(s.year) + " filetype:pdf\n";
         if (ImGui::Button("Copia query filetype:pdf", ImVec2(-1.f, 30.f))) {

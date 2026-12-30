@@ -1397,6 +1397,18 @@ void step_line() {
         if (ImGui::Button((label + "##timemachine").c_str(), ImVec2(-1.f, 34.f)))
             open_historical_create_city(preset.empty() ? std::string("Viareggio") : preset);
         tip("Solo dati storici veri: verde se il periodo stampato nel PDF copre l'anno, giallo Wayback da solo, GTFS moderno mai rietichettato. Fonti visibili nella finestra.");
+        // Ovi 2026-12-30: crea mappa in base all'anno scelto, con
+        // percorsi e aziende di quell'anno (semaforo onesto).
+        static int hist_year = 2005;
+        ImGui::SetNextItemWidth(140.f);
+        ImGui::InputInt("Anno mappa##hist_year", &hist_year);
+        if (hist_year < 1900) hist_year = 1900;
+        if (hist_year > 2100) hist_year = 2100;
+        ImGui::SameLine();
+        const std::string create_label = "Crea mappa anno " + std::to_string(hist_year) + "##crea_mappa_anno_wizard";
+        if (ImGui::Button(create_label.c_str(), ImVec2(-1.f, 34.f)))
+            open_historical_create_city_year(preset.empty() ? std::string("Viareggio") : preset, hist_year);
+        tip("Percorsi e aziende secondo l'anno scelto: verde solo periodo stampato nel PDF, giallo da provare, rosso nessun dato. Niente GTFS moderno rietichettato.");
     }
     if (s.cc == "IT") draw_lombardia_zone_panel(s.zone);
     const bool mine = v.own == own && (own || v.cc == s.cc); // (else it still answers for the country before)
