@@ -405,7 +405,11 @@ bool read_city_gml(const char* text, std::size_t size, std::vector<Footprint>& o
         if (const auto it = face_at.find(ring); it != face_at.end()) {
             v.clear(), numbers(where);
             Face& f = faces[static_cast<std::size_t>(it->second)];
-            if (v.size() / 2 == f.v.size() / 3) f.uv.assign(v.begin(), v.end()), f.image = image;
+            if (v.size() / 2 == f.v.size() / 3) {
+                f.uv.clear(), f.uv.reserve(v.size());
+                for (const double n : v) f.uv.push_back(static_cast<float>(n));
+                f.image = image;
+            }
         }
     for (auto& [which, mine] : dressed) {
         if (which >= out.size() || out[which].outer.empty()) continue;
