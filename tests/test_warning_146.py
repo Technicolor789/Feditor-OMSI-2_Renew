@@ -17,7 +17,7 @@ exp = read("src/proton/export.cpp")
 check("export: same locale rinominata winding_vote (C4458)", "double winding_vote = 0;" in exp and "double same = 0;" not in exp)
 check("export: membro same intatto", "std::map<std::uint64_t, std::pair<std::string, bool>> same;" in exp)
 art = read("src/routegen/art.cpp")
-check("art: x interno rinominato px (C4456)", "for (int px = 0; px < W; ++px)" in art and "p.at(px, y)" in art)
+check("art: loop packed pix_x, px esterno intatto (C4456)", "for (int pix_x = 0; pix_x < W; ++pix_x)" in art and "p.at(pix_x, y)" in art and "const double px = W / w" in art and "for (int px = 0;" not in art)
 city = read("src/routegen/city_models.cpp")
 check("city_models: uv double->float esplicito (C4244)", "f.uv.push_back(static_cast<float>(n))" in city and "f.uv.assign(v.begin(), v.end())" not in city)
 spl = read("src/spline/spline_geometry.cpp")
@@ -41,8 +41,11 @@ for pth, env in [("src/app/detail/modules/mod_tyre_sound.inc.cpp", "FEDITOR_TYRE
 ai = read("src/app/detail/modules/mod_ai_traffic.inc.cpp")
 check("ai_traffic: s_tilt dichiarata una volta sola (C4456)", ai.count("static const bool s_tilt =") == 1)
 suelo = read("src/app/detail/modules/mod_edit_test_suelo.inc.cpp")
-check("suelo: niente default return, fine switch raggiungibile (C4702)", "default: return;" not in suelo)
-all_t = hdr + exp + art + city + spl + ed + ph + news + skins + ai + suelo
+check("suelo: niente default return (C4702)", "default: return;" not in suelo)
+check("suelo: ultimo case break verso return dopo switch (C4702 vero)", "finish();\n            break;" in suelo and "return; // (the last phase breaks out above" in suelo and "return finish();" not in suelo.split("case 73:")[1])
+sco = read("src/sco/sco_loader.cpp")
+check("sco: j interno tag rinominato tag_j, j esterno intatto (C4456)", "for (std::size_t tag_j = i + 1; tag_j < lines.size(); ++tag_j)" in sco and "std::size_t j = i + 1;" in sco and sco.count("            std::size_t j = i + 1;\n") == 1)
+all_t = hdr + exp + art + city + spl + ed + ph + news + skins + ai + suelo + sco
 check("nessuna soppressione globale", "_SILENCE" not in all_t and "_CRT_SECURE_NO_WARNINGS" not in all_t and "#pragma warning" not in all_t)
 failed = [n for n, ok in checks if not ok]
 for n, ok in checks:

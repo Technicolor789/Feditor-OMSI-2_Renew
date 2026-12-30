@@ -1208,7 +1208,9 @@
             std::size_t own = 0; // (of the map itself)
             for (const auto& e : edit_spline_attachments) own += e.parent_spline_id > 0;
             if (own == 0) etg_say_all("along taken away", false);
-            return finish();
+            finish();
+            break;
         }
         }
+        return; // (the last phase breaks out above; an unknown phase falls out here too)
     };

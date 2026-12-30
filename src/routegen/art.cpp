@@ -1079,8 +1079,8 @@ bool write_road(const fs::path& dir, const RoadClass& c, const std::set<int>& ki
             };
             const float k = (std::clamp)(usual(t) / (std::max)(1.f, usual(p)), 0.7f, 1.45f);
             for (int y = 0; y < H; ++y)
-                for (int px = 0; px < W; ++px) {
-                    float* const q = p.at(px, y);
+                for (int pix_x = 0; pix_x < W; ++pix_x) {
+                    float* const q = p.at(pix_x, y);
                     const float l = (q[0] + q[1] + q[2]) / 3.f, g = l > 170 ? 1 + (k - 1) * (std::max)(0.f, (230 - l) / 60) : k; // (white stays white)
                     for (int i = 0; i < 3; ++i) q[i] = (std::clamp)(q[i] * g, 0.f, 255.f);
                 }
