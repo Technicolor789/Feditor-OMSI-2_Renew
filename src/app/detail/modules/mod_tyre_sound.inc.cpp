@@ -168,7 +168,7 @@
         const int n = static_cast<int>(b.wset.size());
         if (!scene || n == 0) return;
         if (static_cast<int>(tyre_on.size()) != n) tyre_on.assign(static_cast<std::size_t>(n), nullptr);
-        static const bool tell = std::getenv("FEDITOR_TYRE_LOG") != nullptr;
+        static const bool tell = omsi::safe_crt::env_cached("FEDITOR_TYRE_LOG") != nullptr;
         for (int k = 0; k < (std::min)(2, n); ++k) {
             const int i = tyre_next = (tyre_next + 1) % n;
             OoWheelState st{};

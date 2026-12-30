@@ -3424,7 +3424,7 @@
         // Test hook (FEDITOR_TEST_BOARD=<file>): the camera beside whoever gets into a parked car (the traffic writes where in
         // that file), a picture every 0.35 s: shots/board_<n>.bmp
         {
-            static const char* const s_board = std::getenv("FEDITOR_TEST_BOARD");
+            static const char* const s_board = omsi::safe_crt::env_cached("FEDITOR_TEST_BOARD");
             static double s_from = -1.0;
             static int s_n = 0;
             if (s_board) {

@@ -180,7 +180,7 @@ void Gen::add_skins(map::MapTileData& t, const std::vector<const Lot*>& v, V2d c
     if (!save_dds(sco_dir / "texture" / name, sheet.draw(images))) return;
     images.clear();
     o3d::WritableMesh m;
-    int part = 0;
+    int skin_part = 0;
     const auto fresh = [&] {
         m = {};
         o3d::Material mt{};
@@ -190,7 +190,7 @@ void Gen::add_skins(map::MapTileData& t, const std::vector<const Lot*>& v, V2d c
         m.materials.push_back(mt);
     };
     const auto finish = [&] {
-        const std::string s = part++ ? stem + "_" + std::to_string(part) : stem;
+        const std::string s = skin_part++ ? stem + "_" + std::to_string(skin_part) : stem;
         if (m.triangles.empty() || !write_house_sco(sco_dir, s, std::move(m), true)) return;
         {
             std::lock_guard<std::mutex> lk(abs_mu);

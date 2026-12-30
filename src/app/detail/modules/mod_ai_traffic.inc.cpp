@@ -3630,12 +3630,11 @@
             ai_boxes_snap.resize(8 * oo_traffic_boxes(ai_traffic, ai_boxes_snap.data(), 2048));
             // (the cars it meets, with their speed and weight, and the hits they got from it)
             oo_meet_traffic(omsi_bus->oo, ai_traffic, panel.imgui_state().col_bus_ai ? 1 : 0);
-            static const bool s_tilt = std::getenv("OMSI_TRACE_AI_TILT") != nullptr;
+            static const bool s_tilt = omsi::safe_crt::env_cached("OMSI_TRACE_AI_TILT") != nullptr;
             for (int i = 0, nc = s_tilt ? oo_traffic_car_count(ai_traffic) : 0; i < nc; ++i) {
                 std::array<float, 16> m{};
                 if (!oo_traffic_car_body(ai_traffic, i, m.data())) continue;
                 // (test: OMSI_TRACE_AI_TILT=1 names every car leaning more than 20 degrees)
-                static const bool s_tilt = omsi::safe_crt::env_cached("OMSI_TRACE_AI_TILT") != nullptr;
                 static int s_tilt_n = 0;
                 if (s_tilt && m[15] == 1.f && m[10] < 0.94f && ++s_tilt_n % 30 == 1)
                     log::info("AI_TILT up.z=" + std::to_string(m[10]) + " at (" + std::to_string(m[12]) + "," +

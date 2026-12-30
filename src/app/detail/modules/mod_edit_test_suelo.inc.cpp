@@ -1210,6 +1210,5 @@
             if (own == 0) etg_say_all("along taken away", false);
             return finish();
         }
-        default: return;
         }
     };

@@ -29,9 +29,21 @@ check("spline_creator: parametro st senza nome (C4100)", "load_file_hbitmap(Crea
 check("spline_creator: rx inutilizzata rimossa (C4189)", "const float rx =" not in ph and "const float ry =" in ph)
 news = read("src/ui/detail/news_window.inc.cpp")
 check("news: getenv -> safe_crt::env_set (C4996)", 'safe_crt::env_set("FEDITOR_TEST_SUPPORT")' in news and "std::getenv" not in news)
-all_t = hdr + exp + art + city + spl + ed + ph + news
-check("nessuna soppressione globale", "_SILENCE" not in all_t and "_CRT_SECURE_NO_WARNINGS" not in all_t and "#pragma warning" not in all_t)
 
+skins = read("src/routegen/route_map_gen_skins.inc.cpp")
+check("skins: part locale rinominata skin_part (C4458)", "int skin_part = 0;" in skins and "int part = 0;" not in skins and "skin_part++" in skins)
+for pth, env in [("src/app/detail/modules/mod_tyre_sound.inc.cpp", "FEDITOR_TYRE_LOG"),
+                 ("src/app/detail/modules/mod_ai_traffic.inc.cpp", "OMSI_TRACE_AI_TILT"),
+                 ("src/app/detail/modules/mod_parked_cars.inc.cpp", "OMSI_AI_TRAFFIC"),
+                 ("src/app/detail/map_editor_run_loop_04.inc.cpp", "FEDITOR_TEST_BOARD")]:
+    t = read(pth)
+    check(f"{pth}: getenv -> safe_crt::env_cached (C4996)", f'omsi::safe_crt::env_cached("{env}")' in t and "std::getenv" not in t)
+ai = read("src/app/detail/modules/mod_ai_traffic.inc.cpp")
+check("ai_traffic: s_tilt dichiarata una volta sola (C4456)", ai.count("static const bool s_tilt =") == 1)
+suelo = read("src/app/detail/modules/mod_edit_test_suelo.inc.cpp")
+check("suelo: niente default return, fine switch raggiungibile (C4702)", "default: return;" not in suelo)
+all_t = hdr + exp + art + city + spl + ed + ph + news + skins + ai + suelo
+check("nessuna soppressione globale", "_SILENCE" not in all_t and "_CRT_SECURE_NO_WARNINGS" not in all_t and "#pragma warning" not in all_t)
 failed = [n for n, ok in checks if not ok]
 for n, ok in checks:
     print(("OK  " if ok else "FAIL"), n)
