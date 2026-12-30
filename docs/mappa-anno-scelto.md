@@ -21,3 +21,10 @@
   documentata, bottone crea disabilitato. GTFS moderno mai
   rietichettato come anno storico.
 - Anti-crash invariato: fasi da 100 tile, blocco sopra 1600 tile.
+
+Esempio Viareggio 2007: aziende VaiBus (CLAP + Lazzi + C.LU.B.).
+CLAP è azienda a sé fino al 2004; dal 2005 confluisce in VaiBus.
+Lazzi è presente nel 2007 (firma gli orari 2005 provati, chiude
+2012). CTT Nord non esiste ancora (2012), Autolinee Toscane nemmeno
+(2021): non vengono mostrate per il 2007. Percorsi 2007: giallo
+finché un PDF con periodo stampato 2007 non li prova.

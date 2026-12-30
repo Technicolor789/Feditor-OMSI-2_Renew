@@ -78,7 +78,7 @@ std::string url_encode(const std::string& s) {
 }
 struct Op { const char* name; std::vector<const char*> domains; };
 std::vector<Op> operators_for(const std::string& city) {
-    if (city == "viareggio" || city == "lucca" || city == "camaiore" || city == "pietrasanta" || city == "forte dei marmi" || city == "seravezza" || city == "stazzema" || city == "massarosa" || city == "torre del lago") return {{"Lazzi", {"lazzi.it", "lazzibus.it"}}, {"CTT Nord/Vaibus", {"cttnord.it", "lucca.cttnord.it"}}, {"SITA/sitabus", {"sitabus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
+    if (city == "viareggio" || city == "lucca" || city == "camaiore" || city == "pietrasanta" || city == "forte dei marmi" || city == "seravezza" || city == "stazzema" || city == "massarosa" || city == "torre del lago") return {{"CLAP (1969-2004)", {}}, {"VaiBus (CLAP + Lazzi + C.LU.B.) / CTT Nord", {"cttnord.it", "lucca.cttnord.it"}}, {"Lazzi", {"lazzi.it", "lazzibus.it"}}, {"SITA/sitabus", {"sitabus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
     if (city == "firenze") return {{"ATAF", {"ataf.net"}}, {"Lazzi", {"lazzi.it"}}, {"SITA/sitabus", {"sitabus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
     if (city == "pisa") return {{"CTT Nord/CPT", {"cttnord.it", "pisa.cttnord.it"}}, {"Lazzi", {"lazzi.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
     if (city == "livorno") return {{"CTT Nord/ATL", {"cttnord.it", "livorno.cttnord.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
@@ -208,6 +208,7 @@ bool export_year_map_plan(const std::string& city, int year, std::string& where)
     j << "{\n  \"city\":\"" << city << "\",\"year\":" << year << ",\n"
       << "  \"verdict\":\"" << omsi::historical::verdict_label(verdict) << "\",\n"
       << "  \"operators_of_year\":\"" << omsi::historical::operators_for_year(cl, year) << "\",\n"
+      << "  \"era_note\":\"" << omsi::historical::era_note_for_year(cl, year) << "\",\n"
       << "  \"rule\":\"green only printed period covering year; Wayback alone yellow; wrong/future year red, never relabelled\",\n"
       << "  \"geometry\":\"OSM today labelled today unless dated snapshot proven\",\n"
       << "  \"proven_routes\":[";
@@ -269,6 +270,7 @@ void draw_historical_create() {
             ImGui::SeparatorText("Percorsi e aziende dell'anno scelto");
             ImGui::TextWrapped("Anno %d - aziende: %s", s.year,
                                omsi::historical::operators_for_year(city, s.year).c_str());
+            ImGui::TextWrapped("%s", omsi::historical::era_note_for_year(city, s.year).c_str());
             if (verdict == omsi::historical::Verdict::Green) {
                 ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f),
                     "VERDE: percorsi provati, periodo stampato copre il %d", s.year);

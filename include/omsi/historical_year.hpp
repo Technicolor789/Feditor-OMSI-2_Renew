@@ -80,12 +80,36 @@ inline std::string operators_for_year(const std::string& city_lower, int year) {
 inline bool operator_fits_year(const std::string& name, int year) {
     auto has = [&](const char* k) { return name.find(k) != std::string::npos; };
     if (has("Autolinee Toscane")) return year >= 2021;
+    if (has("VaiBus")) return year >= 2005 && year <= 2021;
     if (has("CTT Nord")) return year >= 2012 && year <= 2021;
-    if (has("VaiBus") || has("CLAP")) return year >= 1969 && year <= 2011;
+    if (has("CLAP")) return year >= 1969 && year <= 2004; // CLAP a se fino al 2004, poi confluita in VaiBus
     if (has("Lazzi")) return year >= 1919 && year <= 2012;
     // Other predecessors (ATAF/CAP/BluBus/Tiemme/SITA/PiuBus/CPT/ATL):
     // before the 2021 regional handover; exact years proven by the PDF.
     return year <= 2021;
+}
+
+
+// Plain-language era explanation with true years. Example Viareggio
+// 2007: CLAP alone until 2004, from 2005 merged into VaiBus with
+// Lazzi and C.LU.B.; Lazzi present (it signs the proven 2005 PDFs).
+inline std::string era_note_for_year(const std::string& city_lower, int year) {
+    if (is_versilia(city_lower)) {
+        if (year >= 1969 && year <= 2004)
+            return "CLAP azienda a se (1969-2004) con F.lli Lazzi (dal 1919) accanto. VaiBus non esiste ancora.";
+        if (year >= 2005 && year <= 2011)
+            return "CLAP fino al 2004 come azienda a se: dal 2005 confluita in VaiBus con Lazzi e C.LU.B. Lazzi presente in questi anni (firma gli orari 2005 provati). CTT Nord non esiste ancora (nasce 2012).";
+        if (year >= 2012 && year <= 2020)
+            return "CTT Nord/VaiBus dal 2012: CLAP e Lazzi confluiti, non piu aziende a se. Autolinee Toscane non ancora.";
+        if (year == 2021)
+            return "Transizione: CTT Nord/VaiBus fino al 31/10/2021, Autolinee Toscane dal 1/11/2021.";
+        if (year >= 2022)
+            return "Autolinee Toscane dal 1/11/2021: CLAP, Lazzi, VaiBus e CTT Nord sono storia, non aziende di oggi.";
+        return "Prima del 1969: Lazzi dal 1919, altre aziende Versilia da documentare con fonti datate.";
+    }
+    if (year >= 2022) return "Autolinee Toscane dal 1/11/2021.";
+    if (year == 2021) return "Transizione predecessori -> Autolinee Toscane (1/11/2021).";
+    return "Predecessori prima del 1/11/2021: anni esatti provati dal periodo stampato nel PDF, mai inventati.";
 }
 
 } // namespace omsi::historical
