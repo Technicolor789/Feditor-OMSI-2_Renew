@@ -2591,14 +2591,14 @@ Network build_network(const OsmData& d,
         for (const OWay* w : ways) {
             if (!drivable(w->tags) || side_way(w->tags) || tag(w->tags, "tunnel") == "yes") continue;
             for (std::size_t i = 0; i < w->nodes.size(); ++i) {
-                const auto at = route_node.find(w->nodes[i]);
-                if (at == route_node.end()) continue;
+                const auto route_it = route_node.find(w->nodes[i]); // not "at": C4456 shadowing
+                if (route_it == route_node.end()) continue;
                 for (const int s : {-1, 1}) {
                     const auto k = static_cast<std::ptrdiff_t>(i) + s;
                     if (k < 0 || k >= static_cast<std::ptrdiff_t>(w->nodes.size())) continue;
                     const auto o = w->nodes[static_cast<std::size_t>(k)];
                     if (net.seg_edge.count({w->nodes[i], o}) || dropped(w->nodes[i], o) || short_.count(w->nodes[i])) continue;
-                    if (++gone <= 12) which += " " + std::to_string(w->id) + "@" + std::to_string(at->second);
+                    if (++gone <= 12) which += " " + std::to_string(w->id) + "@" + std::to_string(route_it->second);
                 }
             }
         }
