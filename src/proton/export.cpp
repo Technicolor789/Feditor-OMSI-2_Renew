@@ -493,7 +493,7 @@ struct Out {
     std::pair<std::string, bool> picture(const std::string& file, bool alpha) {
         if (const auto it = pictures.find({file, alpha}); it != pictures.end()) return it->second;
         auto& r = pictures[{file, alpha}];
-        auto im = gfx::dx12::load_image_cpu_rgba(fs::u8path(file));
+        auto im = gfx::dx12::load_image_cpu_rgba(path_from_utf8(file));
         if (!im || !im->width) {
             ++no_picture;
             return r = {"gris.png", false};
@@ -519,7 +519,7 @@ struct Out {
         for (std::size_t i = 0; i < n * 4; ++i)
             if (clear || i % 4 != 3) id = (id ^ im->rgba[i]) * 1099511628211ull;
         if (const auto it = same.find(id); it != same.end()) return r = it->second;
-        std::string stem = clean_name(path_utf8(fs::u8path(file).stem())).substr(0, 30);
+        std::string stem = clean_name(path_utf8(path_from_utf8(file).stem())).substr(0, 30);
         std::replace(stem.begin(), stem.end(), ' ', '_');
         if (stem.empty()) stem = "t";
         std::string nm = stem;
@@ -912,17 +912,17 @@ struct Out {
                 }
                 // which way its faces turn: as they are in the file, or the other way round where its normals say so
                 // (files of either hand are about). One answer for the whole part.
-                double same = 0;
+                double winding_vote = 0;
                 for (const auto& t : p.t) {
                     const V3 &a = p.v[t[0]], &b = p.v[t[1]], &c = p.v[t[2]];
                     const V3 u{b.x - a.x, b.y - a.y, b.z - a.z}, w{c.x - a.x, c.y - a.y, c.z - a.z};
                     const V3 x{u.y * w.z - u.z * w.y, u.z * w.x - u.x * w.z, u.x * w.y - u.y * w.x};
                     const auto& n = p.n[t[0]];
-                    same += x.x * n.x + x.y * n.y + x.z * n.z > 0 ? 1 : -1;
+                    winding_vote += x.x * n.x + x.y * n.y + x.z * n.z > 0 ? 1 : -1;
                 }
                 const bool mirrored = o3d::o3d_draw_matrix_flips_winding(m); // (the axes swapped: its faces with them)
                 // openOMSI and the game see clockwise faces; swapping two axes turns that round
-                const bool turned = std::fabs(same) < 0.3 * static_cast<double>(p.t.size()) ? !mirrored : same < 0;
+                const bool turned = std::fabs(winding_vote) < 0.3 * static_cast<double>(p.t.size()) ? !mirrored : winding_vote < 0;
                 if (turned)
                     for (auto& t : p.t) std::swap(t[1], t[2]);
                 if (!p.t.empty()) r.parts.push_back(std::move(p));
@@ -1826,7 +1826,7 @@ fs::path find_mods_dir() {
         else if (l.starts_with("modsDir=")) dir = l.substr(8);
     }
     std::error_code ec;
-    if (custom && !dir.empty() && fs::is_directory(fs::u8path(dir), ec)) return fs::u8path(dir);
+    if (custom && !dir.empty() && fs::is_directory(path_from_utf8(dir), ec)) return path_from_utf8(dir);
     return known(FOLDERID_Documents) / "Proton Bus Mods";
 }
 

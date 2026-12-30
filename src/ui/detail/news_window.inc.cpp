@@ -608,7 +608,7 @@ inline void draw(const MapEditorImGuiArgs& args) {
     const bool pending = !g.shown && (s_test || (!s_automated && omsi::updater::news_pending()));
     if (pending || g.open || g.guide != Try::None) f.notice = true;
     // each time it is opened, once: that it is free, to tell others, and how to support it
-    static const bool s_support_test = std::getenv("FEDITOR_TEST_SUPPORT") != nullptr;
+    static const bool s_support_test = safe_crt::env_set("FEDITOR_TEST_SUPPORT");
     static bool s_support_open = false, s_support_shown = false;
     if (s_support_open) f.notice = true;
     if (f.driving && g.guide != Try::Lesson) return; // (it comes back afterwards)

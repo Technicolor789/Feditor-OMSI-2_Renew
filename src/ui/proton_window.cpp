@@ -128,7 +128,7 @@ fs::path kept_mods() {
     std::error_code ec;
     while (std::getline(in, l))
         if (l.starts_with("mods=") && l.size() > 5)
-            if (const auto p = fs::u8path(l.substr(5)); fs::is_directory(p, ec)) return p;
+            if (const auto p = path_from_utf8(l.substr(5)); fs::is_directory(p, ec)) return p;
     return {};
 }
 
@@ -302,7 +302,7 @@ void draw_mods(bool busy) {
         std::string p = s.path;
         while (!p.empty() && (p.back() == ' ' || p.back() == '"' || p.back() == '\r' || p.back() == '\n')) p.pop_back();
         p.erase(0, p.find_first_not_of(" \"") == std::string::npos ? p.size() : p.find_first_not_of(" \""));
-        if (!p.empty()) look_in(fs::u8path(p));
+        if (!p.empty()) look_in(path_from_utf8(p));
     }
     if (s.scan.valid()) ImGui::TextUnformatted(tr_lit("Buscando mapas…"));
     else if (s.bad) ImGui::TextColored(theme::rgb(theme::warning), "%s", tr_lit("Esa ruta no existe o no es una carpeta ni un .map.txt."));

@@ -124,7 +124,7 @@ struct In {
     void read() {
         stage(tr_lit("Leyendo el mapa..."), 0.03f);
         const Ini ini = read_ini(opt.map_txt);
-        const auto dir = fs::u8path(ini.get("map", "basedir")), md = fs::u8path(ini.get("map", "modelsdir")), tx = fs::u8path(ini.get("map", "textures", "textures"));
+        const auto dir = path_from_utf8(ini.get("map", "basedir")), md = path_from_utf8(ini.get("map", "modelsdir")), tx = path_from_utf8(ini.get("map", "textures", "textures"));
         if (dir.empty() || !inside(dir) || !inside(md) || !inside(tx)) throw std::runtime_error(tr_lit("Ese archivo no es un mapa de Proton (.map.txt)."));
         base = opt.map_txt.parent_path() / dir;
         models = base / "tiles" / md, pictures = base / tx;
@@ -394,8 +394,8 @@ struct In {
         if (const auto it = made.find({key, alpha}); it != made.end()) return it->second;
         auto& r = made[{key, alpha}];
         std::optional<gfx::dx12::CpuRgbaImage> im;
-        if (!m.texture.empty() && inside(fs::u8path(clean_path(m.texture)))) {
-            const auto n = fs::u8path(clean_path(m.texture)).filename();
+        if (!m.texture.empty() && inside(path_from_utf8(clean_path(m.texture)))) {
+            const auto n = path_from_utf8(clean_path(m.texture)).filename();
             for (const auto& f : {pictures / n, pictures / (n.stem().wstring() + L".png")}) {
                 std::error_code ec;
                 if (fs::is_regular_file(f, ec)) im = gfx::dx12::load_image_cpu_rgba(f);
@@ -429,7 +429,7 @@ struct In {
                 }
         }
         const bool clear = std::any_of(a.begin(), a.end(), [](std::uint8_t v) { return v < 250; });
-        std::string stem = clean_name(m.texture.empty() ? std::string("color_") + (colour + 1) : path_utf8(fs::u8path(clean_path(m.texture)).stem())).substr(0, 24);
+        std::string stem = clean_name(m.texture.empty() ? std::string("color_") + (colour + 1) : path_utf8(path_from_utf8(clean_path(m.texture)).stem())).substr(0, 24);
         std::replace(stem.begin(), stem.end(), ' ', '_');
         const std::string nm = "p" + std::to_string(made.size()) + "_" + stem + (clear ? ".tga" : ".dds");
         const fs::path f = sco_dir / "texture" / nm;
