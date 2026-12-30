@@ -2041,8 +2041,35 @@ std::string pdf_extract_text(const fs::path& file) {
         while (!chunk.empty() && (chunk.back() == '\n' || chunk.back() == '\r')) chunk.pop_back();
         std::string content = pdf_inflate(chunk);
         if (content.empty() && chunk.find("Tj") != std::string::npos) content = chunk; // uncompressed stream
-        // literal strings (...) shown by Tj / inside TJ arrays
+        // literal strings (...) and hex strings <...> shown by Tj / TJ.
+        // Renew fix (Ovi: PDF orari non caricati): many timetable PDFs write
+        // text as hex <30353A3535> or split digits in TJ arrays; literal-only
+        // extraction found no times at all. Hex is decoded (UTF-16BE with BOM,
+        // else single-byte), fragments joined without a space when they look
+        // like pieces of a time/number, so 05 . 55 stays readable.
         for (std::size_t i = 0; i < content.size(); ++i) {
+            if (content[i] == '<' && i + 1 < content.size() && content[i + 1] != '<') {
+                const std::size_t close = content.find('>', i);
+                if (close == std::string::npos || close - i > 8192) continue;
+                std::string hex;
+                for (std::size_t k = i + 1; k < close; ++k)
+                    if (std::isxdigit(static_cast<unsigned char>(content[k]))) hex += content[k];
+                if (hex.size() < 2) continue;
+                if (hex.size() % 2) hex += '0';
+                std::string bytes;
+                for (std::size_t k = 0; k + 1 < hex.size(); k += 2)
+                    bytes += static_cast<char>(std::stoi(hex.substr(k, 2), nullptr, 16));
+                std::string clean;
+                if (bytes.size() >= 2 && static_cast<unsigned char>(bytes[0]) == 0xFE &&
+                    static_cast<unsigned char>(bytes[1]) == 0xFF) {
+                    for (std::size_t k = 2; k + 1 < bytes.size(); k += 2)
+                        if (bytes[k] == 0) clean += bytes[k + 1];
+                } else clean = bytes;
+                if (!clean.empty()) { text += clean; text += ' '; }
+                i = close;
+                if (text.size() > (8ull << 20)) return text;
+                continue;
+            }
             if (content[i] != '(') continue;
             std::string lit;
             int depth = 1;
@@ -2077,13 +2104,13 @@ bool pdf_preview_fill(GtfsUrlPreview& out, const std::string& kind) {
     std::set<std::string> seen_times, seen_codes;
     for (std::size_t i = 0; i + 4 < text.size(); ++i) {
         if (std::isdigit(static_cast<unsigned char>(text[i])) && std::isdigit(static_cast<unsigned char>(text[i + 1])) &&
-            text[i + 2] == ':' && std::isdigit(static_cast<unsigned char>(text[i + 3])) &&
+            (text[i + 2] == ':' || text[i + 2] == '.') && std::isdigit(static_cast<unsigned char>(text[i + 3])) &&
             std::isdigit(static_cast<unsigned char>(text[i + 4]))) {
             const int hh = (text[i] - '0') * 10 + (text[i + 1] - '0');
             const int mm = (text[i + 3] - '0') * 10 + (text[i + 4] - '0');
             const bool bounded = (i == 0 || !std::isdigit(static_cast<unsigned char>(text[i - 1]))) &&
                                  (i + 5 >= text.size() || !std::isdigit(static_cast<unsigned char>(text[i + 5])));
-            const std::string t = text.substr(i, 5);
+            std::string t = text.substr(i, 5); t[2] = ':'; // Italian PDFs: 05.55 = 05:55
             if (bounded && hh <= 29 && mm <= 59 && seen_times.insert(t).second) times.push_back(t);
             i += 4;
         }
@@ -2094,7 +2121,8 @@ bool pdf_preview_fill(GtfsUrlPreview& out, const std::string& kind) {
         while (!w.empty() && std::ispunct(static_cast<unsigned char>(w.back()))) w.pop_back();
         const bool has_digit = std::any_of(w.begin(), w.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
         const bool has_alpha = std::any_of(w.begin(), w.end(), [](char c) { return std::isalpha(static_cast<unsigned char>(c)); });
-        if (w.size() >= 2 && w.size() <= 6 && has_digit && has_alpha && seen_codes.insert(w).second) codes.push_back(w);
+        // numeric-only line codes too (175, 176, 965): has_alpha excluded them
+        if (w.size() >= 2 && w.size() <= 6 && has_digit && (has_alpha || w.size() >= 3) && seen_codes.insert(w).second) codes.push_back(w);
         if (codes.size() >= 40) break;
     }
     out.routes = static_cast<int>(codes.size());

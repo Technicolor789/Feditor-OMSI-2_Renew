@@ -5,6 +5,7 @@
 #include "omsi/logger.hpp"
 #include "omsi/route_map_gen.hpp"
 #include "omsi/tile_guard.hpp"
+#include "omsi/sound/app_session_volume.hpp" // Renew: sound on/off button
 #include "routegen/osm_data.hpp"
 #include "routegen/route_preview.hpp"
 #include "ui/i18n.hpp"
@@ -1766,6 +1767,8 @@ void draw_bottom(float w) {
         s.guard_logged_tiles = s.tiles.size();
         omsi::log::info(omsi::tile_guard::checkpoint_line(work, 0) + " preview=ready " + guard.message_it);
     }
+    if (const int missing = rg::preview_job().missing_tiles(); missing > 0 && !job.busy())
+        b = "Mancano strade (" + std::to_string(missing) + " tile): mappa non generata incompleta, riprova «Volver a bajar las calles».", cb = theme::danger;
     if (b.empty() && s.pv && (s.tiles.size() > 150 || !guard.allowed_single_shot)) {
         b = guard.message_it;
         if (s.tiles.size() > omsi::tile_guard::kSafeTiles)
@@ -1793,8 +1796,9 @@ void draw_bottom(float w) {
         return close(false);
     }
     ImGui::SameLine();
-    if (const int missing = rg::preview_job().missing_tiles(); missing > 0 && !rg::preview_job().busy())
-        ImGui::TextWrapped("%s", tr_lit("Faltan calles: la mapa no se genera incompleta. Espera a que OpenStreetMap responda y pulsa «Volver a bajar las calles»; lo ya bajado queda en caché."));
+    // Renew fix: the missing-streets sentence used to be drawn between the
+    // two buttons, pushing Generar mapa off-screen. It goes in the short
+    // status line instead (drawn above, width-clamped by short_text).
     const bool can = preview_settled() && !rg::global_job().running() && guard.allowed_single_shot;
     ImGui::BeginDisabled(!can);
     ImGui::PushStyleColor(ImGuiCol_Button, theme::rgb(theme::accent, can ? 0.95f : 0.35f));
@@ -1837,6 +1841,13 @@ void draw_tools(float w) {
     if (button(tr_lit("Deshacer"), false, !s.undo.empty())) step_back(false);
     if (button(tr_lit("Rehacer"), false, !s.redo.empty())) step_back(true);
     if (button(tr_lit("Ver todo"), false, s.pv != nullptr)) fit();
+    // Renew (Ovi 2026-12-30): one clear button to silence Feditor, here where
+    // the map is created - mutes this app's Windows audio session only.
+    static bool s_sound_off = false;
+    if (button(s_sound_off ? "Suono: OFF (riaccendi)" : "Suono: ON (disattiva)", s_sound_off)) {
+        s_sound_off = !s_sound_off;
+        omsi::sound::set_app_session_mute(s_sound_off);
+    }
 }
 
 } // namespace
@@ -1894,11 +1905,11 @@ void draw_route_preview() {
     refresh();
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->Pos);
-    ImGui::SetNextWindowSize(vp->Size);
+    ImGui::SetNextWindowSize(vp->Size); // fixed: whole viewport, NoMove/NoResize below
     if (s.focus) ImGui::SetNextWindowFocus(), s.focus = false;
     ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::rgb(theme::crust, 1.f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.f, 10.f));
-    const ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
+    const ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
     if (ImGui::Begin("##feditor_route_preview", nullptr, fl)) {
         const ImGuiIO& io = ImGui::GetIO();
         if (!io.WantTextInput && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) {
@@ -1912,9 +1923,9 @@ void draw_route_preview() {
         }
         const ImVec2 all = ImGui::GetContentRegionAvail();
         const float gap = 10.f, foot = (std::max)(ImGui::GetFrameHeight() * 1.3f, ImGui::GetTextLineHeightWithSpacing() * 2.f) + 6.f;
-        const float left = (std::clamp)(ImGui::GetFontSize() * 21.f, 320.f, all.x * 0.32f);
+        const float left = (std::clamp)(ImGui::GetFontSize() * 21.f, 200.f, all.x * 0.32f); // Renew: fixed inside screen, min 320 overflowed small windows
         const bool side = s.pv && (s.tile_on || !s.sel.empty());
-        const float right = side ? (std::clamp)(ImGui::GetFontSize() * 18.f, 280.f, all.x * 0.27f) : 0.f;
+        const float right = side ? (std::clamp)(ImGui::GetFontSize() * 18.f, 180.f, all.x * 0.27f) : 0.f;
         const float high = all.y - foot - gap;
         ImGui::BeginChild("##left", ImVec2(left, high));
         if (ImFont* tf = ui_font_title()) ImGui::PushFont(tf);
@@ -1925,7 +1936,7 @@ void draw_route_preview() {
         draw_left();
         ImGui::EndChild();
         ImGui::SameLine(0.f, gap);
-        const float mid = all.x - left - gap - (side ? right + gap : 0.f);
+        const float mid = (std::max)(120.f, all.x - left - gap - (side ? right + gap : 0.f)); // never negative/off-screen
         ImGui::BeginChild("##mid", ImVec2(mid, high), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         draw_tools(mid);
         draw_canvas(ImGui::GetContentRegionAvail());

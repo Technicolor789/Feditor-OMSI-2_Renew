@@ -1692,6 +1692,12 @@ Network build_network(const OsmData& d,
                 if (i) have.insert(pair_of(r.n[i - 1], r.n[i]));
             }
         std::int64_t made = 0;
+        // Renew anti-crash (Ovi 2026-12-30): adjacent streets are wanted, but the
+        // walk that begins them had no total cap - a dense city could add runs
+        // for ever (further queue alone allowed 200k). Hard caps, route streets
+        // themselves never cut: only the extra adjacent pieces stop being added.
+        constexpr std::size_t kMaxAdjacentRuns = 6000, kMaxAdjacentSegs = 30000;
+        std::size_t adjacent_segs = 0;
         std::vector<Run> more;
         std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> begun; // from this node towards that one, cut on the way: once is enough (-> which of `more`)
         // Whole blocks: to the next crossing the city has, on through the ways the street is cut into, so that no side street
@@ -1718,6 +1724,7 @@ Network build_network(const OsmData& d,
         };
         const auto walk = [&](const OWay* w, std::size_t i, int step, double far_, double cut, bool outer) {
             Reached out;
+            if (more.size() >= kMaxAdjacentRuns || adjacent_segs >= kMaxAdjacentSegs) return out; // anti-crash cap
             std::vector<Run> path;
             Run r{w, {w->nodes[i]}, {}, false};
             std::vector<int> way_step;
@@ -1807,7 +1814,9 @@ Network build_network(const OsmData& d,
                     if (outer) net.outer[edit_seg(c.n[k - 1], c.n[k])] = {c.p[k - 1], c.p[k]};
                 }
                 if (way_step[q] < 0) std::reverse(c.n.begin(), c.n.end()), std::reverse(c.p.begin(), c.p.end());
+                adjacent_segs += c.n.size() > 0 ? c.n.size() - 1 : 0;
                 more.push_back(std::move(c));
+                if (more.size() >= kMaxAdjacentRuns || adjacent_segs >= kMaxAdjacentSegs) break;
             }
             return out;
         };
@@ -1856,7 +1865,7 @@ Network build_network(const OsmData& d,
             if (const auto e = walk(w, i, step, far_, cut, true); e.n && e.l < cut) further.push_back({e.n, cut - e.l});
         };
         const auto begin_rest = [&] {
-            for (std::size_t n = 0; !further.empty() && n < 200000; ++n) {
+            for (std::size_t n = 0; !further.empty() && n < 20000; ++n) // anti-crash: was 200000 {
                 const auto [id, room] = further.front();
                 further.pop_front();
                 const double cut = (std::max)(room, 25.0);

@@ -244,6 +244,24 @@ void draw_historical_create() {
             ImGui::SetClipboardText(queries.c_str());
             s.status = "Query copiate: incollale nel motore di ricerca.";
         }
+        // Toscana stagioni reali (fonti ufficiali at-bus.it, verificate
+        // 2026-12-30): Autolinee Toscane pubblica libretti invernale/scolastico
+        // ed estivo, con corse scolastiche (S01) / vacanziere (V01) e festivo.
+        // Autunno e primavera NON sono libretti separati: autunno = invernale/
+        // scolastico da meta settembre, primavera = invernale fino a fine
+        // scuola, poi estivo. Mai inventare una stagione che non esiste.
+        // Predecessori (prima del 1/11/2021): CTT Nord (Lucca/Pisa/Livorno/
+        // Massa-Carrara, con Vaibus/CLAP, CPT, ATL), ATAF Firenze, CAP Prato,
+        // BluBus/COPIT Pistoia, Etruria Mobilita/Tiemme Arezzo-Siena-Grosseto,
+        // Lazzi e SITA/sitabus extraurbano. Semaforo: verde solo periodo
+        // stampato nel libretto che copre anno+stagione chiesti; snapshot
+        // Wayback da solo giallo; stagione/anno sbagliati rosso.
+        ImGui::SeparatorText("Toscana: stagioni e predecessori");
+        ImGui::TextWrapped("Moderno Autolinee Toscane: invernale/scolastico (da meta settembre), estivo, vacanziero/non scolastico (V01), scolastico (S01), festivo. Autunno/primavera non sono libretti a se: rientrano in invernale/scolastico. Controlla sempre periodo di validita stampato nel libretto PDF.");
+        ImGui::TextWrapped("Vecchi orari: CTT Nord e predecessori (Vaibus, CPT, ATL, ATAF, CAP, BluBus/COPIT, Etruria/Tiemme, Lazzi, SITA) solo via Wayback/PDF datati: verde se periodo stampato copre l'anno, giallo snapshot, rosso anno sbagliato mai rietichettato.");
+        if (ImGui::SmallButton("AT orari ufficiali (at-bus.it)")) open_url("https://www.at-bus.it/it/linee-e-orari");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("AT servizi scolastici")) open_url("https://www.at-bus.it/it/serviziscolastici");
         ImGui::SeparatorText("GTFS via internet (aggiornato)");
         ImGui::TextWrapped("GTFS ufficiale di oggi = dati di oggi, mai rietichettato come anno storico. Verde solo se il periodo nel feed copre l'anno; per anni passati serve versione archiviata con periodo provato. Download/cache/validazione: tools/gtfs_sources.py");
         if (ImGui::SmallButton("Feed Autolinee Toscane (CC-BY-4.0)"))
