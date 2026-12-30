@@ -3361,6 +3361,35 @@ bool Gen::run() {
         if (moved) (void)map::save_global_entrypoints(map_dir / "global.cfg", eps);
     }
     write_timetable();
+    if (opt.historical_year > 0) {
+        // Historical data travels WITH the generated map: proven epoch
+        // routes/times (printed PDF period) as sidecar JSON + stops
+        // CSV in the map folder and TTData, next to the OMSI
+        // timetable files. Geometry stays OSM today, labelled today.
+        std::error_code hec;
+        fs::create_directories(map_dir / "TTData", hec);
+        const std::string base = "feditor_historical_" + std::to_string(opt.historical_year);
+        bool ok = true;
+        if (!opt.historical_timetable_json.empty()) {
+            ok = static_cast<bool>(std::ofstream(map_dir / (base + ".json"), std::ios::binary | std::ios::trunc)
+                                       << opt.historical_timetable_json) && ok;
+            ok = static_cast<bool>(std::ofstream(map_dir / "TTData" / (base + ".json"), std::ios::binary | std::ios::trunc)
+                                       << opt.historical_timetable_json) && ok;
+        }
+        if (!opt.historical_stops_csv.empty()) {
+            ok = static_cast<bool>(std::ofstream(map_dir / (base + "_stops.csv"), std::ios::binary | std::ios::trunc)
+                                       << opt.historical_stops_csv) && ok;
+            ok = static_cast<bool>(std::ofstream(map_dir / "TTData" / (base + "_stops.csv"), std::ios::binary | std::ios::trunc)
+                                       << opt.historical_stops_csv) && ok;
+        }
+        job.note(ok ? ("Mappa storica " + std::to_string(opt.historical_year) + " " + opt.historical_city +
+                       ": aziende " + opt.historical_operators +
+                       "; orari epoca provati (periodo stampato PDF) in " + base + ".json/csv nella cartella mappa e TTData. Geometria OSM di oggi.")
+                    : "Mappa storica: sidecar orari epoca NON scritto (cartella non scrivibile).");
+        log::info("FEDITOR-RENEW historical map year=" + std::to_string(opt.historical_year) +
+                  " city=" + opt.historical_city + " operators=" + opt.historical_operators +
+                  " sidecar=" + (ok ? "written" : "FAILED"));
+    }
     if (bad_crossings) {
 
         char b[160];

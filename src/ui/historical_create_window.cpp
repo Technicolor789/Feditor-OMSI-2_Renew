@@ -196,6 +196,61 @@ bool export_lazzi_sidecar(std::string& where) {
     return true;
 }
 
+
+std::string hist_json_escape(const std::string& in) {
+    std::string o;
+    for (const unsigned char c : in) {
+        if (c == '"' || c == '\\') { o += '\\'; o += static_cast<char>(c); }
+        else if (c == '\n') o += "\\n";
+        else if (c < 0x20) { char b[8]; std::snprintf(b, sizeof(b), "\\u%04x", c); o += b; }
+        else o += static_cast<char>(c);
+    }
+    return o;
+}
+// Proven epoch timetable sidecar built from the data (printed PDF
+// period, stops in printed order, example times, source links).
+// This is what travels into the generated map folder/TTData.
+void historical_sidecar_strings(const std::string& city, int year, std::string& json, std::string& csv) {
+    const std::string cl = lower(city.c_str());
+    const auto routes = omsi::historical::proven_routes(cl, year);
+    json = "{\n  \"city\":\"" + hist_json_escape(city) + "\",\"year\":" + std::to_string(year) +
+           ",\"operators\":\"" + hist_json_escape(omsi::historical::operators_for_year(cl, year)) +
+           "\",\"era_note\":\"" + hist_json_escape(omsi::historical::era_note_for_year(cl, year)) +
+           "\",\"verdict\":\"green\",\"rule\":\"green only printed period covering year; Wayback alone yellow; wrong year red, never relabelled\"" +
+           ",\"geometry\":\"OSM today labelled today; timetable facts epoch\",\"lines\":[";
+    csv = "line,operator,printed_period,stop_order,stop,example_times,source\n";
+    for (std::size_t i = 0; i < routes.size(); ++i) {
+        const auto& r = routes[i];
+        if (i) json += ",";
+        json += "\n    {\"name\":\"" + hist_json_escape(r.name) + "\",\"operator\":\"" +
+                hist_json_escape(r.operator_name) + "\",\"printed_period\":\"" +
+                hist_json_escape(r.printed_period) + "\",\"source\":\"" + hist_json_escape(r.source) +
+                "\",\"example_times\":\"" + hist_json_escape(r.example_times) + "\",\"stops\":[";
+        for (std::size_t k = 0; k < r.stops.size(); ++k) {
+            if (k) json += ",";
+            json += "\"" + hist_json_escape(r.stops[k]) + "\"";
+            csv += "\"" + std::string(r.name) + "\",\"" + r.operator_name + "\",\"" + r.printed_period +
+                   "\"," + std::to_string(k + 1) + ",\"" + r.stops[k] + "\",\"" + r.example_times +
+                   "\",\"" + r.source + "\"\n";
+        }
+        json += "]}";
+    }
+    json += routes.empty() ? "]}\n" : "\n  ]}\n";
+}
+bool city_centre(const std::string& cl, double& lat, double& lon) {
+    struct C { const char* name; double lat, lon; };
+    static const C cs[] = {{"viareggio", 43.8670, 10.2450}, {"lucca", 43.8430, 10.5050},
+                           {"camaiore", 43.9430, 10.3020}, {"pietrasanta", 43.9600, 10.2330},
+                           {"forte dei marmi", 43.9590, 10.1770}, {"torre del lago", 43.8330, 10.2800},
+                           {"firenze", 43.7700, 11.2500}, {"pisa", 43.7200, 10.4000},
+                           {"livorno", 43.5500, 10.3100}, {"prato", 43.8800, 11.1000},
+                           {"pistoia", 43.9300, 10.9200}, {"siena", 43.3200, 11.3300},
+                           {"arezzo", 43.4600, 11.8800}, {"grosseto", 42.7600, 11.1100},
+                           {"massa", 44.0400, 10.1400}, {"carrara", 44.0800, 10.1000}};
+    for (const C& c : cs) if (cl == c.name) { lat = c.lat; lon = c.lon; return true; }
+    return false;
+}
+
 bool export_year_map_plan(const std::string& city, int year, std::string& where) {
     namespace fs = std::filesystem;
     std::error_code ec;
@@ -294,12 +349,27 @@ void draw_historical_create() {
                     std::string sidecar;
                     export_lazzi_sidecar(sidecar);
                 }
-                s.status = plan_ok
-                    ? ("Piano mappa anno " + std::to_string(s.year) + " esportato: " + where +
-                       ". Geometria OSM di oggi etichettata oggi; percorsi solo quelli provati sopra. Ora scegli/genera la linea nel wizard.")
-                    : "Export piano mappa fallito: cartella non scrivibile.";
-                s.open = false;
-                open_route_import();
+                double lat = 0, lon = 0;
+                if (verdict == omsi::historical::Verdict::Green && city_centre(city, lat, lon)) {
+                    // Generate WITH the historical data: epoch operators,
+                    // proven routes/times sidecar into map folder/TTData,
+                    // modern nearby lines/times off in the generator.
+                    std::string json, csv;
+                    historical_sidecar_strings(s.city, s.year, json, csv);
+                    s.status = "Mappa storica " + std::to_string(s.year) + ": " +
+                               omsi::historical::operators_for_year(city, s.year) +
+                               ", percorsi provati da PDF epoca. Genera dal wizard (nome gia pronto).";
+                    s.open = false;
+                    open_historical_map(s.city, s.year, lat, lon, 900,
+                                        omsi::historical::operators_for_year(city, s.year), json, csv);
+                } else {
+                    s.status = plan_ok
+                        ? ("Piano mappa anno " + std::to_string(s.year) + " esportato: " + where +
+                           ". Giallo: nessun percorso provato, la mappa storica si genera solo con PDF epoca periodo stampato che copre l'anno.")
+                        : "Export piano mappa fallito: cartella non scrivibile.";
+                    s.open = false;
+                    open_route_import();
+                }
             }
             ImGui::EndDisabled();
             ImGui::TextWrapped("Anti-crash invariato: fasi da 100 tile, blocco sopra 1600 tile.");

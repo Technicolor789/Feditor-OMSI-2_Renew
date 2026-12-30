@@ -1700,6 +1700,7 @@ void draw_window() {
             go.folder = go.friendly = s.folder;
             go.lines = s.chosen;
             go.max_tiles = s.whole ? 0 : s.tiles;
+            if (go.historical_year > 0) { go.nearby_lines = false; go.real_times = false; go.gtfs_more.clear(); }
             if (go.last_hour <= go.first_hour) go.last_hour = go.first_hour + 1;
             return go;
         };
@@ -1721,6 +1722,42 @@ void draw_window() {
 } // namespace
 
 bool route_bus_combo(const char* id, std::string& bus) { return bus_combo(id, bus); }
+
+void open_historical_map(const std::string& city, int year, double lat, double lon, int around,
+                         const std::string& operators, const std::string& timetable_json,
+                         const std::string& stops_csv) {
+    // Generate the map WITH the historical data: streets/buildings of
+    // the city area (OSM today, labelled today), epoch operators and
+    // proven timetable sidecar written into the map folder/TTData by
+    // the generator. Modern nearby lines and GTFS real times are OFF:
+    // today's lines never dress as that year.
+    rg::keep_answers_in(omsi_root_for_merge() / ".feditor" / "osm" / "busquedas");
+    auto& s = is();
+    s.cc = "IT";
+    s.hist_year = year;
+    s.zone = city + ", Tuscany";
+    rg::LineVariant v;
+    v.name = city + " " + std::to_string(year) + " (" + operators + ")";
+    v.ref = std::to_string(year);
+    v.op = operators;
+    v.place = city + ", Toscana";
+    v.lat = lat, v.lon = lon, v.around = around;
+    v.cc = "IT";
+    s.chosen = {v};
+    s.opt.nearby_lines = false; // no modern AI lines in a historical map
+    s.opt.real_times = false;   // no modern GTFS departures
+    s.opt.only_route = false;
+    s.opt.corridor_m = static_cast<float>(around);
+    s.opt.historical_year = year;
+    s.opt.historical_city = city;
+    s.opt.historical_operators = operators;
+    s.opt.historical_timetable_json = timetable_json;
+    s.opt.historical_stops_csv = stops_csv;
+    const std::string folder = free_folder(city + " " + std::to_string(year));
+    std::snprintf(s.folder, sizeof(s.folder), "%s", folder.c_str());
+    s.step = 3; // map name/service step: Generar / Ver recorrido from here
+    s.open = s.focus = true;
+}
 
 void open_place_preview(const std::string& folder, const std::string& friendly, double lat, double lon, int around) {
     rg::keep_answers_in(omsi_root_for_merge() / ".feditor" / "osm" / "busquedas");

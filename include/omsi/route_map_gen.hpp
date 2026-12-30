@@ -83,6 +83,13 @@ struct Options {
     std::filesystem::path cache_dir;     // downloads ("" = <OMSI>\.feditor\osm)
     ObjectList objects;                  // the user's own list of objects, in place of the usual ones (object_lists.hpp)
     RouteEdits edits;                    // what was changed in the preview
+    // Historical map (Renew): year/city/operators of the epoch and the
+    // proven timetable sidecar (JSON + stops CSV) written into the
+    // generated map folder/TTData. 0 = modern map. Modern nearby
+    // lines/times must be off: epoch routes only, never relabelled.
+    int historical_year = 0;
+    std::string historical_city, historical_operators;
+    std::string historical_timetable_json, historical_stops_csv;
 };
 
 struct Snapshot {

@@ -114,6 +114,13 @@ struct GtfsUrlPreview {
     std::string pdf_kind, pdf_text;
     std::vector<std::string> pdf_codes, pdf_times;
     bool pdf_imported = false;
+    // Printed-period facts (pdf_timetable.hpp): green only when the
+    // period printed in the PDF covers the chosen year; no period =
+    // yellow (proves nothing), wrong period = red, never relabelled.
+    std::string pdf_operator, pdf_printed_period;
+    int pdf_period_from_year = 0, pdf_period_to_year = 0;
+    bool pdf_period_anomaly = false;
+    std::vector<std::string> pdf_rows; // timetable rows: stop text + times
 };
 // Blocking (call it on a worker thread). progress receives bytes downloaded so far.
 [[nodiscard]] GtfsUrlPreview preview_gtfs_url(const std::string& url, const std::filesystem::path& cache,

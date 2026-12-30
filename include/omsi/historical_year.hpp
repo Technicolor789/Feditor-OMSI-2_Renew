@@ -22,6 +22,8 @@ struct Route {
     const char* operator_name;
     const char* printed_period;
     const char* source;
+    std::vector<const char*> stops; // printed order, from the epoch PDF
+    const char* example_times;      // printed example departures
 };
 
 inline bool is_versilia(const std::string& city_lower) {
@@ -36,12 +38,22 @@ inline bool is_versilia(const std::string& city_lower) {
 inline std::vector<Route> proven_routes(const std::string& city_lower, int year) {
     if (city_lower == "viareggio" && year == 2005)
         return {
-            {"Casoli - Camaiore - Ospedale Versilia - Viareggio", "Lazzi",
+            {"Casoli - Camaiore - Ospedale Versilia - Viareggio", "Lazzi (VaiBus)",
              "14/11/2005 al 30/6/2005 (anomalia come stampata)",
-             "https://web.archive.org/web/20060506074329/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Casoli%209%202005.pdf"},
-            {"Viareggio - Ospedale Versilia - Camaiore - Santa Lucia - La Culla", "Lazzi",
+             "https://web.archive.org/web/20060506074329/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Casoli%209%202005.pdf",
+             {"Tre Scolli", "Casoli", "Casone", "Metato", "Lombrici", "Vado", "Camaiore", "Ponte di Sasso",
+              "Bivio Capezzano", "Capezzano FS", "Ospedale Versilia (some trips)", "Lido di Camaiore",
+              "Viareggio Marco Polo", "Viareggio p.za Mazzini", "Viareggio p.za D'Azeglio",
+              "Viareggio Darsena/Staz. FS (some trips)"},
+             "Camaiore 06:14/06:50/07:05 -> Viareggio D'Azeglio 06:55/07:21/07:36"},
+            {"Viareggio - Ospedale Versilia - Camaiore - Santa Lucia - La Culla", "Lazzi (VaiBus)",
              "01/09/2005-30/06/2006",
-             "https://web.archive.org/web/20060506074226/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Ospedale%20La%20Culla%209%202005.pdf"}};
+             "https://web.archive.org/web/20060506074226/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Ospedale%20La%20Culla%209%202005.pdf",
+             {"Viareggio Darsena", "Viareggio p.za D'Azeglio", "Viareggio p.za Mazzini", "Viareggio Marco Polo",
+              "Lido di Camaiore", "Ospedale Versilia (some trips)", "Secco Chiesa", "Camaiore (some trips)",
+              "Bivio Capezzano", "Capezzano Chiesa", "Capezzano Dogana", "Rotaio", "Oliveto S.Andrea",
+              "Monteggiori", "Santa Lucia", "La Culla"},
+             "Viareggio Darsena 07:52 -> La Culla 08:49; D'Azeglio 12:55->13:55, 18:00->19:00"}};
     return {};
 }
 
@@ -58,7 +70,19 @@ inline const char* verdict_label(Verdict v) {
 
 // Operators of the chosen year (era label). Never shows Autolinee
 // Toscane before 2021 or CTT Nord after it.
+inline bool is_toscana(const std::string& city_lower) {
+    return is_versilia(city_lower) || city_lower == "firenze" || city_lower == "pisa" ||
+           city_lower == "livorno" || city_lower == "prato" || city_lower == "pistoia" ||
+           city_lower == "siena" || city_lower == "arezzo" || city_lower == "grosseto" ||
+           city_lower == "empoli" || city_lower == "massa" || city_lower == "carrara";
+}
+
 inline std::string operators_for_year(const std::string& city_lower, int year) {
+    // Toscana 2005 (Ovi): epoch operators only, never Autolinee
+    // Toscane/CTT Nord. Versilia: VaiBus with CLAP merged in + Lazzi
+    // signing the timetables; other basins their predecessors.
+    if (year == 2005 && is_versilia(city_lower))
+        return "VaiBus (CLAP confluita + Lazzi + C.LU.B.) - Lazzi firma gli orari";
     if (is_versilia(city_lower)) return omsi::versilia::era_for_year(year);
     if (year == 2021) return "Transizione predecessori -> Autolinee Toscane (1/11/2021)";
     if (year >= 2022) return "Autolinee Toscane";

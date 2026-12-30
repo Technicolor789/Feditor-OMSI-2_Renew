@@ -1,4 +1,5 @@
 #include "routegen/osm_data.hpp"
+#include "omsi/pdf_timetable.hpp"
 #include "omsi/safe_crt.hpp"
 #include "routegen/local_region.hpp"
 #include "routegen/netex_import.hpp"
@@ -2018,8 +2019,24 @@ std::string pdf_unescape(const std::string& in) {
     for (std::size_t i = 0; i < in.size(); ++i) {
         if (in[i] == '\\' && i + 1 < in.size()) {
             const char c = in[++i];
-            out += c == 'n' ? '\n' : c == 'r' ? ' ' : c == 't' ? ' ' : c;
+            if (c >= '0' && c <= '7') { // octal escape \\340 = a-grave in WinAnsi PDFs
+                int v = c - '0';
+                for (int k = 0; k < 2 && i + 1 < in.size() && in[i + 1] >= '0' && in[i + 1] <= '7'; ++k)
+                    v = v * 8 + (in[++i] - '0');
+                out += static_cast<char>(v);
+            } else out += c == 'n' ? '\n' : c == 'r' ? ' ' : c == 't' ? ' ' : c;
         } else out += in[i];
+    }
+    return out;
+}
+// WinAnsi bytes >= 0xA0 are Latin-1 letters (a-grave, e-acute...):
+// re-encode as UTF-8 so stop names and validity words stay readable.
+std::string pdf_winansi_utf8(const std::string& in) {
+    std::string out;
+    for (const unsigned char c : in) {
+        if (c < 0x80) out += static_cast<char>(c);
+        else if (c >= 0xA0) { out += static_cast<char>(0xC0 | (c >> 6)); out += static_cast<char>(0x80 | (c & 0x3F)); }
+        else out += ' ';
     }
     return out;
 }
@@ -2029,7 +2046,7 @@ std::string pdf_extract_text(const fs::path& file) {
     std::string text;
     std::size_t pos = 0;
     while (true) {
-        const std::size_t begin = raw.find("stream", pos);
+        std::size_t begin = raw.find("\nstream", pos); if (begin != std::string::npos) ++begin;
         if (begin == std::string::npos) break;
         std::size_t start = begin + 6;
         if (start < raw.size() && raw[start] == '\r') ++start;
@@ -2064,12 +2081,20 @@ std::string pdf_extract_text(const fs::path& file) {
                     static_cast<unsigned char>(bytes[1]) == 0xFF) {
                     for (std::size_t k = 2; k + 1 < bytes.size(); k += 2)
                         if (bytes[k] == 0) clean += bytes[k + 1];
+                } else if (bytes.size() >= 4 && bytes.size() % 2 == 0 &&
+                           std::count_if(bytes.begin(), bytes.end(), [](char b) { return b == 0; }) >=
+                               static_cast<long>(bytes.size() / 2 - 1)) {
+                    for (std::size_t k = 0; k + 1 < bytes.size(); k += 2)
+                        if (bytes[k] == 0) clean += bytes[k + 1];
                 } else clean = bytes;
-                if (!clean.empty()) { text += clean; text += ' '; }
+                if (!clean.empty()) { text += pdf_winansi_utf8(clean); text += ' '; }
                 i = close;
                 if (text.size() > (8ull << 20)) return text;
                 continue;
             }
+            if ((content[i] == 'T' && i + 1 < content.size() &&
+                 (content[i + 1] == 'd' || content[i + 1] == 'D' || content[i + 1] == '*')) ||
+                content[i] == '\'') { text += '\n'; ++i; continue; }
             if (content[i] != '(') continue;
             std::string lit;
             int depth = 1;
@@ -2081,7 +2106,7 @@ std::string pdf_extract_text(const fs::path& file) {
             }
             --i;
             const std::string clean = pdf_unescape(lit);
-            if (!clean.empty()) { text += clean; text += ' '; }
+            if (!clean.empty()) { text += pdf_winansi_utf8(clean); text += ' '; }
             if (text.size() > (8ull << 20)) return text;
         }
         text += '\n';
@@ -2127,7 +2152,27 @@ bool pdf_preview_fill(GtfsUrlPreview& out, const std::string& kind) {
     }
     out.routes = static_cast<int>(codes.size());
     out.trips = static_cast<int>(times.size());
-    out.period = kind == "pdf_fermata" ? "PDF orari singola fermata" : "PDF orari completi";
+    // Printed period + operator + timetable rows (historic or modern
+    // PDF alike): the period printed in the PDF decides which years
+    // it proves. Filename/snapshot date alone proves nothing.
+    const auto facts = omsi::pdf_tt::parse(text);
+    out.pdf_operator = facts.operator_name;
+    if (!facts.operator_name.empty()) out.agency = facts.operator_name;
+    out.pdf_printed_period = facts.period.found ? facts.period.raw : "";
+    out.pdf_period_from_year = facts.period.found ? facts.period.from.y : 0;
+    out.pdf_period_to_year = facts.period.found ? facts.period.to.y : 0;
+    out.pdf_period_anomaly = facts.period.anomaly;
+    out.pdf_rows.clear();
+    for (const auto& r : facts.rows) {
+        std::string row = r.text;
+        for (const auto& t : r.times) row += (row.empty() ? "" : " ") + t;
+        out.pdf_rows.push_back(row);
+    }
+    out.period = facts.period.found
+        ? ("Periodo stampato nel PDF: " + facts.period.raw +
+           (facts.period.anomaly ? " (anomalia come stampata)" : ""))
+        : (kind == "pdf_fermata" ? "PDF orari singola fermata (periodo stampato non trovato: giallo, non prova un anno)"
+                                 : "PDF orari completi (periodo stampato non trovato: giallo, non prova un anno)");
     // sample lines: text fragments around the first times, for the preview
     std::istringstream lines(text);
     for (std::string line; std::getline(lines, line) && out.sample_routes.size() < 12;) {
@@ -2145,7 +2190,9 @@ bool pdf_preview_fill(GtfsUrlPreview& out, const std::string& kind) {
     out.notes = text.empty()
         ? "PDF scaricato in cache, ma testo non estraibile (forse scansione/immagine): sidecar vuoto, nessuna linea inventata."
         : "Testo PDF estratto dentro Feditor: " + std::to_string(codes.size()) + " codici linea, " +
-              std::to_string(times.size()) + " orari HH:MM trovati. Premi Importa per salvare il sidecar .txt/.json in cache (un PDF non diventa GTFS da solo).";
+              std::to_string(times.size()) + " orari HH:MM, " + std::to_string(out.pdf_rows.size()) +
+              " righe orari. " + out.period +
+              ". Premi Importa per salvare il sidecar .txt/.json in cache (un PDF non diventa GTFS da solo).";
     return true;
 }
 
@@ -2166,7 +2213,14 @@ bool write_pdf_sidecar(GtfsUrlPreview& out, std::string& err) {
     fs::path txt = out.file; txt += ".txt";
     fs::path json = out.file; json += ".json";
     const std::string body = "Fonte: " + out.source_url + "\nTipo: " + out.period + "\n\n" + out.pdf_text;
-    std::string js = "{\"source_url\":\"" + json_escape(out.source_url) + "\",\"kind\":\"" + json_escape(out.pdf_kind) + "\",\"line_codes\":[";
+    std::string js = "{\"source_url\":\"" + json_escape(out.source_url) + "\",\"kind\":\"" + json_escape(out.pdf_kind) +
+        "\",\"operator\":\"" + json_escape(out.pdf_operator) + "\",\"printed_period\":\"" +
+        json_escape(out.pdf_printed_period) + "\",\"period_from_year\":" + std::to_string(out.pdf_period_from_year) +
+        ",\"period_to_year\":" + std::to_string(out.pdf_period_to_year) +
+        ",\"period_anomaly\":" + (out.pdf_period_anomaly ? "true" : "false") +
+        ",\"rule\":\"green only printed period covering chosen year; no period yellow; wrong period red, never relabelled\",\"rows\":[";
+    for (std::size_t i = 0; i < out.pdf_rows.size(); ++i) js += (i ? "," : "") + std::string("\"") + json_escape(out.pdf_rows[i]) + "\"";
+    js += "],\"line_codes\":[";
     for (std::size_t i = 0; i < out.pdf_codes.size(); ++i) js += (i ? "," : "") + std::string("\"") + json_escape(out.pdf_codes[i]) + "\"";
     js += "],\"times\":[";
     for (std::size_t i = 0; i < out.pdf_times.size() && i < 500; ++i) js += (i ? "," : "") + std::string("\"") + json_escape(out.pdf_times[i]) + "\"";

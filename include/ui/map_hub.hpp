@@ -35,6 +35,12 @@ void open_historical_create();
 void open_historical_create_city(const std::string& city); // preset from line wizard zone
 void open_historical_create_city_year(const std::string& city, int year); // preset city+year, routes/operators of that year
 void draw_historical_create();
+// Historical map generation (route_import_window.cpp): proven epoch
+// routes/timetable sidecar into the generated map; modern nearby
+// lines and GTFS times off. lat/lon = city centre, around = metres.
+void open_historical_map(const std::string& city, int year, double lat, double lon, int around,
+                         const std::string& operators, const std::string& timetable_json,
+                         const std::string& stops_csv);
 // The depot file (.hof) of a map, and into the buses with it (hof_window.cpp)
 void open_hof_window();
 void draw_hof_window();
