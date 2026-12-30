@@ -1,0 +1,50 @@
+name: Build Feditor Windows exe
+
+# Manual only: Actions tab -> "Build Feditor Windows exe" -> Run workflow.
+# Produces an artifact zip (exe + DLLs + assets), NOT a GitHub release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Checkout (with openOMSI submodule)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Rust (openOMSI vehicle simulation)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: vcpkg packages (glfw3 + imgui)
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install glfw3:x64-windows "imgui[glfw-binding,dx12-binding,win32-binding]:x64-windows"
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed" }
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build Release exe (build.bat)
+        shell: cmd
+        run: build.bat
+
+      - name: Python tools frozen (build_tools.ps1)
+        shell: pwsh
+        run: |
+          py -3 -m pip install --upgrade pyinstaller pygame moderngl Pillow
+          .\build_tools.ps1
+
+      - name: Package zip (package_release.ps1)
+        shell: pwsh
+        run: .\package_release.ps1
+
+      - name: Upload exe zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Feditor-windows-exe
+          path: dist/Feditor-*.zip
+          if-no-files-found: error
