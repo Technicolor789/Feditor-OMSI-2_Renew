@@ -9,7 +9,10 @@ Domanda di Ovi: un provider alternativo che aiuti, senza chiave e senza martella
 |---|---|---|---|
 | Overpass principale (FOSSGIS) | `https://overpass-api.de/api/interpreter` | Istanza pubblica OSM wiki, fair use: <10.000 query/giorno e <1 GB/giorno non disturba; niente uso regolare pesante | Primo mirror |
 | Private.coffee (ex kumi.systems) | `https://overpass.private.coffee/api/interpreter` | Istanza pubblica OSM wiki: "feel free to use in any project", nessun rate limit pubblicato, avvisare per uso su larga scala | Secondo mirror |
-| VK Maps | `https://maps.mail.ru/osm/tools/overpass/api/interpreter` | Istanza pubblica OSM wiki: "feel free to use our services in any project", nessun limite dichiarato | Terzo mirror |
+| Britain and Ireland (atownsend) | `https://overpass.atownsend.org.uk/api/interpreter` | Istanza regionale pubblica OSM wiki, solo Gran Bretagna/Irlanda, IPv6 only, policy sul sito; alias h24 deduplicato | Solo se ogni bbox della query è in copertura |
+| MapRVA Virginia | `https://overpass.maprva.org/api/interpreter` | Istanza regionale pubblica OSM wiki, solo Virginia | Solo se ogni bbox della query è in copertura |
+| Ethiopia OpenPlaceGuide | `https://ethiopia.overpass.openplaceguide.org/api/interpreter` | Istanza regionale pubblica OSM wiki, solo Etiopia, risorse condivise | Solo se ogni bbox della query è in copertura |
+| VK Maps | `https://maps.mail.ru/osm/tools/overpass/api/interpreter` | Termini pubblici "feel free", ma wiki OSM la segna temporaneamente sospesa (verifica 30/12/2026) | Registrata ma disabilitata finché la wiki non la riattiva |
 | Geofabrik extract | `https://download.geofabrik.de/index-v1.json` + `.osm.pbf` regionale | Download pubblico gratuito, dati ODbL 1.0: attribuzione OpenStreetMap, database derivati stessa licenza. Italia Nord-Ovest ~571 MB, Italia ~2,1 GB (29/12/2026) | Riserva su disco: scaricato una volta solo se l'utente preme il bottone, poi anteprima e generazione leggono da lì |
 | OSM API 0.6 (editing) | `https://api.openstreetmap.org/api/0.6/map.json?bbox=...` | Solo fallback piccolo: policy "not for read-only purposes", max 0,25 gradi², max 2 thread download, User-Agent identificativo | Ultima risorsa per singola box, con cache |
 
@@ -62,3 +65,27 @@ Ora: Geofabrik per ogni batch anteprima, retry gentile 2 giri per tutti
 (riposi/backoff in overpass()), cache vecchia tenuta, bottone italiano
 "Riprova strade mancanti (con calma)" / "Usa respaldo Geofabrik ora" e
 stato in italiano che distingue linee/orari presenti da strade mancanti.
+
+## Aggiornamento 30 dicembre 2026 — altri provider (wiki List of OSM-based services)
+
+Fonti usate: wiki OSM "Overpass API" (istanze pubbliche globali/regionali e policy)
+e "List of OSM-based services" fornita da Ovi. Da quella lista, MapLark e
+overpass.ch richiedono chiave/pagamento e la maggior parte degli altri servizi sono
+mappe/routing/geocoding, non strade grezze: non aggiunti. BBBike è in lista e offre
+estratti e un Overpass Berlino/Brandeburgo fair-use, ma il suo robots.txt chiede ai
+programmi automatici di non scaricare i `.pbf` e l'endpoint API Berlino non è
+pubblicato in modo verificabile: niente download automatico BBBike, solo uso manuale
+dal sito se Ovi vuole. Estratti OSM France e Movisda sono provider pubblici ODbL
+noti, ma senza policy di download scritta verificata e senza integrazione dedicata
+non vengono interrogati in automatico; la riserva su disco resta Geofabrik
+(scaricata una volta col bottone, ODbL, attribuzione OpenStreetMap).
+
+Ora il registro provider in `osm_data.cpp` ha nome, URL, attivo/sospeso,
+globale/regionale e copertura. Query senza bbox: solo globali attivi. Query con
+bbox: regionali solo se ogni bbox sta dentro la loro copertura, mai a indovinare.
+Alias deduplicati (kumi=Private.coffee, h24=atownsend). Regole gentili invariate:
+max 2 richieste insieme, riposi per provider rispettati e salvati su disco,
+backoff con jitter, cache atomica/vecchia, Geofabrik su disco prima dei server in
+anteprima. Prova puntuale 30/12/2026 con query minuscola: principale e atownsend
+ed Etiopia hanno risposto 200; Private.coffee 504 e VK/MapRVA timeout in quel
+momento — è esattamente per questo che esistono riposo e fallback, non martellamento.

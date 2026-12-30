@@ -14,6 +14,7 @@
 #include "ui/i18n.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <climits>
@@ -365,12 +366,65 @@ void keep_answers_in(const std::filesystem::path& dir) {
 }
 
 namespace {
-// Public Overpass instances listed on the OSM wiki, no key, fair use (docs/provider-osm-fallback.md).
-// overpass.kumi.systems is the old name of overpass.private.coffee: listing both would ask the
-// same provider twice, so only the current name stays.
-constexpr int kServers = 3;
-constexpr const char* kHosts[kServers] = {"https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
-                                          "https://maps.mail.ru/osm/tools/overpass/api/interpreter"};
+// Public Overpass instances listed on the OSM wiki (Overpass API + List of OSM-based
+// services, checked 2026-12-30), no key, fair use (docs/provider-osm-fallback.md).
+// Dedupe: overpass.kumi.systems is the old name of overpass.private.coffee and
+// h24.atownsend.org.uk is the old name of overpass.atownsend.org.uk: listing an alias
+// would ask the same provider twice, so only current names stay. VK Maps is listed by
+// the wiki as temporarily suspended, so it stays registered but disabled until the
+// wiki unsuspends it. Regional instances are asked only when every bbox in the query
+// lies inside their coverage; a query without a bbox goes to global instances only.
+struct OverpassProvider {
+    const char* name;
+    const char* url;
+    bool enabled;
+    bool global;
+    double south, west, north, east; // (regional coverage, ignored when global)
+};
+constexpr int kServers = 6;
+constexpr OverpassProvider kProviders[kServers] = {
+    {"Overpass principale", "https://overpass-api.de/api/interpreter", true, true, -90, -180, 90, 180},
+    {"Private.coffee", "https://overpass.private.coffee/api/interpreter", true, true, -90, -180, 90, 180},
+    {"Britain and Ireland (atownsend)", "https://overpass.atownsend.org.uk/api/interpreter", true, false, 49.0, -11.0, 61.0, 2.0},
+    {"MapRVA Virginia", "https://overpass.maprva.org/api/interpreter", true, false, 36.5, -83.7, 39.5, -75.2},
+    {"Ethiopia OpenPlaceGuide", "https://ethiopia.overpass.openplaceguide.org/api/interpreter", true, false, 3.0, 33.0, 15.0, 43.0},
+    {"VK Maps (sospeso)", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", false, true, -90, -180, 90, 180},
+};
+constexpr const char* kHosts[kServers] = {kProviders[0].url, kProviders[1].url, kProviders[2].url,
+                                          kProviders[3].url, kProviders[4].url, kProviders[5].url};
+// Which providers may answer this query: enabled globals always; a regional one only
+// if the query carries bboxes and every bbox fits its coverage (never guess coverage).
+std::vector<bool> eligible_providers(const std::string& query) {
+    std::vector<std::array<double, 4>> boxes;
+    for (std::size_t i = 0; i < query.size(); ++i) {
+        if (query[i] != '(' && query.compare(i, 6, "[bbox:") != 0) continue;
+        const char* begin = query.c_str() + i + (query[i] == '(' ? 1 : 6);
+        char* end = nullptr;
+        std::array<double, 4> b{};
+        bool ok = true;
+        for (int k = 0; k < 4; ++k) {
+            b[k] = std::strtod(begin, &end);
+            if (end == begin) { ok = false; break; }
+            begin = end;
+            while (*begin == ' ') ++begin;
+            if (k < 3) {
+                if (*begin != ',') { ok = false; break; }
+                ++begin;
+            }
+        }
+        if (ok && b[0] >= -90 && b[2] <= 90 && b[1] >= -180 && b[3] <= 180 && b[0] < b[2] && b[1] < b[3]) boxes.push_back(b);
+    }
+    std::vector<bool> yes(kServers, false);
+    for (int i = 0; i < kServers; ++i) {
+        if (!kProviders[i].enabled) continue;
+        if (kProviders[i].global) { yes[i] = true; continue; }
+        if (boxes.empty()) continue;
+        yes[i] = true;
+        for (const auto& b : boxes)
+            if (b[0] < kProviders[i].south || b[1] < kProviders[i].west || b[2] > kProviders[i].north || b[3] > kProviders[i].east) yes[i] = false;
+    }
+    return yes;
+}
 std::mutex g_servers_mu;
 // Until when each server asked to be left alone (time_t): nobody asks it anything before, whatever window or thread it is.
 // Also on disk, beside the answers: it holds after Feditor is closed, and for another one running.
@@ -423,18 +477,24 @@ long long rest_asked(int retry_after, const std::string& t) {
     return (std::clamp)(s, 0LL, kLongest);
 }
 // When the first of them may be asked again; 0: one may be asked now.
-long long first_free() { // (g_servers_mu held)
+long long first_free(const std::vector<bool>* eligible = nullptr) { // (g_servers_mu held)
     read_rests();
-    const long long now = std::time(nullptr), first = *std::min_element(std::begin(g_until), std::end(g_until));
-    return first > now ? first : 0;
+    const long long now = std::time(nullptr);
+    long long first = 0;
+    for (int i = 0; i < kServers; ++i) {
+        if (!kProviders[i].enabled || (eligible && !(*eligible)[i])) continue;
+        if (g_until[i] <= now) return 0; // (one eligible provider may be asked now)
+        if (!first || g_until[i] < first) first = g_until[i];
+    }
+    return first;
 }
 } // namespace
 
-std::string servers_rest() {
+std::string servers_rest_for(const std::vector<bool>& eligible) {
     long long first = 0;
     {
         std::lock_guard<std::mutex> lk(g_servers_mu);
-        first = first_free();
+        first = first_free(&eligible);
     }
     if (!first) return {};
     const std::time_t at = static_cast<std::time_t>(first) + 59; // (shown in whole minutes: never early)
@@ -445,6 +505,7 @@ std::string servers_rest() {
     std::snprintf(b, sizeof(b), tr_lit("Los servidores de OpenStreetMap pidieron esperar hasta las %s"), hour);
     return b;
 }
+std::string servers_rest() { return servers_rest_for(std::vector<bool>(kServers, true)); }
 
 namespace {
 // At most two Overpass requests in flight in the whole program, whatever window/thread asks:
@@ -554,13 +615,16 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
     const std::string body = "data=" + url_escape(query);
     int wait = 4000; // (grows x2 per round, capped, with jitter: mirrors recover, hammering does not help)
     if (no_servers()) return err = tr_lit("Los servidores de OpenStreetMap no responden"), std::string();
+    const std::vector<bool> eligible = eligible_providers(query);
+    int eligible_count = 0;
+    for (bool y : eligible) eligible_count += y ? 1 : 0;
     for (int round = 0; round < rounds; ++round) {
-        if (const auto rest = servers_rest(); !rest.empty()) { // (all of them asked for time: nobody is asked)
+        if (const auto rest = servers_rest_for(eligible); !rest.empty()) { // (all eligible asked for time: nobody is asked)
             err = rest;
             return {};
         }
         bool tried[kServers]{};
-        for (int k = 0; k < kServers; ++k) {
+        for (int k = 0; k < eligible_count; ++k) {
             if (job && job->cancelled()) return {};
             int h = -1;
             for (;;) { // (a resting server is left alone for real: wait for the first rest to end, do not ask anyway)
@@ -571,7 +635,7 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
                     const long long now = std::time(nullptr);
                     double best = 1e18, earliest = 1e18;
                     for (int i = 0; i < kServers; ++i) {
-                        if (tried[i] || g_until[i] > now) continue;
+                        if (!eligible[i] || tried[i] || g_until[i] > now) continue;
                         const double rest = std::chrono::duration<double>(s_rest[i] - clk::now()).count();
                         if (rest > 0) { earliest = (std::min)(earliest, rest); continue; }
                         const double cost = s_busy[i] * 4.0 + (i == s_good ? 0 : 1) + ((i - s_good + kServers) % kServers) * 0.1;
@@ -619,7 +683,7 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
             }
             err = std::string(tr_lit("Los servidores de OpenStreetMap no responden")) + " (" +
                   (resp.status ? std::to_string(resp.status) : resp.error) + ")";
-            log::info(std::string("overpass ") + kHosts[h] + " -> " + std::to_string(resp.status) + " " + resp.error + " " + why_not(t) +
+            log::info(std::string("overpass ") + kProviders[h].name + " " + kHosts[h] + " -> " + std::to_string(resp.status) + " " + resp.error + " " + why_not(t) +
                       " | FEDITOR-RENEW: server lento/occupato, lo lascio riposare e provo un altro mirror");
         }
         if (round + 1 < rounds) {
@@ -630,7 +694,7 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
         }
         wait = (std::min)(wait * 2, 60000);
     }
-    if (const auto rest = servers_rest(); !rest.empty()) err = rest;
+    if (const auto rest = servers_rest_for(eligible); !rest.empty()) err = rest;
     return {};
 }
 
