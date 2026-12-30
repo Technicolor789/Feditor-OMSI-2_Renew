@@ -14,6 +14,18 @@ struct HttpResponse {
     std::string error;
     // From Content-Length or Content-Range total (bytes A-B/TOTAL). 0 if unknown.
     std::uint64_t content_length = 0;
+    // Body bytes actually received in this response (for a resumed file
+    // download: only the new piece, not the piece already on disk).
+    std::uint64_t bytes_received = 0;
+    // Content-Range start (bytes A-B/TOTAL), when the server sent one.
+    std::uint64_t range_start = 0;
+    bool has_range = false;
+    // Response headers a resumable download needs to prove the .part on disk
+    // still belongs to the same file version (CCISS NeTEx, Ovi 2026-12-30:
+    // browser 11.6 MB complete, Feditor promoted a 2.1 MB truncation).
+    std::string content_encoding;
+    std::string etag;
+    std::string last_modified;
     // Seconds the server asks to be left alone (Retry-After, a number or a date). 0 if it does not say.
     int retry_after = 0;
 };

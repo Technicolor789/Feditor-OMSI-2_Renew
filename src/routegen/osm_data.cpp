@@ -1901,7 +1901,10 @@ bool download_limited(const std::string& url, const fs::path& file, std::uint64_
     }
     fs::path part = file;
     part += ".part";
-    fs::remove(part, ec);
+    // The .part (and http_get_file's .part.part + .meta beside it) is the
+    // resume piece of an interrupted download: never delete it here, or a
+    // NeTEx cut at 2.1 of 11.6 MB (Autoguidovie CCISS, Ovi 2026-12-30)
+    // restarts from zero every time and can be promoted half-way.
     bool too_big = false;
     const auto r = http::http_get_file(widen(url), part, [&](std::uint64_t got, std::uint64_t) {
         if (progress) *progress = got;
@@ -1910,15 +1913,38 @@ bool download_limited(const std::string& url, const fs::path& file, std::uint64_
     });
     if (too_big) {
         fs::remove(part, ec);
+        fs::path nested = part;
+        nested += ".part";
+        fs::remove(nested, ec);
+        nested += ".meta";
+        fs::remove(nested, ec);
         if (have_cache) return true; // stale cache beats nothing
         err = "File troppo grande (limite " + std::to_string(most >> 20) + " MB): non scaricato.";
         return false;
     }
     if (r.status != 200 || !r.error.empty() || !fs::exists(part, ec) || fs::file_size(part, ec) == 0 ||
         fs::file_size(part, ec) > most) {
-        fs::remove(part, ec);
+        // .part kept for resume, cache file untouched: an incomplete
+        // download is never promoted over a good (or absent) cache copy.
         if (have_cache) return true;
-        err = "Download non riuscito dal portale" + (r.error.empty() ? " (HTTP " + std::to_string(r.status) + ")." : ": " + r.error);
+        const auto mb = [](std::uint64_t n) {
+            char b[32];
+            std::snprintf(b, sizeof(b), "%.1f", static_cast<double>(n) / (1024.0 * 1024.0));
+            return std::string(b);
+        };
+        fs::path nested = part;
+        nested += ".part";
+        const std::uint64_t held = fs::exists(nested, ec) ? fs::file_size(nested, ec) : 0;
+        err = "Download interrotto o troncato dal portale";
+        if (r.content_length > 0)
+            err += ": ricevuti " + mb(held) + " MB su " + mb(r.content_length) + " MB";
+        else if (held > 0)
+            err += ": ricevuti " + mb(held) + " MB, poi la connessione si e' chiusa";
+        err += " (HTTP " + std::to_string(r.status) +
+               (r.error.empty() ? std::string() : ", " + r.error) +
+               "). Non ho messo il file incompleto in cache: il pezzo .part resta e al prossimo tentativo "
+               "Feditor riprende da li'. Se il browser lo scarica completo, puoi anche scegliere quel file "
+               "dal computer (File GTFS (.zip) o NeTEx (.xml/.xml.gz), import locale).";
         return false;
     }
     fs::rename(part, file, ec);
@@ -2248,10 +2274,27 @@ bool preview_downloaded(GtfsUrlPreview& out, const std::string& url, const fs::p
     const std::string kind = resource_kind(url, "");
     if (kind == "netex") {
         const fs::path file = imported_file(url, cache, url_path_lower(url).ends_with(".gz") ? ".xml.gz" : ".xml");
-        if (!download_limited(url, file, 400ull << 20, progress, out.error)) return false;
-        std::error_code ec;
-        out.bytes = fs::file_size(file, ec);
-        return preview_netex_downloaded(out, file, cache);
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            if (!download_limited(url, file, 400ull << 20, progress, out.error)) return false;
+            std::error_code ec;
+            out.bytes = fs::file_size(file, ec);
+            if (preview_netex_downloaded(out, file, cache)) return true;
+            const bool truncated = out.error.find(".gz") != std::string::npos ||
+                                   out.error.find("troncato") != std::string::npos ||
+                                   out.error.find("corrotto") != std::string::npos;
+            if (!truncated || attempt == 1) break;
+            // A truncated copy promoted by an older build sits in cache
+            // "fresh" for a day and would fail forever (2.1 MB instead of
+            // the browser's complete 11.6 MB, Autoguidovie 2026-12-30):
+            // drop that cache copy and download again, resuming the .part.
+            fs::remove(file, ec);
+        }
+        char mb[32];
+        std::snprintf(mb, sizeof(mb), "%.1f", static_cast<double>(out.bytes) / (1024.0 * 1024.0));
+        out.error += " (file in cache: " + std::string(mb) +
+                     " MB). Se il browser ha scaricato il file completo, scegli quello dal computer: "
+                     "File GTFS (.zip) o NeTEx (.xml/.xml.gz), import locale, senza riscaricare.";
+        return false;
     }
     const bool pdf = kind == "pdf_completi" || kind == "pdf_fermata";
     out.file = imported_file(url, cache, pdf ? ".pdf" : ".zip");
@@ -2416,6 +2459,12 @@ GtfsUrlPreview preview_netex_path(const fs::path& input, const fs::path& cache) 
     const fs::path gtfs = cache / "imported" / (url_hash(input.string()) + "_netex_gtfs.zip");
     const NetexPreview got = convert_netex_file(input, gtfs);
     out.error = got.error;
+    if (!got.error.empty()) { // local import: say which copy was picked, complete or truncated
+        char mb[32];
+        std::snprintf(mb, sizeof(mb), "%.1f", static_cast<double>(out.bytes) / (1024.0 * 1024.0));
+        out.error += " (file locale scelto: " + std::string(mb) +
+                     " MB; se e' la copia troncata, scegli quella completa scaricata dal browser)";
+    }
     if (got.error.empty()) {
         out.file = got.gtfs_zip;
         out.agency = got.agency;

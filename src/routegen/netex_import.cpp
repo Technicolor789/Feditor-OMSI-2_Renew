@@ -444,12 +444,24 @@ bool read_netex(const fs::path& input, Parser& parser, std::uint64_t& xml_bytes,
     }
     // gzip member(s), then raw deflate through miniz. A truncated member is
     // an error, never a silently half-read timetable; concatenated members
-    // (some exporters) are all read.
-    while (true) {
+    // (some exporters) are all read, and every member's CRC32+ISIZE trailer
+    // is verified: a download cut at 2.1 of 11.6 MB (Autoguidovie CCISS,
+    // Ovi 2026-12-30) must say so in Italian, with the sizes, instead of
+    // feeding half a timetable to the parser.
+    std::error_code ec;
+    const std::uint64_t gz_bytes = fs::file_size(input, ec);
+    const auto mb = [](std::uint64_t n) {
+        char b[32];
+        std::snprintf(b, sizeof(b), "%.1f", static_cast<double>(n) / (1024.0 * 1024.0));
+        return std::string(b);
+    };
+    for (int member = 1;; ++member) {
         std::string head(10, 0);
         in.read(head.data(), 10);
-        if (!in || static_cast<unsigned char>(head[0]) != 0x1f || static_cast<unsigned char>(head[1]) != 0x8b) {
-            err = "File .gz NeTEx non valido (intestazione gzip mancante).";
+        if (!in || static_cast<unsigned char>(head[0]) != 0x1f || static_cast<unsigned char>(head[1]) != 0x8b ||
+            static_cast<unsigned char>(head[2]) != 8) {
+            err = "File .gz NeTEx non valido (intestazione gzip mancante, blocco " + std::to_string(member) +
+                  ", file " + mb(gz_bytes) + " MB).";
             return false;
         }
         const unsigned flg = static_cast<unsigned char>(head[3]);
@@ -461,7 +473,11 @@ bool read_netex(const fs::path& input, Parser& parser, std::uint64_t& xml_bytes,
         if (flg & 0x08) { char c; while (in.get(c) && c) {} } // FNAME
         if (flg & 0x10) { char c; while (in.get(c) && c) {} } // FCOMMENT
         if (flg & 0x02) in.seekg(2, std::ios::cur);           // FHCRC
-        if (!in) { err = "File .gz NeTEx troncato nell'intestazione gzip."; return false; }
+        if (!in) {
+            err = "File .gz NeTEx troncato nell'intestazione gzip (blocco " + std::to_string(member) +
+                  ", file " + mb(gz_bytes) + " MB): riscaricalo o scegli dal computer la copia completa.";
+            return false;
+        }
         mz_stream zs{};
         if (mz_inflateInit2(&zs, -MZ_DEFAULT_WINDOW_BITS) != MZ_OK) {
             err = "Non riesco ad aprire il NeTEx compresso (.gz).";
@@ -469,6 +485,8 @@ bool read_netex(const fs::path& input, Parser& parser, std::uint64_t& xml_bytes,
         }
         std::vector<char> out(1 << 20);
         int status = MZ_OK;
+        mz_ulong crc = mz_crc32(0, nullptr, 0);
+        std::uint64_t member_bytes = 0;
         while (status == MZ_OK) {
             if (zs.avail_in == 0) {
                 in.clear();
@@ -482,6 +500,9 @@ bool read_netex(const fs::path& input, Parser& parser, std::uint64_t& xml_bytes,
             status = mz_inflate(&zs, MZ_NO_FLUSH);
             const std::size_t produced = out.size() - zs.avail_out;
             xml_bytes += produced;
+            member_bytes += produced;
+            if (produced)
+                crc = mz_crc32(crc, reinterpret_cast<const unsigned char*>(out.data()), produced);
             if (xml_bytes > kMaxXml) {
                 mz_inflateEnd(&zs);
                 err = "File NeTEx troppo grande da leggere (oltre 2 GB di XML decompresso).";
@@ -492,20 +513,42 @@ bool read_netex(const fs::path& input, Parser& parser, std::uint64_t& xml_bytes,
         const unsigned leftover = zs.avail_in;
         mz_inflateEnd(&zs);
         if (status != MZ_STREAM_END) {
-            err = "File .gz NeTEx corrotto o troncato: decompressione non riuscita.";
+            err = "File .gz NeTEx corrotto o troncato: decompressione interrotta al blocco " +
+                  std::to_string(member) + " dopo " + mb(xml_bytes) + " MB di XML (file .gz: " +
+                  mb(gz_bytes) + " MB). Non importo orari a meta': riscarica il file o scegli dal "
+                  "computer la copia completa scaricata dal browser.";
             return false;
         }
-        // Rewind to just after the deflate stream, skip CRC32+ISIZE trailer,
-        // then either EOF (done) or the next gzip member.
+        // Rewind to just after the deflate stream and read the CRC32+ISIZE
+        // trailer instead of skipping it blind: a member that ends exactly
+        // at a chunk boundary can still be missing its trailer.
         in.clear();
         in.seekg(-static_cast<std::streamoff>(leftover), std::ios::cur);
-        in.seekg(8, std::ios::cur);
+        unsigned char trailer[8]{};
+        in.read(reinterpret_cast<char*>(trailer), 8);
+        if (in.gcount() != 8) {
+            err = "File .gz NeTEx troncato: manca la chiusura (CRC) del blocco " + std::to_string(member) +
+                  " (file " + mb(gz_bytes) + " MB). Riscaricalo o scegli la copia completa dal computer.";
+            return false;
+        }
+        const auto le32 = [](const unsigned char* q) {
+            return static_cast<std::uint32_t>(q[0]) | (static_cast<std::uint32_t>(q[1]) << 8) |
+                   (static_cast<std::uint32_t>(q[2]) << 16) | (static_cast<std::uint32_t>(q[3]) << 24);
+        };
+        if (le32(trailer) != static_cast<std::uint32_t>(crc) ||
+            le32(trailer + 4) != static_cast<std::uint32_t>(member_bytes & 0xffffffffull)) {
+            err = "File .gz NeTEx corrotto: controllo CRC del blocco " + std::to_string(member) +
+                  " non torna (file " + mb(gz_bytes) + " MB). Non importo orari a meta': riscarica il "
+                  "file o scegli dal computer la copia completa scaricata dal browser.";
+            return false;
+        }
         char magic2[2]{};
         in.read(magic2, 2);
         if (in.gcount() == 0) return true;
         if (in.gcount() != 2 || static_cast<unsigned char>(magic2[0]) != 0x1f ||
             static_cast<unsigned char>(magic2[1]) != 0x8b) {
-            err = "File .gz NeTEx con dati extra dopo la fine: non lo leggo a metà.";
+            err = "File .gz NeTEx con dati extra dopo la fine del blocco " + std::to_string(member) +
+                  ": non lo leggo a meta'.";
             return false;
         }
         in.clear();
