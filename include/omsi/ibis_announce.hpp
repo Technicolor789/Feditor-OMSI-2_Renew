@@ -2,8 +2,9 @@
 // Renew: IBIS announcement state machine, adapted cleanly from Ovi's
 // Feditor 1.44 R8 kit (ibis_pack.hpp). Standalone on purpose: no file I/O,
 // no SAPI/PowerShell, no invented official codes. It is an adapter contract
-// for a future bus telemetry hook; it is NOT yet wired into OMSI gameplay,
-// and nothing here claims a real AT/operator IBIS code.
+// for the bus telemetry hook (GameplayAdapter below); OMSI itself must
+// supply distance/doors via bus script/telemetry, Feditor cannot read
+// the running game. Nothing claims a real AT/operator IBIS code.
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -72,5 +73,20 @@ inline std::string spoken_departure(int mins) {
       << std::setfill('0') << std::setw(2) << (mins % 60) << ".";
     return o.str();
 }
+
+// Gameplay adapter: feed one telemetry sample per frame/tick from the
+// bus script; returns the announcement text to play, empty = silence.
+// This is the wiring point; without telemetry it stays silent.
+struct GameplayAdapter {
+    AnnounceState state;
+    std::string next_stop_name;
+    std::string tick(const AnnounceInput& in) {
+        AnnounceResult r = update(state, in);
+        if (r.next_stop) return "Prossima fermata: " + next_stop_name + ".";
+        if (r.arrival) return next_stop_name + ".";
+        if (r.departure) return spoken_departure(r.departure_min);
+        return "";
+    }
+};
 
 } // namespace omsi::ibis
