@@ -369,45 +369,45 @@ std::vector<SplineMesh> build_spline_meshes(const map::SplineInst& sp, const Spl
         mesh.vertices.reserve(static_cast<std::size_t>((segs + 1) * n_pt));
 
         auto emit_row = [&](int s, int pw_group, f4f23ma::f32 pw_local) {
-            const f4f23ma::f32 along =
-                (static_cast<f4f23ma::f32>(s) / static_cast<f4f23ma::f32>(segs)) * len;
-            f4f23ma::f32 skew =
-                sp.skew_start * (1.f - along / len) + sp.skew_end * (along / len);
-            // openOMSI / OMSI clamp — extreme mitre blows up along-shift.
-            skew = (std::clamp)(skew, -32.f, 32.f);
-
-            for (int p = 0; p < n_pt; ++p) {
-                const auto& pp = profile[static_cast<std::size_t>(p)];
-                // Omsi.exe sub_5aaef4 / openOMSI skewed_point: the shift is skew * x with x ALREADY
-                // mirrored. Using the unmirrored profile x turned the skew round on mirrored splines
-                // (the mitre leaned the opposite way to OMSI's).
-                const f4f23ma::f32 along_pt = along + skew * (sp.mirror ? -pp.x : pp.x);
-                SplineSample samp = evaluate_spline(sp, along_pt, pp.x, pp.z, chain_end_z, true, hcw);
-
-                o3d::Vertex v{};
-                v.position[0] = samp.x;
-                v.position[1] = samp.y;
-                v.position[2] = samp.z;
-                v.normal[0] = 0.f;
-                v.normal[1] = 0.f;
-                v.normal[2] = 1.f;
-                v.uv[0] = pp.uv_x;
-                if (use_pw) {
-                    const int piece = pw_seq[static_cast<std::size_t>(pw_group)];
-                    const int abs_cell = piece < 0 ? -piece : piece;
-                    const f4f23ma::f32 local = piece < 0 ? 1.f - pw_local : pw_local;
-                    v.uv[1] = (static_cast<f4f23ma::f32>(abs_cell - 1) + local) / static_cast<f4f23ma::f32>(pw_count);
-                } else {
-                    const f4f23ma::f32 tiling = pp.y_tiling != 0.f ? pp.y_tiling : 1.f;
-                    v.uv[1] = along_pt * tiling;
-                }
-                if (sp.mirror && !use_pw) v.uv[1] = -v.uv[1]; // (a patchwork piece keeps its V range)
-                if (terrain_map) {
-                    v.uv[0] = samp.x / tm_scale;
-                    v.uv[1] = samp.y / tm_scale;
-                }
-                mesh.vertices.push_back(v);
-            }
+            const f4f23ma::f32 along =
+                (static_cast<f4f23ma::f32>(s) / static_cast<f4f23ma::f32>(segs)) * len;
+            f4f23ma::f32 skew =
+                sp.skew_start * (1.f - along / len) + sp.skew_end * (along / len);
+            // openOMSI / OMSI clamp — extreme mitre blows up along-shift.
+            skew = (std::clamp)(skew, -32.f, 32.f);
+
+            for (int p = 0; p < n_pt; ++p) {
+                const auto& pp = profile[static_cast<std::size_t>(p)];
+                // Omsi.exe sub_5aaef4 / openOMSI skewed_point: the shift is skew * x with x ALREADY
+                // mirrored. Using the unmirrored profile x turned the skew round on mirrored splines
+                // (the mitre leaned the opposite way to OMSI's).
+                const f4f23ma::f32 along_pt = along + skew * (sp.mirror ? -pp.x : pp.x);
+                SplineSample samp = evaluate_spline(sp, along_pt, pp.x, pp.z, chain_end_z, true, hcw);
+
+                o3d::Vertex v{};
+                v.position[0] = samp.x;
+                v.position[1] = samp.y;
+                v.position[2] = samp.z;
+                v.normal[0] = 0.f;
+                v.normal[1] = 0.f;
+                v.normal[2] = 1.f;
+                v.uv[0] = pp.uv_x;
+                if (use_pw) {
+                    const int piece = pw_seq[static_cast<std::size_t>(pw_group)];
+                    const int abs_cell = piece < 0 ? -piece : piece;
+                    const f4f23ma::f32 local = piece < 0 ? 1.f - pw_local : pw_local;
+                    v.uv[1] = (static_cast<f4f23ma::f32>(abs_cell - 1) + local) / static_cast<f4f23ma::f32>(pw_count);
+                } else {
+                    const f4f23ma::f32 tiling = pp.y_tiling != 0.f ? pp.y_tiling : 1.f;
+                    v.uv[1] = along_pt * tiling;
+                }
+                if (sp.mirror && !use_pw) v.uv[1] = -v.uv[1]; // (a patchwork piece keeps its V range)
+                if (terrain_map) {
+                    v.uv[0] = samp.x / tm_scale;
+                    v.uv[1] = samp.y / tm_scale;
+                }
+                mesh.vertices.push_back(v);
+            }
         };
         int pw_per = 1;
         if (!use_pw) {
@@ -453,7 +453,11 @@ std::vector<SplineMesh> build_spline_meshes(const map::SplineInst& sp, const Spl
             f4f23ma::f32 ny = e1z * e2x - e1x * e2z;
             f4f23ma::f32 nz = e1x * e2y - e1y * e2x;
             // Winding from profile_rev/mirror selects visible face — do not force +Z (Unit84).
-            const f4f23ma::f32 inv = 1.f / std::max(1.e-8f, std::sqrt(nx * nx + ny * ny + nz * nz));
+            const f4f23ma::f32 area = std::sqrt(nx * nx + ny * ny + nz * nz);
+            // (a point written twice in the profile, or a bend tighter than its inner edge: no surface, and its zero normal
+            // turned every triangle that shares a corner with it black)
+            if (!(area > 1.e-7f)) continue;
+            const f4f23ma::f32 inv = 1.f / area;
             nx *= inv;
             ny *= inv;
             nz *= inv;
@@ -544,7 +548,11 @@ std::optional<SplineMesh> build_path_rail_mesh(const map::SplineInst& parent, f4
         f4f23ma::f32 nx = e1y * e2z - e1z * e2y;
         f4f23ma::f32 ny = e1z * e2x - e1x * e2z;
         f4f23ma::f32 nz = e1x * e2y - e1y * e2x;
-        const f4f23ma::f32 inv = 1.f / std::max(1.e-8f, std::sqrt(nx * nx + ny * ny + nz * nz));
+        const f4f23ma::f32 area = std::sqrt(nx * nx + ny * ny + nz * nz);
+        // (a point written twice in the profile, or a bend tighter than its inner edge: no surface, and its zero normal
+        // turned every triangle that shares a corner with it black)
+        if (!(area > 1.e-7f)) continue;
+        const f4f23ma::f32 inv = 1.f / area;
         nx *= inv;
         ny *= inv;
         nz *= inv;

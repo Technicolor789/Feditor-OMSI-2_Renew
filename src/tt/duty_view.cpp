@@ -104,7 +104,14 @@ std::vector<Choice> choices() {
     const auto& man = tt::global_tt_man();
     if (!man.loaded) return out;
     const auto& d = man.data;
+    const auto trimmed = [](std::string s) {
+        while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+        while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+        return s;
+    };
     for (const auto& line : d.lines) {
+        const std::size_t first = out.size();
+        bool numbered = false;
         for (const auto& tour : line.tours) {
             for (const auto& tt : tour.trips) {
                 int j = -1;
@@ -117,6 +124,13 @@ std::vector<Choice> choices() {
                 c.tour = tour.number;
                 c.trip = trip.name;
                 c.terminus = trip.terminus;
+                c.number = trimmed(trip.line);
+                numbered = numbered || !c.number.empty();
+                if (!trip.stations.empty()) {
+                    c.from = trip.stations.front().name;
+                    if (c.from.empty())
+                        if (const auto* bs = busstop_of(d, trip.stations.front().object_id)) c.from = bs->name;
+                }
                 c.line_code = std::atoi(trip.line.c_str());
                 c.trip_index = j;
                 c.stop_count = static_cast<int>(trip.stations.size());
@@ -124,6 +138,8 @@ std::vector<Choice> choices() {
                 out.push_back(std::move(c));
             }
         }
+        if (!numbered)
+            for (std::size_t k = first; k < out.size(); ++k) out[k].number = line.name;
     }
     return out;
 }
@@ -137,7 +153,7 @@ bool start(const Choice& c, bool at_first_stop) {
     // La salida y el recorrido son los de la Choice elegida (el mismo viaje puede salir en varios turnos).
     View v;
     v.active = true;
-    v.line = c.line;
+    v.line = c.number;
     v.tour = c.tour;
     v.trip = trip.name;
     v.destination = trip.terminus; // exacto, como el .ttp
@@ -155,6 +171,16 @@ bool start(const Choice& c, bool at_first_stop) {
     g_pending_stop = at_first_stop ? 0 : -1;
     g_view = std::move(v);
     return true;
+}
+
+// The trip goes on with a later stop: the ones before it are given up.
+void skip_to(int stop) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    if (!g_view.active || g_view.done || stop <= g_view.next_stop || static_cast<std::size_t>(stop) >= g_view.stops.size()) return;
+    log::info("duty: on to stop " + std::to_string(stop + 1) + "/" + std::to_string(g_view.stops.size()) + ", the ones before it are left out");
+    g_view.next_stop = stop;
+    g_pending = true;
+    g_pending_stop = stop;
 }
 
 // Quita el viaje. No se llama oo_duty_clear: sólo usa el puntero como clave, y el bus viejo puede estar ya liberado.
@@ -183,6 +209,7 @@ void tick(OoBus* oo, double day_time, float x, float y, float z, const StopPosFn
         const int rc = oo_duty_load(oo, g_text.c_str(), g_line.c_str(), g_tour.c_str(), 0, 1, g_pending_stop);
         g_pending = false;
         g_last_pos_day = -1e9; // las posiciones se miran de nuevo para el bus nuevo
+        for (auto& s : g_view.stops) s.exact = false; // (the new duty knows none of them yet)
         if (rc != 0) {
             g_view.hof_note = "No se pudo cargar el viaje en el bus";
             log::warn("duty: the bus did not take the trip '" + g_view.trip + "'");
