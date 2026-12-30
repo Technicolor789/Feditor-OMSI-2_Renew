@@ -19,6 +19,12 @@ checks = [
  ("era_note_for_year" in hdr and "CLAP fino al 2004" in hdr, "esempio 2007 CLAP->VaiBus"),
  ("VaiBus (CLAP + Lazzi + C.LU.B.)" in hist, "azienda VaiBus in lista anno"),
  ("year <= 2004" in hdr, "CLAP a se solo fino 2004"),
+ ("wizard_year_is_historical" in hdr and "modern_list_visible_for_year" in hdr, "filtro anno wizard header"),
+ ("draw_historical_year_list" in wiz and "hist_filter" in wiz, "lista wizard filtrata anno scelto"),
+ ("Lista moderna nascosta" in wiz and "travestite da orari epoca" in wiz, "AT moderna nascosta nel 2007, niente travestiti"),
+ ("periodo stampato nel PDF copre" in wiz and "proven_routes" in wiz, "solo veri orari epoca periodo stampato"),
+ ("s.hist_year = current_year_now()" in wiz, "default anno corrente lista moderna"),
+ ("!hist_filter) draw_state" in wiz and "!hist_filter && mine" in wiz, "conteggi/lista moderni nascosti anno passato"),
 ]
 for ok, name in checks:
     assert ok, name

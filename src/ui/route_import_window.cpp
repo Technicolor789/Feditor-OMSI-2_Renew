@@ -2,6 +2,7 @@
 // company or its ends: no city to type), what to generate, and the map's name, photo, heights and service. The generation
 // goes on in the background with the editor in use.
 #include "omsi/geo_providers.hpp"
+#include "omsi/historical_year.hpp"
 #include "ui/house_options.hpp"
 #include "omsi/map_create.hpp"
 #include "omsi/map_tile_editor.hpp"
@@ -67,6 +68,7 @@ struct ImportState {
     bool gtfs_preview_ready = false;
     std::shared_ptr<std::atomic<std::uint64_t>> gtfs_url_bytes = std::make_shared<std::atomic<std::uint64_t>>(0);
     std::string zone;       // only the lines there ("" all)
+    int hist_year = 0;      // Anno mappa wizard: 0 = current year (modern list); past year filters list to that era
     bool type_here = false; // the keyboard goes to the step's box
     fs::path gtfs;
     rg::LineFinder finder;
@@ -1357,6 +1359,48 @@ void draw_takes() {
     }
 }
 
+
+int current_year_now() {
+    const auto today = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
+    return static_cast<int>(std::chrono::year_month_day{today}.year());
+}
+
+// Ovi screenshot Viareggio 2007: with a past Anno mappa the wizard
+// list itself must be of that year. The modern GTFS list (Autolinee
+// Toscane Urbano Viareggio 21/25/27...) is hidden, never dressed as
+// 2007: era companies (VaiBus/Lazzi) and only routes proven by a
+// printed PDF period covering the year; otherwise honest yellow.
+void draw_historical_year_list(const std::string& city, int year, float height) {
+    const std::string cl = lower(city);
+    const auto verdict = omsi::historical::verdict_for(cl, year, current_year_now());
+    const auto routes = omsi::historical::proven_routes(cl, year);
+    ImGui::BeginChild("##hist_year_list", ImVec2(0.f, height), ImGuiChildFlags_Borders);
+    ImGui::TextColored(theme::rgb(theme::accent), "Linee e aziende anno %d - %s", year, city.c_str());
+    ImGui::TextWrapped("Aziende %d: %s", year, omsi::historical::operators_for_year(cl, year).c_str());
+    ImGui::TextWrapped("%s", omsi::historical::era_note_for_year(cl, year).c_str());
+    say_dim("Lista moderna nascosta: le linee di oggi non sono di quell'anno e non vengono travestite da orari epoca.");
+    ImGui::Separator();
+    if (verdict == omsi::historical::Verdict::Green) {
+        ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f),
+            "VERDE: percorsi provati, periodo stampato nel PDF copre il %d", year);
+        for (const auto& r : routes) {
+            ImGui::BulletText("%s", r.name);
+            ImGui::Indent();
+            say_dim((std::string(r.operator_name) + " - periodo stampato: " + r.printed_period).c_str());
+            say_dim((std::string("Fonte PDF epoca: ") + r.source).c_str());
+            ImGui::Unindent();
+        }
+    } else if (verdict == omsi::historical::Verdict::Yellow) {
+        ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.3f, 1.f),
+            "GIALLO %d: nessun percorso provato ancora - servono PDF epoca con periodo stampato che copre il %d", year, year);
+        ImGui::TextWrapped("Wayback da solo resta giallo. Premi Crea mappa anno %d per aziende, fonti datate e piano: entrano solo orari veri di quell'anno.", year);
+    } else {
+        ImGui::TextColored(ImVec4(0.95f, 0.4f, 0.35f, 1.f),
+            "ROSSO %d: nessun dato storico documentato, anni vicini mai rietichettati", year);
+    }
+    ImGui::EndChild();
+}
+
 void step_line() {
     auto& s = is();
     const auto view = s.view; // (the finder may bring another one meanwhile)
@@ -1399,33 +1443,40 @@ void step_line() {
         tip("Solo dati storici veri: verde se il periodo stampato nel PDF copre l'anno, giallo Wayback da solo, GTFS moderno mai rietichettato. Fonti visibili nella finestra.");
         // Ovi 2026-12-30: crea mappa in base all'anno scelto, con
         // percorsi e aziende di quell'anno (semaforo onesto).
-        static int hist_year = 2005;
+        if (s.hist_year == 0) s.hist_year = current_year_now(); // oggi = lista moderna; anno passato = filtro epoca
         ImGui::SetNextItemWidth(140.f);
-        ImGui::InputInt("Anno mappa##hist_year", &hist_year);
-        if (hist_year < 1900) hist_year = 1900;
-        if (hist_year > 2100) hist_year = 2100;
+        ImGui::InputInt("Anno mappa##hist_year", &s.hist_year);
+        if (s.hist_year < 1900) s.hist_year = 1900;
+        if (s.hist_year > 2100) s.hist_year = 2100;
         ImGui::SameLine();
-        const std::string create_label = "Crea mappa anno " + std::to_string(hist_year) + "##crea_mappa_anno_wizard";
+        const std::string create_label = "Crea mappa anno " + std::to_string(s.hist_year) + "##crea_mappa_anno_wizard";
         if (ImGui::Button(create_label.c_str(), ImVec2(-1.f, 34.f)))
-            open_historical_create_city_year(preset.empty() ? std::string("Viareggio") : preset, hist_year);
+            open_historical_create_city_year(preset.empty() ? std::string("Viareggio") : preset, s.hist_year);
         tip("Percorsi e aziende secondo l'anno scelto: verde solo periodo stampato nel PDF, giallo da provare, rosso nessun dato. Niente GTFS moderno rietichettato.");
+        if (omsi::historical::wizard_year_is_historical(s.hist_year, current_year_now()))
+            say_dim("Anno passato scelto: sotto vedi solo aziende e percorsi di quell'anno, lista moderna nascosta.");
     }
-    if (s.cc == "IT") draw_lombardia_zone_panel(s.zone);
+    const bool hist_filter = omsi::historical::wizard_year_is_historical(s.hist_year, current_year_now());
+    if (s.cc == "IT" && !hist_filter) draw_lombardia_zone_panel(s.zone);
     const bool mine = v.own == own && (own || v.cc == s.cc); // (else it still answers for the country before)
-    if (mine) draw_state(v);
+    if (mine && !hist_filter) draw_state(v);
     static float s_below = 60.f; // (what goes under the list, as tall as it was in the last frame)
-    if (mine && !v.hits.empty()) {
+    if (hist_filter) {
+        const std::string preset = s.zone.substr(0, s.zone.find(','));
+        draw_historical_year_list(preset.empty() ? std::string("Viareggio") : preset, s.hist_year,
+                                  (std::max)(170.f, ImGui::GetContentRegionAvail().y - s_below - ImGui::GetStyle().ItemSpacing.y));
+    } else if (mine && !v.hits.empty()) {
         char b[500];
         const int shown = static_cast<int>(v.hits.size());
         if (shown < v.found) std::snprintf(b, sizeof(b), tr_lit("Hay %d y muestro las primeras %d: escribí el número, la empresa o el barrio para achicar la lista."), v.found, shown);
         else std::snprintf(b, sizeof(b), tr_lit("Encontré %d. Marcá la tuya:"), v.found);
         say(b, ImGui::GetStyleColorVec4(ImGuiCol_Text));
         draw_hits(v, (std::max)(170.f, ImGui::GetContentRegionAvail().y - s_below - ImGui::GetStyle().ItemSpacing.y));
-    } else if (mine && v.text == s.line) {
+    } else if (!hist_filter && mine && v.text == s.line) {
         draw_none(v);
     }
     const float y0 = ImGui::GetCursorPosY();
-    if (mine && !own && !v.hits.empty() && !v.reading && !v.text.empty()) {
+    if (!hist_filter && mine && !own && !v.hits.empty() && !v.reading && !v.text.empty()) {
         char b[400];
         std::snprintf(b, sizeof(b), tr_lit("¿No está la de tu ciudad? Escribí también la ciudad, después de «%s»: si su empresa no la publica, ahí te digo qué podés hacer."), v.text.c_str());
         say_dim(b);

@@ -28,3 +28,12 @@ Lazzi è presente nel 2007 (firma gli orari 2005 provati, chiude
 2012). CTT Nord non esiste ancora (2012), Autolinee Toscane nemmeno
 (2021): non vengono mostrate per il 2007. Percorsi 2007: giallo
 finché un PDF con periodo stampato 2007 non li prova.
+
+Filtro lista wizard (screenshot Viareggio 2007): con **Anno mappa**
+nel passato la lista sotto non è più quella moderna. Niente
+Autolinee Toscane Urbano Viareggio 21/25/27/29/31/33/35 travestite
+da 2007 e niente conteggio aziende moderne: si vedono aziende
+dell'anno (2007: VaiBus/Lazzi) e percorsi solo se provati da PDF
+epoca con periodo stampato che copre l'anno (verde); senza PDF
+provato, giallo onesto e nessun percorso inventato. Con anno
+corrente la lista moderna torna normale.

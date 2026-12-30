@@ -90,6 +90,17 @@ inline bool operator_fits_year(const std::string& name, int year) {
 }
 
 
+// Wizard line list filter (Ovi screenshot Viareggio 2007): a past
+// chosen year replaces the modern GTFS list entirely. Modern lines
+// are hidden, never relabelled as that year; only era companies and
+// routes proven by a printed PDF period are shown (yellow if none).
+inline bool wizard_year_is_historical(int year, int current_year) {
+    return year < current_year;
+}
+inline bool modern_list_visible_for_year(int year, int current_year) {
+    return !wizard_year_is_historical(year, current_year);
+}
+
 // Plain-language era explanation with true years. Example Viareggio
 // 2007: CLAP alone until 2004, from 2005 merged into VaiBus with
 // Lazzi and C.LU.B.; Lazzi present (it signs the proven 2005 PDFs).
