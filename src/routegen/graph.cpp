@@ -1865,7 +1865,7 @@ Network build_network(const OsmData& d,
             if (const auto e = walk(w, i, step, far_, cut, true); e.n && e.l < cut) further.push_back({e.n, cut - e.l});
         };
         const auto begin_rest = [&] {
-            for (std::size_t n = 0; !further.empty() && n < 20000; ++n) // anti-crash: was 200000 {
+            for (std::size_t n = 0; !further.empty() && n < 20000; ++n) { // anti-crash: was 200000
                 const auto [id, room] = further.front();
                 further.pop_front();
                 const double cut = (std::max)(room, 25.0);
