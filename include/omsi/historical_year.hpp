@@ -9,6 +9,7 @@
 // VaiBus 2005-2011, CTT Nord/VaiBus 2012-2021, Autolinee Toscane from
 // 1/11/2021). Other Toscana basins: predecessors before 1/11/2021,
 // Autolinee Toscane after; exact predecessor years are not invented.
+#include "omsi/toscana_vecchia_catalog.hpp"
 #include "omsi/versilia_eras.hpp"
 #include <string>
 #include <vector>
@@ -31,13 +32,19 @@ inline bool is_versilia(const std::string& city_lower) {
            city_lower == "camaiore" || city_lower == "pietrasanta" ||
            city_lower == "forte dei marmi" || city_lower == "seravezza" ||
            city_lower == "stazzema" || city_lower == "massarosa" ||
-           city_lower == "torre del lago";
+           city_lower == "torre del lago" || city_lower == "bagni di lucca";
 }
 
 // Proven routes only: printed period covers the requested year.
 inline std::vector<Route> proven_routes(const std::string& city_lower, int year) {
-    if (city_lower == "viareggio" && year == 2005)
-        return {
+    std::vector<Route> out;
+    // Toscana vecchia pack (Ovi 2026-12-30): catalogued facts only,
+    // printed period covers the year; originals not republished.
+    for (const auto& e : toscana_vecchia::proven_for(city_lower, year))
+        out.push_back({e.name, e.operator_name, e.printed_period,
+                       e.source_file, {}, "orari nel PDF epoca locale: importali col lettore PDF (periodo stampato)"});
+    if (city_lower == "viareggio" && year == 2005) {
+        std::vector<Route> full = {
             {"Casoli - Camaiore - Ospedale Versilia - Viareggio", "Lazzi (VaiBus)",
              "14/11/2005 al 30/6/2005 (anomalia come stampata)",
              "https://web.archive.org/web/20060506074329/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Casoli%209%202005.pdf",
@@ -54,7 +61,9 @@ inline std::vector<Route> proven_routes(const std::string& city_lower, int year)
               "Bivio Capezzano", "Capezzano Chiesa", "Capezzano Dogana", "Rotaio", "Oliveto S.Andrea",
               "Monteggiori", "Santa Lucia", "La Culla"},
              "Viareggio Darsena 07:52 -> La Culla 08:49; D'Azeglio 12:55->13:55, 18:00->19:00"}};
-    return {};
+        out.insert(out.begin(), full.begin(), full.end());
+    }
+    return out;
 }
 
 inline Verdict verdict_for(const std::string& city_lower, int year, int current_year) {

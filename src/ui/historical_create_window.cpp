@@ -246,7 +246,8 @@ bool city_centre(const std::string& cl, double& lat, double& lon) {
                            {"livorno", 43.5500, 10.3100}, {"prato", 43.8800, 11.1000},
                            {"pistoia", 43.9300, 10.9200}, {"siena", 43.3200, 11.3300},
                            {"arezzo", 43.4600, 11.8800}, {"grosseto", 42.7600, 11.1100},
-                           {"massa", 44.0400, 10.1400}, {"carrara", 44.0800, 10.1000}};
+                           {"massa", 44.0400, 10.1400}, {"carrara", 44.0800, 10.1000},
+                           {"bagni di lucca", 44.0100, 10.5900}};
     for (const C& c : cs) if (cl == c.name) { lat = c.lat; lon = c.lon; return true; }
     return false;
 }
@@ -373,6 +374,15 @@ void draw_historical_create() {
             }
             ImGui::EndDisabled();
             ImGui::TextWrapped("Anti-crash invariato: fasi da 100 tile, blocco sopra 1600 tile.");
+            // Toscana vecchia pack: undated old timetables stay yellow.
+            const auto undated = omsi::historical::toscana_vecchia::undated_for(city);
+            if (!undated.empty()) {
+                ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.3f, 1.f),
+                    "GIALLO Toscana vecchia: orari vecchi senza anno stampato, mai assegnati al %d", s.year);
+                for (const auto& e : undated)
+                    ImGui::BulletText("%s (%s) - %s [%s]", e.name, e.operator_name, e.printed_period, e.source_file);
+                ImGui::TextWrapped("Per usarli: lettore PDF qui sotto, il periodo stampato decide il semaforo. Originali locali, non ripubblicati.");
+            }
         }
         if (city == "viareggio" && s.year == 2005) {
             ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f), "VERDE: Lazzi 2005 provato da PDF");
