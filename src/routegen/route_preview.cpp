@@ -191,7 +191,7 @@ void fetch(Session& s, Got& g) {
     std::string err;
     const std::string t = overpass(g.b.rels ? "[out:json][timeout:90];(" + body + ")->.w;rel(bw.w)[type=route][route~\"^(bus|trolleybus|minibus)$\"];out body;"
                                             : "[out:json][timeout:90];(" + body + ");out body;>;out skel qt;",
-                                   err, &s.job, g.b.route ? 2 : 1);
+                                   err, &s.job, 2); // (gentle retry: mirrors rest, backoff in overpass())
     if (s.job.cancelled()) return;
     if (!t.empty() && parse_osm_json(t, g.d)) {
         if (!file.empty()) { // (whole or nothing: a half cache file poisons later runs)
@@ -208,25 +208,35 @@ void fetch(Session& s, Got& g) {
         return;
     }
     g.d = {};
-    if (g.b.rels || !g.b.route) return;
-    // Geofabrik spare: if the region extract is already on this disk, the missing
-    // streets come out of it instead of asking anybody (generation already did
-    // this in fetch_features; the preview did not, so 8 tiles stayed missing).
+    // Geofabrik spare for EVERY preview batch (route tiles, adjacent streets and
+    // other-lines relations alike): Peschiera Borromeo showed the red
+    // "I server di OpenStreetMap non rispondono" on every line while only the
+    // route batches could fall back, so adjacent/relation batches stayed missing
+    // even with the region extract on disk. If the extract is here, the missing
+    // streets/relations come out of it instead of asking anybody.
     if (!s.cache.empty() && region_covers(s.cache, g.b.boxes)) {
         std::string rerr;
         if (read_region(s.cache, g.b.boxes, g.d, rerr, &s.job)) {
-            std::erase_if(g.d.ways, [](const auto& w) { return !wanted_way(w.second.tags); });
-            std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
-            std::unordered_set<std::int64_t> used;
-            for (const auto& [id, w] : g.d.ways) used.insert(w.nodes.begin(), w.nodes.end());
-            std::erase_if(g.d.nodes, [&](const auto& n) { return !used.count(n.first); });
-            log::info("preview: streets from the Geofabrik region kept on this disk, no server asked");
+            if (g.b.rels) {
+                std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
+            } else {
+                std::erase_if(g.d.ways, [](const auto& w) { return !wanted_way(w.second.tags); });
+                std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
+                std::unordered_set<std::int64_t> used;
+                for (const auto& [id, w] : g.d.ways) used.insert(w.nodes.begin(), w.nodes.end());
+                std::erase_if(g.d.nodes, [&](const auto& n) { return !used.count(n.first); });
+            }
+            note_region_used();
+            log::info("FEDITOR-RENEW anteprima: strade/linee dal respaldo Geofabrik sul PC, nessun server chiesto (batch " +
+                      std::string(g.b.rels ? "relazioni" : g.b.route ? "linea" : "adiacenti") + ", " +
+                      std::to_string(g.b.tiles.size()) + " tile)");
             g.ok = true;
             return;
         }
         g.d = {};
     }
     if (!s.cache.empty()) look_up_region(s.cache, g.b.boxes); // (so the window can offer the one-time Geofabrik download)
+    if (g.b.rels || !g.b.route) return; // (OSM API box fallback below is route tiles only, one box at a time)
     if (!servers_rest().empty()) return; // (they asked for time: the window says until when)
     // the query servers are down: the lines' own tiles from OpenStreetMap itself, one at a time (and kept as the
     // generator keeps them: it asks for the same boxes)
@@ -942,6 +952,9 @@ void Work::run() {
             std::snprintf(b, sizeof(b), tr_lit("Faltan las calles de %d tiles: OpenStreetMap no respondió"), static_cast<int>(failed.size()));
             const std::string rest = servers_rest();
             e += (e.empty() ? "" : "\n") + (rest.empty() ? std::string(b) : rest);
+            e += "\nStato: le linee e gli orari ci sono; mancano solo le strade di quei tile. "
+                 "Premi \u00abRiprova strade mancanti\u00bb con calma, oppure scarica una volta sola il respaldo Geofabrik qui sotto (Zona): "
+                 "poi anteprima e generazione leggono dal PC senza chiedere ai server. Quello gia scaricato resta in cache.";
         }
         say(e);
         {
@@ -993,6 +1006,7 @@ void PreviewJob::open(const Options& opt, int radius, const RouteEdits& edits) {
     s->cache = opt.cache_dir.empty() ? opt.omsi_root / ".feditor" / "osm" : opt.cache_dir;
     std::error_code ec;
     fs::create_directories(s->cache, ec);
+    note_region_cache(s->cache); // (so a kept Geofabrik extract can serve relations too, before any look-up)
     s->radius = (std::clamp)(radius, 50, 1000);
     s->edits = edits;
     {
@@ -1041,6 +1055,15 @@ void PreviewJob::set_radius(int metres) {
     std::lock_guard<std::mutex> lk(s->mu);
     s->radius = (std::clamp)(metres, 50, 1000);
     s->retry = true; // (what did not come the last time too)
+    s->working = true;
+    s->cv.notify_all();
+}
+
+void PreviewJob::retry_streets() {
+    const auto s = p_ ? p_->now() : nullptr;
+    if (!s) return;
+    std::lock_guard<std::mutex> lk(s->mu);
+    s->retry = true; // (only the failed tiles are asked again, gently: overpass() rests/backoff)
     s->working = true;
     s->cv.notify_all();
 }

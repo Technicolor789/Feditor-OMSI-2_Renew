@@ -79,6 +79,7 @@ public:
     void open(const Options& opt, int radius, const RouteEdits& edits);
     void look_at(double lat, double lon);        // the streets round there and up to the lines too (a depot farther away)
     void set_radius(int metres);                 // loads what is missing; what is there stays shown meanwhile
+    void retry_streets();                        // asks again only the tiles OSM did not answer for (gentle rests/backoff)
     std::uint64_t set_edits(const RouteEdits& e); // works the streets out again (the newest wins); its number
     void close();
     [[nodiscard]] std::shared_ptr<const Preview> get() const; // null until the lines are in

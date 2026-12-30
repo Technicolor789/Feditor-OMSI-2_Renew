@@ -13,5 +13,7 @@ namespace omsi::routegen {
 // The map being made is there: which region it needs is looked up on a thread of its own (region_offer()).
 void look_up_region(const std::filesystem::path& cache, const std::vector<Box>& boxes);
 void note_region_used();
+// Remember where kept extracts live (preview open), so read_region_relation works before any look-up.
+void note_region_cache(const std::filesystem::path& cache);
 
 } // namespace omsi::routegen

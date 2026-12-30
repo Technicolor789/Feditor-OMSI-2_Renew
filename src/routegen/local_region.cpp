@@ -694,6 +694,12 @@ void note_region_used() {
     offer().now.used = true;
 }
 
+void note_region_cache(const fs::path& cache) {
+    if (cache.empty()) return;
+    std::lock_guard<std::mutex> lk(offer().mu);
+    if (offer().cache.empty()) offer().cache = cache;
+}
+
 RegionOffer region_offer() {
     auto& o = offer();
     std::lock_guard<std::mutex> lk(o.mu);

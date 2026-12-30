@@ -50,3 +50,15 @@ Se nessun mirror risponde e l'estratto Geofabrik non è ancora stato scaricato,
 le tile restano mancanti finché un mirror torna o l'utente scarica la riserva
 (~571 MB per il Nord-Ovest, una volta sola). La mappa non viene generata
 incompleta fingendo che sia completa.
+
+## Aggiornamento 30 dicembre 2026 — linee Peschiera Borromeo
+
+Screenshot: ogni linea (66 R, 973 R/A, 926 R/A, 902 R/A, 901 R) con
+"I server di OpenStreetMap non rispondono", pur con orari e km presenti.
+Causa nel codice: in anteprima il fallback Geofabrik valeva solo per i batch
+dei tile della linea; i batch strade adiacenti e relazioni altre-linee
+uscivano prima, quindi restavano mancanti anche con l'estratto su disco.
+Ora: Geofabrik per ogni batch anteprima, retry gentile 2 giri per tutti
+(riposi/backoff in overpass()), cache vecchia tenuta, bottone italiano
+"Riprova strade mancanti (con calma)" / "Usa respaldo Geofabrik ora" e
+stato in italiano che distingue linee/orari presenti da strade mancanti.
