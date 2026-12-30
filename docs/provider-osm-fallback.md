@@ -89,3 +89,24 @@ backoff con jitter, cache atomica/vecchia, Geofabrik su disco prima dei server i
 anteprima. Prova puntuale 30/12/2026 con query minuscola: principale e atownsend
 ed Etiopia hanno risposto 200; Private.coffee 504 e VK/MapRVA timeout in quel
 momento — è esattamente per questo che esistono riposo e fallback, non martellamento.
+
+## Aggiornamento 30 dicembre 2026 sera — mappa non generata, errore spagnolo
+
+Segnalazione Ovi: la mappa non si genera, errore tipo "volver a intentarlo o
+bajar las calles". Diagnosi: in generazione `fetch_features` chiedeva prima i
+provider Overpass e usava il respaldo Geofabrik solo dopo il fallimento dei
+gruppi tile; in anteprima succedeva lo stesso (due giri provider prima del
+respaldo sul PC). Inoltre il conteggio dei gruppi mancanti poteva essere
+sbagliato senza callback di progresso, l'errore finale era spagnolo generico e
+il fallback OSM API 0.6 non divideva i box cittadini troppo densi (HTTP 400
+per limite nodi).
+
+Ora: Geofabrik presente sul PC viene letto PRIMA dei provider sia in
+anteprima (ogni batch) sia in generazione (una lettura sola, mai riletta per
+ogni gruppo fallito); cache fresca resta prima in anteprima. Se il respaldo
+manca o non si legge: cache vecchia, provider leciti con riposi/backoff
+invariati, poi OSM API con box divisi in quattro al massimo due volte e cache
+per sotto-box. Errore e log in italiano con gruppi falliti/non ancora chiesti
+e passo concreto: «Riprova strade mancanti» oppure download una-tantum
+Geofabrik in Zona. Anti-crash invariato: soglie tile/strade/incroci/km e
+blocco mappa incompleta non sono stati indeboliti.

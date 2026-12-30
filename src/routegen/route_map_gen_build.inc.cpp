@@ -2954,7 +2954,7 @@ bool Gen::run() {
                       static_cast<int>(tiles.size()), dems.load() < 0 ? "..." : "OK");
         job.set(st);
     };
-    q_all = static_cast<int>((boxes.size() + 5) / 6);
+    q_all = static_cast<int>((boxes.size() + 2) / 3); // (fetch_features groups 3 boxes per query)
     tell();
     auto f_osm = std::async(std::launch::async, [&] {
         const bool ok = fetch_features(boxes, osm, cache, err, job, [&](int a, int b) {
@@ -2999,7 +2999,7 @@ bool Gen::run() {
     f_dem.get();
     f_photo.get();
     if (job.cancelled()) return false;
-    if (!streets_ok) return fail(err.empty() ? tr_lit("OpenStreetMap no respondió; probá de nuevo en un rato") : err);
+    if (!streets_ok) return fail(err.empty() ? "I provider OpenStreetMap non hanno risposto: mappa non generata incompleta. Riprova le strade mancanti in anteprima o scarica il respaldo Geofabrik (Zona)." : err);
     if (dems <= 0) return fail(tr_lit("No se pudieron bajar las alturas; probá de nuevo en un rato")); // (all of it flat at 0: no)
     if (!gtfs_shapes.empty() && !match_gtfs()) return fail(tr_lit("El recorrido no coincide con las calles del mapa"));
     log::info("routegen: data " + std::to_string(secs()) + " s");

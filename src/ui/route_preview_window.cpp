@@ -1424,7 +1424,7 @@ void draw_left() {
         note("Stato: linee e orari ci sono; mancano le strade di alcuni tile perche OpenStreetMap non ha risposto. "
              "La cache gia scaricata resta valida.");
     }
-    if (ImGui::Button(tr_lit("Volver a bajar las calles"), ImVec2(-1.f, 0.f))) rg::refresh_streets(), again();
+    if (ImGui::Button("Riscarica le strade", ImVec2(-1.f, 0.f))) rg::refresh_streets(), again();
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr_lit("Las calles bajadas se guardan diez días. Si acabás de corregir algo en OpenStreetMap, esto lo trae ahora."));
     // Geofabrik spare (docs/provider-osm-fallback.md): one download, then the
     // streets come off this disk when no Overpass mirror answers.
@@ -1781,7 +1781,7 @@ void draw_bottom(float w) {
         omsi::log::info(omsi::tile_guard::checkpoint_line(work, 0) + " preview=ready " + guard.message_it);
     }
     if (const int missing = rg::preview_job().missing_tiles(); missing > 0 && !job.busy())
-        b = "Mancano strade (" + std::to_string(missing) + " tile): mappa non generata incompleta, riprova «Volver a bajar las calles».", cb = theme::danger;
+        b = "Mancano strade (" + std::to_string(missing) + " tile): mappa non generata incompleta. Premi «Riprova strade mancanti» o scarica il respaldo Geofabrik (Zona).", cb = theme::danger;
     if (b.empty() && s.pv && (s.tiles.size() > 150 || !guard.allowed_single_shot)) {
         b = guard.message_it;
         if (s.tiles.size() > omsi::tile_guard::kSafeTiles)

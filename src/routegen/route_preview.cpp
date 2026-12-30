@@ -188,6 +188,34 @@ void fetch(Session& s, Got& g) {
         }
         g.d = {};
     }
+    // Geofabrik spare FIRST when it is on disk (every batch: route tiles,
+    // adjacent streets, other-lines relations): retrying missing streets
+    // must not ask down mirrors for two rounds before using the PC copy.
+    const auto use_region = [&]() -> bool {
+        if (s.cache.empty() || !region_covers(s.cache, g.b.boxes)) return false;
+        std::string rerr;
+        if (!read_region(s.cache, g.b.boxes, g.d, rerr, &s.job)) {
+            log::warn("FEDITOR-RENEW anteprima: respaldo Geofabrik presente ma non letto (" + rerr + "); provo cache/provider");
+            g.d = {};
+            return false;
+        }
+        if (g.b.rels) {
+            std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
+        } else {
+            std::erase_if(g.d.ways, [](const auto& w) { return !wanted_way(w.second.tags); });
+            std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
+            std::unordered_set<std::int64_t> used;
+            for (const auto& [id, w] : g.d.ways) used.insert(w.nodes.begin(), w.nodes.end());
+            std::erase_if(g.d.nodes, [&](const auto& n) { return !used.count(n.first); });
+        }
+        note_region_used();
+        log::info("FEDITOR-RENEW anteprima: strade/linee dal respaldo Geofabrik sul PC, nessun server chiesto (batch " +
+                  std::string(g.b.rels ? "relazioni" : g.b.route ? "linea" : "adiacenti") + ", " +
+                  std::to_string(g.b.tiles.size()) + " tile)");
+        g.ok = true;
+        return true;
+    };
+    if (use_region()) return;
     std::string err;
     const std::string t = overpass(g.b.rels ? "[out:json][timeout:90];(" + body + ")->.w;rel(bw.w)[type=route][route~\"^(bus|trolleybus|minibus)$\"];out body;"
                                             : "[out:json][timeout:90];(" + body + ");out body;>;out skel qt;",
@@ -208,33 +236,7 @@ void fetch(Session& s, Got& g) {
         return;
     }
     g.d = {};
-    // Geofabrik spare for EVERY preview batch (route tiles, adjacent streets and
-    // other-lines relations alike): Peschiera Borromeo showed the red
-    // "I server di OpenStreetMap non rispondono" on every line while only the
-    // route batches could fall back, so adjacent/relation batches stayed missing
-    // even with the region extract on disk. If the extract is here, the missing
-    // streets/relations come out of it instead of asking anybody.
-    if (!s.cache.empty() && region_covers(s.cache, g.b.boxes)) {
-        std::string rerr;
-        if (read_region(s.cache, g.b.boxes, g.d, rerr, &s.job)) {
-            if (g.b.rels) {
-                std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
-            } else {
-                std::erase_if(g.d.ways, [](const auto& w) { return !wanted_way(w.second.tags); });
-                std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
-                std::unordered_set<std::int64_t> used;
-                for (const auto& [id, w] : g.d.ways) used.insert(w.nodes.begin(), w.nodes.end());
-                std::erase_if(g.d.nodes, [&](const auto& n) { return !used.count(n.first); });
-            }
-            note_region_used();
-            log::info("FEDITOR-RENEW anteprima: strade/linee dal respaldo Geofabrik sul PC, nessun server chiesto (batch " +
-                      std::string(g.b.rels ? "relazioni" : g.b.route ? "linea" : "adiacenti") + ", " +
-                      std::to_string(g.b.tiles.size()) + " tile)");
-            g.ok = true;
-            return;
-        }
-        g.d = {};
-    }
+    if (use_region()) return; // (extract arrived meanwhile, or first read failed transiently)
     if (!s.cache.empty()) look_up_region(s.cache, g.b.boxes); // (so the window can offer the one-time Geofabrik download)
     if (g.b.rels || !g.b.route) return; // (OSM API box fallback below is route tiles only, one box at a time)
     if (!servers_rest().empty()) return; // (they asked for time: the window says until when)
@@ -949,7 +951,7 @@ void Work::run() {
         std::string e = bad;
         if (!failed.empty()) {
             char b[200];
-            std::snprintf(b, sizeof(b), tr_lit("Faltan las calles de %d tiles: OpenStreetMap no respondió"), static_cast<int>(failed.size()));
+            std::snprintf(b, sizeof(b), "Mancano le strade di %d tile: i provider OpenStreetMap non hanno risposto", static_cast<int>(failed.size()));
             const std::string rest = servers_rest();
             e += (e.empty() ? "" : "\n") + (rest.empty() ? std::string(b) : rest);
             e += "\nStato: le linee e gli orari ci sono; mancano solo le strade di quei tile. "

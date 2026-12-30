@@ -502,7 +502,7 @@ std::string servers_rest_for(const std::vector<bool>& eligible) {
     localtime_s(&tm, &at);
     char hour[16], b[300];
     std::snprintf(hour, sizeof(hour), "%02d:%02d", tm.tm_hour, tm.tm_min);
-    std::snprintf(b, sizeof(b), tr_lit("Los servidores de OpenStreetMap pidieron esperar hasta las %s"), hour);
+    std::snprintf(b, sizeof(b), "I server OpenStreetMap hanno chiesto di aspettare fino alle %s (riposo provider rispettato)", hour);
     return b;
 }
 std::string servers_rest() { return servers_rest_for(std::vector<bool>(kServers, true)); }
@@ -583,7 +583,7 @@ std::string overpass_quick(const std::string& query, std::string& err) {
         err.clear();
         return t;
     }
-    err = r->err.empty() ? std::string(tr_lit("Los servidores de OpenStreetMap no responden")) : r->err;
+    err = r->err.empty() ? std::string("I server OpenStreetMap non rispondono") : r->err;
     lk.unlock();
     auto old = kept_answer(query, 3650);
     if (!old.empty()) err.clear();
@@ -614,7 +614,7 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
     using clk = std::chrono::steady_clock;
     const std::string body = "data=" + url_escape(query);
     int wait = 4000; // (grows x2 per round, capped, with jitter: mirrors recover, hammering does not help)
-    if (no_servers()) return err = tr_lit("Los servidores de OpenStreetMap no responden"), std::string();
+    if (no_servers()) return err = "I server OpenStreetMap non rispondono", std::string();
     const std::vector<bool> eligible = eligible_providers(query);
     int eligible_count = 0;
     for (bool y : eligible) eligible_count += y ? 1 : 0;
@@ -681,8 +681,8 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
                     log::info(std::string("overpass ") + kHosts[h] + ": left alone for " + std::to_string(asked) + " s");
                 }
             }
-            err = std::string(tr_lit("Los servidores de OpenStreetMap no responden")) + " (" +
-                  (resp.status ? std::to_string(resp.status) : resp.error) + ")";
+            err = "Provider " + std::string(kProviders[h].name) + " non ha risposto (" +
+                  (resp.status ? "HTTP " + std::to_string(resp.status) : resp.error) + "); provo gli altri provider leciti e la cache";
             log::info(std::string("overpass ") + kProviders[h].name + " " + kHosts[h] + " -> " + std::to_string(resp.status) + " " + resp.error + " " + why_not(t) +
                       " | FEDITOR-RENEW: server lento/occupato, lo lascio riposare e provo un altro mirror");
         }
@@ -759,20 +759,37 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
     look_up_region(cache, boxes);
     const bool spare = region_covers(cache, boxes);
     std::mutex region_mu;
-    bool region_read = false;
-    // nobody answers: all of it at once out of the file of the region kept here
+    bool region_read = false, region_tried = false;
+    // Geofabrik on disk FIRST (generation): if the extract is already here the
+    // map must not depend on Overpass mirrors being awake. Before, generation
+    // asked the providers first and only fell back per failed group, so a
+    // provider outage could still stop the map with the spare on the PC.
     const auto from_region = [&](std::string& err) {
         std::lock_guard<std::mutex> lk(region_mu);
         if (region_read) return true;
+        if (region_tried) return false; // (never re-read a huge .pbf per failed group)
+        region_tried = true;
         OsmData d;
-        if (!spare || !read_region(cache, boxes, d, err, &job)) return false;
+        if (!spare || !read_region(cache, boxes, d, err, &job)) {
+            if (spare) log::warn("FEDITOR-RENEW generazione: respaldo Geofabrik presente ma non letto (" + err + "); provo cache e provider");
+            return false;
+        }
         region_read = true;
         note_region_used();
-        job.note(tr_lit("OpenStreetMap no respondió: las calles salieron del archivo de la región guardado en tu PC."));
+        job.note("Strade dal respaldo Geofabrik sul PC: nessun server OpenStreetMap chiesto.");
+        log::info("FEDITOR-RENEW generazione: strade dal respaldo Geofabrik sul PC, provider non chiesti");
         std::lock_guard<std::mutex> l2(mu);
         merge(all, std::move(d));
         return true;
     };
+    if (spare && !job.cancelled()) {
+        std::string rerr;
+        if (from_region(rerr)) {
+            finished = static_cast<int>(total);
+            if (progress) progress(finished, static_cast<int>(total));
+            return true;
+        }
+    }
     auto one = [&](std::size_t g) -> bool {
         if (job.cancelled()) return false;
         std::error_code ec;
@@ -856,10 +873,13 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
                 all_err = err;
                 return false;
             } else {
-                // the query servers are down: the same area from OpenStreetMap itself, a box at a time
+                // Providers down: OSM API 0.6 last resort, one box at a time.
+                // Dense city tiles can exceed its node limit (HTTP 400): split
+                // that box in four (twice at most), cache every sub-box, and
+                // never promote a partial answer. Retry-After is respected.
                 t.clear();
-                for (std::size_t i = g * kPer; i < (std::min)(boxes.size(), (g + 1) * kPer); ++i) {
-                    const auto& b = boxes[i];
+                std::function<bool(const Box&, int)> api_box = [&](const Box& b, int depth) -> bool {
+                    if (job.cancelled()) return false;
                     char u[256];
                     std::snprintf(u, sizeof(u), "https://api.openstreetmap.org/api/0.6/map.json?bbox=%.5f,%.5f,%.5f,%.5f", b.w,
                                   b.s, b.e, b.n);
@@ -867,44 +887,62 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
                     std::snprintf(fb, sizeof(fb), "box_%016zx.json", std::hash<std::string>{}(u));
                     const fs::path bf = cache.empty() ? fs::path{} : cache / fb;
                     std::string bt;
+                    int status = 0;
                     if (!bf.empty() && fs::exists(bf, ec)) {
                         std::ifstream in(bf, std::ios::binary);
                         bt.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-                    } else {
+                        if (!parse_osm_json(bt, d)) bt.clear(); // (corrupt cache: ask again, do not poison the map)
+                    }
+                    if (bt.empty()) {
                         for (int k = 0; k < 3 && bt.empty(); ++k) {
                             const auto resp = http::http_get(widen(u), kUa);
+                            status = resp.status;
                             if (resp.status == 200) bt.assign(resp.body.begin(), resp.body.end());
-                            else if (resp.retry_after > 10) break; // (it is left alone too)
+                            else if (resp.retry_after > 10) break; // (it asked for time: left alone)
+                            else if (resp.status == 400) break; // (too dense: split below, hammering does not help)
                             else if (!pause(2000 * (k + 1), &job)) return false;
                         }
-                        if (!bt.empty()) write_cache_atomic(bf, bt);
+                        if (!bt.empty() && parse_osm_json(bt, d)) write_cache_atomic(bf, bt);
+                        else bt.clear();
                     }
-                    if (bt.empty() || !parse_osm_json(bt, d)) {
+                    if (!bt.empty()) return true;
+                    if (depth < 2 && (status == 400 || status == 0)) {
+                        log::info("FEDITOR-RENEW generazione: box OSM API troppo denso, lo divido in quattro e riprovo con calma");
+                        const double ms = (b.s + b.n) / 2, mw = (b.w + b.e) / 2;
+                        return api_box({b.s, b.w, ms, mw}, depth + 1) && api_box({b.s, mw, ms, b.e}, depth + 1) &&
+                               api_box({ms, b.w, b.n, mw}, depth + 1) && api_box({ms, mw, b.n, b.e}, depth + 1);
+                    }
+                    log::warn("FEDITOR-RENEW generazione: OSM API non ha dato un box (HTTP " + std::to_string(status) + ")");
+                    return false;
+                };
+                for (std::size_t i = g * kPer; i < (std::min)(boxes.size(), (g + 1) * kPer); ++i)
+                    if (!api_box(boxes[i], 0)) {
                         std::lock_guard<std::mutex> lk(mu);
                         all_err = err;
                         return false;
                     }
-                    if (job.cancelled()) return false;
-                }
                 err.clear();
             }
         }
         std::lock_guard<std::mutex> lk(mu);
         merge(all, std::move(d));
-        if (progress) progress(++finished, static_cast<int>(total));
+        ++finished; // (count even without a progress callback: the missing-groups error must be exact)
+        if (progress) progress(finished, static_cast<int>(total));
         return true;
     };
     // (two at a time: what the public servers put up with from one visitor)
     std::atomic<std::size_t> next{0};
     std::atomic<bool> good{true};
+    std::atomic<int> failed_groups{0};
     std::vector<std::thread> th;
     for (std::size_t t = 0; t < (std::min)(total, static_cast<std::size_t>(2)); ++t)
         th.emplace_back([&] {
             for (std::size_t g; good && (g = next++) < total;) {
                 try {
-                    if (!one(g)) good = false;
-                } catch (const std::exception&) {
-                    good = false;
+                    if (!one(g)) good = false, ++failed_groups;
+                } catch (const std::exception& e) {
+                    log::warn(std::string("FEDITOR-RENEW generazione: gruppo strade fallito: ") + e.what());
+                    good = false, ++failed_groups;
                 }
             }
         });
@@ -913,10 +951,13 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
         // Never pretend complete: say how much is missing; what did arrive
         // stays in the cache, so a later retry only asks for the rest and
         // does not hammer the mirrors again for the whole map.
-        char b[256];
-        std::snprintf(b, sizeof(b), tr_lit("Faltan las calles de %d de %d grupos de tiles: OpenStreetMap no respondió. La mapa NO se generó incompleta; lo bajado queda en caché, reintenta cuando responda."),
-                      static_cast<int>(total) - finished, static_cast<int>(total));
-        log::warn(std::string("routegen: fetch_features incomplete: ") + b);
+        char b[512];
+        const int not_tried = static_cast<int>(total) - finished - failed_groups.load();
+        std::snprintf(b, sizeof(b),
+                      "Mancano le strade di %d gruppi tile su %d (%d falliti, %d non ancora chiesti): i provider OpenStreetMap non hanno risposto e non c'e un respaldo Geofabrik leggibile sul PC. "
+                      "La mappa NON e stata generata incompleta; quello gia scaricato resta in cache. Premi «Riprova strade mancanti» in anteprima, oppure scarica una volta sola il respaldo Geofabrik (Zona) e riprova: poi le strade escono dal PC.",
+                      static_cast<int>(total) - finished, static_cast<int>(total), failed_groups.load(), not_tried < 0 ? 0 : not_tried);
+        log::warn(std::string("FEDITOR-RENEW generazione strade incomplete: ") + b);
         if (all_err.empty()) all_err = b;
         else all_err += "\n" + std::string(b);
     }
