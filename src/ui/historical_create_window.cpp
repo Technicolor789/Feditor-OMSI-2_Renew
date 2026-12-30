@@ -77,7 +77,7 @@ std::string url_encode(const std::string& s) {
 }
 struct Op { const char* name; std::vector<const char*> domains; };
 std::vector<Op> operators_for(const std::string& city) {
-    if (city == "viareggio" || city == "lucca") return {{"Lazzi", {"lazzi.it", "lazzibus.it"}}, {"CTT Nord/Vaibus", {"cttnord.it", "lucca.cttnord.it"}}, {"SITA/sitabus", {"sitabus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
+    if (city == "viareggio" || city == "lucca" || city == "camaiore" || city == "pietrasanta" || city == "forte dei marmi" || city == "seravezza" || city == "stazzema" || city == "massarosa" || city == "torre del lago") return {{"Lazzi", {"lazzi.it", "lazzibus.it"}}, {"CTT Nord/Vaibus", {"cttnord.it", "lucca.cttnord.it"}}, {"SITA/sitabus", {"sitabus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
     if (city == "firenze") return {{"ATAF", {"ataf.net"}}, {"Lazzi", {"lazzi.it"}}, {"SITA/sitabus", {"sitabus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
     if (city == "pisa") return {{"CTT Nord/CPT", {"cttnord.it", "pisa.cttnord.it"}}, {"Lazzi", {"lazzi.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
     if (city == "livorno") return {{"CTT Nord/ATL", {"cttnord.it", "livorno.cttnord.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
@@ -262,6 +262,35 @@ void draw_historical_create() {
         if (ImGui::SmallButton("AT orari ufficiali (at-bus.it)")) open_url("https://www.at-bus.it/it/linee-e-orari");
         ImGui::SameLine();
         if (ImGui::SmallButton("AT servizi scolastici")) open_url("https://www.at-bus.it/it/serviziscolastici");
+        // Macchina del tempo Versilia (Ovi 2026-12-30, integrazione pulita
+        // Renew, NON patch R1-R8 applicata): preset anno+citta per le citta
+        // versiliesi. Onesta: geometria OSM di oggi finche uno snapshot OSM
+        // datato non e provato (Overpass attic/ohsome: chiave utente e
+        // copertura da verificare, mai strade moderne spacciate per vecchie);
+        // orari verdi solo periodo stampato (Viareggio Lazzi 2005 provato),
+        // Wayback da solo giallo, anno sbagliato rosso mai rietichettato.
+        // Ere: prima del 1/11/2021 Lazzi/CTT Nord-Vaibus (contesto CLAP/
+        // C.LU.B./VAIBUS da documentare caso per caso), dal 2021 Autolinee
+        // Toscane stagioni reali. Anti-crash invariato: 1600 tile max.
+        ImGui::SeparatorText("Macchina del tempo Versilia");
+        ImGui::TextWrapped("Citta Versilia: Viareggio, Torre del Lago, Camaiore, Pietrasanta, Forte dei Marmi, Seravezza, Stazzema, Massarosa. Scrivi citta+anno sopra e premi Crea: verde solo orari con periodo stampato che copre l'anno (Viareggio Lazzi 2005 provato), giallo cerca Wayback/PDF datati, rosso mai rietichettare anni vicini.");
+        ImGui::TextWrapped("Mappa: strade/case/fermate OSM di oggi etichettate come oggi; snapshot strade datato solo se fonte datata provata, altrimenti niente finzione storica. Generazione a fasi da 100 tile, blocco anti-crash sopra 1600 tile: Versilia intera in una mappa sola no, una citta/linea alla volta.");
+        if (ImGui::SmallButton("Wayback Lazzi (Versilia)")) open_url(cdx_url("lazzi.it", s.year, s.city));
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Wayback CTT Nord")) open_url(cdx_url("cttnord.it", s.year, s.city));
+        ImGui::SameLine();
+        if (ImGui::Button("Esporta piano Versilia anno+citta (JSON)", ImVec2(-1.f, 30.f))) {
+            std::ofstream plan(std::filesystem::current_path() / "feditor_versilia_macchina_del_tempo.json", std::ios::binary);
+            if (plan) {
+                plan << "{\n  \"city\":\"" << s.city << "\",\"year\":" << s.year << ",\n"
+                     << "  \"verdict_rule\":\"green only printed period covering year; Wayback alone yellow; wrong year red, never relabelled\",\n"
+                     << "  \"proven\":\"Viareggio Lazzi 2005 two lines only\",\n"
+                     << "  \"geometry\":\"OSM today labelled today unless dated snapshot proven\",\n"
+                     << "  \"operators_era\":\"pre-2021-11-01 Lazzi/CTT Nord-Vaibus to document; from 2021 Autolinee Toscane real seasons\",\n"
+                     << "  \"tile_guard\":{\"safe\":400,\"warn\":900,\"block\":1600,\"phase\":100}\n}\n";
+                s.status = "Piano Versilia esportato: feditor_versilia_macchina_del_tempo.json";
+            } else s.status = "Export piano Versilia fallito: cartella non scrivibile.";
+        }
         ImGui::SeparatorText("GTFS via internet (aggiornato)");
         ImGui::TextWrapped("GTFS ufficiale di oggi = dati di oggi, mai rietichettato come anno storico. Verde solo se il periodo nel feed copre l'anno; per anni passati serve versione archiviata con periodo provato. Download/cache/validazione: tools/gtfs_sources.py");
         if (ImGui::SmallButton("Feed Autolinee Toscane (CC-BY-4.0)"))
