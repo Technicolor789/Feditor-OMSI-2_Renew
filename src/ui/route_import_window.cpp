@@ -1390,6 +1390,14 @@ void step_line() {
         tip(tr_lit("Opcional: deja sólo las de una ciudad o provincia. El número es cuántas líneas de la búsqueda hay ahí."));
     }
     draw_pdf_box(nullptr); // Ovi: PDF rectangle under the search bar, always visible
+    {   // Ovi 2026-12-30 screenshot Viareggio: torna indietro nel tempo mancava qui.
+        const std::string preset = s.zone.substr(0, s.zone.find(','));
+        const std::string label = preset.empty() ? std::string("Macchina del tempo: anno + citta (orari storici veri)")
+                                                 : "Macchina del tempo: " + preset + " - scegli l'anno";
+        if (ImGui::Button((label + "##timemachine").c_str(), ImVec2(-1.f, 34.f)))
+            open_historical_create_city(preset.empty() ? std::string("Viareggio") : preset);
+        tip("Solo dati storici veri: verde se il periodo stampato nel PDF copre l'anno, giallo Wayback da solo, GTFS moderno mai rietichettato. Fonti visibili nella finestra.");
+    }
     if (s.cc == "IT") draw_lombardia_zone_panel(s.zone);
     const bool mine = v.own == own && (own || v.cc == s.cc); // (else it still answers for the country before)
     if (mine) draw_state(v);

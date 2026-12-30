@@ -32,6 +32,7 @@ void draw_route_import();
 void set_route_import_folder(const std::string& folder); // (the name already typed for the map)
 // "Linea storica": anno + città + Crea (historical_create_window.cpp)
 void open_historical_create();
+void open_historical_create_city(const std::string& city); // preset from line wizard zone
 void draw_historical_create();
 // The depot file (.hof) of a map, and into the buses with it (hof_window.cpp)
 void open_hof_window();

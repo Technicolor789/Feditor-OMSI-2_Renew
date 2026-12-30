@@ -197,6 +197,15 @@ bool export_lazzi_sidecar(std::string& where) {
 } // namespace
 
 void open_historical_create() { hs().open = true; }
+void open_historical_create_city(const std::string& city) {
+    auto& s = hs();
+    std::string preset = city.substr(0, city.find(',')); // "Viareggio, Tuscany" -> Viareggio
+    while (!preset.empty() && preset.back() == ' ') preset.pop_back();
+    if (!preset.empty()) std::snprintf(s.city, sizeof(s.city), "%s", preset.c_str());
+    s.searched = false;
+    s.status = "Macchina del tempo: solo orari d'epoca veri. Verde = periodo stampato nel PDF copre l'anno; Wayback da solo = giallo; GTFS moderno mai rietichettato.";
+    s.open = true;
+}
 
 void draw_historical_create() {
     auto& s = hs();
@@ -210,6 +219,7 @@ void draw_historical_create() {
     if (s.year > 2100) s.year = 2100;
     ImGui::InputText("Città", s.city, sizeof(s.city));
     if (ImGui::Button("Crea", ImVec2(-1.f, 34.f))) { s.searched = true; s.status.clear(); }
+    if (!s.status.empty()) ImGui::TextWrapped("%s", s.status.c_str());
     if (s.searched) {
         const std::string city = lower(s.city);
         const auto ops = operators_for(city);
@@ -218,6 +228,10 @@ void draw_historical_create() {
             ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.f), "VERDE: Lazzi 2005 provato da PDF");
             ImGui::BulletText("Casoli - Camaiore - Ospedale Versilia - Viareggio");
             ImGui::BulletText("Viareggio - Ospedale Versilia - Camaiore - Santa Lucia - La Culla");
+            ImGui::TextWrapped("Fonti visibili (periodo stampato nel PDF): Casoli-Viareggio 14/11/2005 al 30/6/2005 (anomalia come stampata); Viareggio-La Culla 01/09/2005-30/06/2006.");
+            if (ImGui::SmallButton("Fonte PDF Lazzi Casoli 2005 (Wayback)")) open_url("https://web.archive.org/web/20060506074329/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Casoli%209%202005.pdf");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Fonte PDF Lazzi La Culla 2005 (Wayback)")) open_url("https://web.archive.org/web/20060506074226/http://www.lazzi.it/public/documenti/orari%20invernali05/Viareggio%20Ospedale%20La%20Culla%209%202005.pdf");
             ImGui::TextWrapped("Fermate in ordine ed esempi orari nel sidecar esportabile. Mappa reale OSM Viareggio (oggi): 36 tile da 300 m. Geometria di oggi, orari 2005.");
             if (ImGui::Button("Esporta orari Lazzi 2005 (JSON + CSV fermate)", ImVec2(-1.f, 32.f))) {
                 std::string where;
