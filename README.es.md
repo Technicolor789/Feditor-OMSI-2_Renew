@@ -28,18 +28,48 @@ Feditor es gratis y de código abierto, y va a seguir así. Si te ahorra horas d
 
 </div>
 
+> **Novedad: convertí mapas entre OMSI 2 y Proton Bus, en los dos sentidos.** Llevá tu mapa de OMSI a Proton Bus Simulator con sus calles, líneas, paradas, gente y tráfico, o traé un mapa de Proton a OMSI y editá su terreno. [Ver las novedades](#novedades-de-la-146)
+
 Feditor es un editor de mapas para OMSI 2, gratis y de código abierto. Abre tus mapas tal como están y los guarda en sus
-formatos originales. Con el editor abierto podés poner un bus de tu instalación y manejarlo con la simulación de
-vehículos de [openOMSI](https://github.com/openOMSI-org/openOMSI): movés una calle y la recorrés al segundo.
+formatos originales. Con el editor abierto podés poner un bus de tu instalación y manejarlo: movés una calle y la recorrés al segundo.
 
 Sin publicidad, sin cuentas y sin versión paga. Necesitás Windows 10 u 11 y tu propio OMSI 2. La única descarga oficial
 está en [Releases](https://github.com/FelixAyram/Feditor-OMSI-2/releases).
 
-**En esta página:** [Novedades de la 1.44](#novedades-de-la-144) · [Qué podés hacer](#qué-podés-hacer) ·
+**En esta página:** [Novedades de la 1.46](#novedades-de-la-146) · [Qué podés hacer](#qué-podés-hacer) ·
 [Instalar](#descargar-e-instalar) · [Requisitos](#requisitos-del-sistema) · [Controles](#controles) ·
 [Rendimiento](#rendimiento-cómo-llegar-a-60-fps) · [Preguntas](#preguntas-frecuentes) · [Compilar](#compilar-desde-el-código)
 
 ---
+
+## Novedades de la 1.46
+
+- **Alturas y edificios medidos:** donde el país publica sus mediciones, los mapas nuevos usan su propio relieve (Mapterhorn; casi toda Europa, Estados Unidos, Japón y otros) y el contorno y la altura real de cada edificio: Hong Kong, Países Bajos, Francia, Estonia, Nueva York, las ciudades japonesas de PLATEAU y, en Alemania, Renania del Norte-Westfalia, Baviera, Renania-Palatinado, Berlín y Brandeburgo. En el resto sigue como antes, con las alturas mundiales de 30 m. Para otra ciudad de awesome-citygml, dejá su archivo en la carpeta que abre «Edificios CityGML propios». Buenos Aires (cada volumen de la ciudad, 168 MB que se bajan una sola vez) y São Paulo también usan la altura medida de cada edificio.
+- **Texturas reales de los edificios:** PLATEAU, de Japón, publica muchos de sus edificios fotografiados desde el aire. Feditor te avisa cuando la zona las tiene, las baja y pone esos edificios con su forma y sus fachadas. Para otras ciudades que las publican, dejá el archivo CityGML con sus imágenes en la misma carpeta. Se puede apagar.
+- **Unir mapas:** ya no sale el aviso de que los mapas están demasiado lejos para unir el terreno: se unen a cualquier distancia, y un objeto perdido a kilómetros ya no molesta.
+- **Al abrir:** un mensaje corto recuerda que Feditor es gratis, que recomendarlo ayuda y cómo donar si podés. Con un clic seguís.
+- **Líneas de otros años:** buscá una línea como era en otro año, aunque ya no exista. Desde 2012 sale de la historia de OpenStreetMap; de antes, como 2007, sólo lo que alguien guardó en OpenHistoricalMap o en un archivo de horarios viejo. Las calles son las de hoy y el horario es inventado.
+- **Mapas generados:** alturas más parejas en lomas, terrazas y autopistas elevadas, lado de manejo a elección, y las calles de un pack de splines instalado en lugar del dibujo de Feditor.
+- **Lista de objetos:** «Guardar y usar» funciona también si no le pusiste nombre.
+- **Proton Bus:** la ventana ya no se congela al elegir una carpeta, y podés pegar una ruta para que busque ahí. Tiene su propia tarjeta junto a crear, fusionar y desde una línea, y encuentra los mapas de mods que ya tenga Proton. También va el suelo pintado (adoquín, asfalto). Los objetos con archivos protegidos por su autor no se copian: van otros simples del mismo tamaño hechos por Feditor (casas, faroles, carteles, refugios), y los cruces los arma el generador de cruces de Feditor. Cada línea puede llevar buses de IA con la frecuencia de su horario, y las salidas van en la imagen del recorrido y en `horarios.txt`. Los mapas que trae Proton adentro no se pueden convertir, y Proton no permite fijar un modelo de bus de IA por línea.
+- **Traer mapas de Proton:** las casas y calles entran del lado correcto, el terreno toma la forma del suelo del mapa y lo reemplaza, y los caminos de autos y buses quedan sobre la calle con las curvas redondeadas. También entran los caminos escritos directo en los archivos del mapa.
+- **Minimapa:** ahora muestra también los carriles sobre los cruces que son objetos.
+- **Vida en la calle:** más gente caminando y esperando, en la cantidad que elijas. Van hasta una parada, suben a un auto estacionado, bajan de uno y siguen a pie, o esperan en el cordón a un auto que va a parar en doble fila. Dos bocinazos mandan a otro lugar a un auto en doble fila.
+- **Tráfico:** bicis, monopatines y motos van por el costado y se apartan con la bocina, con una colisión más chica. El tráfico lejano puede actualizarse menos seguido para ahorrar procesador. Las luces ya no se despegan de los autos, y frenan bien antes de doblar una esquina.
+- **Tu bus:** se puede reparar después de un choque, rebota menos al chocar rápido y hay una colisión precisa opcional que sigue su forma real, espejos incluidos. Ver colisiones también dibuja en azul el suelo de las calles (`.sli`). Las pinturas se ven más nítidas. La presión de las ruedas es más fácil de cambiar.
+- **Tu viaje:** se elige paso a paso: línea, día, recorrido y hora de salida. El cartel «Parada solicitada» avisa cuando alguien quiere bajar de tu bus, y el viaje termina solo en la última parada cuando bajaron todos.
+- **Manejo:** el volante tiene su propio modo (K) y sus ajustes de force feedback, separados del mouse. El mouse no se sale de la ventana al manejar. Todo se pausa cuando cambiás de programa.
+- **Calles y objetos:** las calles con un perfil de altura más angosto que la calzada ahora sostienen el bus, y el bus ya no choca con la parte invisible de los objetos. Las calles que salían negras se ven con sus colores. Los cruces puestos inclinados ya no levantan ni hunden a los autos y al bus.
+- **Cruces:** los autos de la IA pasan si de verdad tienen lugar, y cuando dos se traban en un cruce uno retrocede y deja pasar al otro. Ya no suben a la vereda para entrar a un estacionamiento ni dan la vuelta en medio de una calle que sigue.
+- **Sonido de las gomas:** cada goma suena según la velocidad, el piso, la presión, la temperatura, la carga y los golpes, y el relieve del material del piso se escucha. Se puede bajar o apagar.
+- **Botón Tráfico:** al lado de Buses en la barra de arriba, con los ajustes de autos y gente.
+- **Tránsito por la izquierda:** en mapas del Reino Unido y otros, la gente espera del lado de la vereda y no en la calle, y ya no flota a la altura del cartel de la parada.
+
+## Novedades de la 1.45
+
+- **Exportar a Proton Bus:** llevá un mapa a Proton Bus Simulator con sus líneas, paradas, gente que sube, minimapa y miniatura.
+- **Importar de Proton Bus:** traé un mapa de Proton y manejalo en Feditor y openOMSI. El mapa sigue siendo de su autor: para publicarlo hace falta su permiso.
+- **Apoyar el proyecto:** después de una hora de uso, Feditor muestra una sola vez cómo colaborar. Sigue siendo gratis.
 
 ## Novedades de la 1.44
 
@@ -457,8 +487,8 @@ El editor también arranca en oscuro, sin ventanas blancas.
 
 ### Manejar un bus dentro del editor
 
-Elegí cualquier bus de tu OMSI 2, ponelo en el mapa y manejalo: motor, caja, sonidos, física y scripts vienen de la
-simulación de [openOMSI](https://github.com/openOMSI-org/openOMSI). El editor nunca se cierra: podés seleccionar una
+Elegí cualquier bus de tu OMSI 2, ponelo en el mapa y manejalo: con su motor, caja, sonidos, física y scripts.
+El editor nunca se cierra: podés seleccionar una
 spline, mover un objeto o cambiar la hora del día con el bus andando.
 
 - **Cámaras de la cabina como en OMSI**, sacadas del `.bus` del propio bus (F1 conductor, F2 pasajero, F3 exterior,
@@ -693,10 +723,6 @@ Desde la 1.41, la primera vez que abrís Feditor con internet, baja de este repo
 
 **¿Reemplaza al editor de OMSI 2?** Lo complementa: podés usar los dos sobre el mismo mapa.
 
-**¿Qué tiene que ver con openOMSI?** Feditor usa la simulación de vehículos de
-[openOMSI](https://github.com/openOMSI-org/openOMSI) (AGPL-3.0) para manejar buses y mover el tráfico IA. Son
-proyectos distintos.
-
 **¿Anda en mi notebook vieja?** Probablemente: mirá los [requisitos](#requisitos-del-sistema). El modo laptop
 se activa solo en PCs de 2 núcleos / 4 GB.
 
@@ -766,8 +792,9 @@ veteranos que ya nos dieron tanto. Si ayuda a una persona más a terminar el map
   sin relación con él.
 - **[MR Software](https://www.omnibussimulator.de/)** (Marcel Kuhnt y Rüdiger Hülsmann) — por crear OMSI y
   mantenerlo abierto a los mods durante tantos años.
-- **[openOMSI](https://github.com/openOMSI-org/openOMSI)** — la simulación de vehículos abierta que usa Feditor
-  para manejar buses y mover el tráfico IA.
+- **[openOMSI](https://github.com/openOMSI-org/openOMSI)** — el simulador libre y abierto para los buses y mapas de OMSI 2.
+- **[openMapper](https://github.com/turbo-devv/openMapper)** — un editor de mapas simple y abierto para openOMSI.
+- **[OpenAgus](https://github.com/agustinrichettajuan-collab/OpenAgus)** — un editor basado en openMapper, con muchas ideas para las calles de Buenos Aires.
 - **La comunidad de Blender y de herramientas**, que hizo posible que miles de personas creen contenido:
   **[Blender-O3D-IO](https://github.com/space928/Blender-O3D-IO-Public)** (space928, importa y exporta `.o3d`,
   `.sco` y `.cfg`), **[Blender-OMSI-Exporter](https://github.com/Road-hog123/Blender-OMSI-Exporter)**

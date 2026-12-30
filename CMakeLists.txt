@@ -37,6 +37,9 @@ add_library(omsi_core
     src/map/map_restore_points.cpp
     src/map/map_create.cpp
     src/map/map_merge.cpp
+    src/proton/files.cpp
+    src/proton/export.cpp
+    src/proton/import.cpp
     src/routegen/osm_data.cpp
     src/routegen/netex_import.cpp
     src/routegen/local_region.cpp
@@ -54,6 +57,10 @@ add_library(omsi_core
     src/routegen/signs.cpp
     src/routegen/fronts.cpp
     src/routegen/footprints.cpp
+    src/routegen/place_data.cpp
+    src/routegen/city_models.cpp
+    src/routegen/webp_lossless.cpp
+    src/routegen/spline_pack.cpp
     src/routegen/house_shapes.cpp
     src/routegen/city_look.cpp
     src/routegen/decor_shapes.cpp
@@ -225,6 +232,7 @@ add_library(omsi_core
     src/ui/route_preview_window.cpp
     src/ui/own_line_window.cpp
     src/ui/map_merge_ui.cpp
+    src/ui/proton_window.cpp
     src/ui/perf_panel.cpp
     src/ui/monitors.cpp
     src/ui/display_mode.cpp
@@ -464,6 +472,10 @@ add_executable(cross_sim src/test/cross_sim.cpp)
 target_link_libraries(cross_sim PRIVATE omsi_core gdiplus)
 add_executable(route_map_gen_test src/test/route_map_gen_test.cpp)
 target_link_libraries(route_map_gen_test PRIVATE omsi_core)
+
+# Proton Bus maps: out of a map and into one, from the console
+add_executable(proton_test src/test/proton_test.cpp)
+target_link_libraries(proton_test PRIVATE omsi_core)
 
 add_executable(junction_gen_test src/test/junction_gen_test.cpp)
 target_link_libraries(junction_gen_test PRIVATE omsi_core)

@@ -29,7 +29,9 @@ struct Stop {
 
 // Lo que el jugador puede elegir del mapa: una línea, un recorrido (tour) y un viaje (trip).
 struct Choice {
-    std::string line;      // nombre de la línea (.ttl, sin extensión)
+    std::string line;      // nombre de la línea (.ttl, sin extensión); en algunos mapas es el día (Saturday)
+    std::string number;    // la línea que ve la gente (la del viaje); la del .ttl si el mapa no la trae; vacía: fuera de servicio
+    std::string from;      // nombre de la primera parada
     std::string tour;      // número o nombre del recorrido ([newtour])
     std::string trip;      // nombre del viaje (.ttp, sin extensión)
     std::string terminus;  // destino del viaje
@@ -69,6 +71,7 @@ std::vector<Choice> choices();
 bool start(const Choice& c, bool at_first_stop);
 
 // Deja el viaje (el bus vuelve a ser un bus libre).
+void skip_to(int stop); // a later stop of the trip; the ones before it are given up
 void stop();
 
 // Estado actual (copia). Llamar desde el hilo de la UI.
