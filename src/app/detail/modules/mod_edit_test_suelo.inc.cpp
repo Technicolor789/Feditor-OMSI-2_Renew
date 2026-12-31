@@ -674,7 +674,8 @@
             const auto now = etg_print();
             const auto d = etg_diff(T.trail.back(), now);
             const auto steps = undo_stack.size();
-            T.bytes = (std::max)(T.bytes, etg_stack_bytes());
+            const std::size_t stack_bytes = etg_stack_bytes();
+            if (stack_bytes > T.bytes) T.bytes = stack_bytes;
             if (T.act.nothing && !d.empty()) etg_say("random " + T.act.name, false, d);
             if (!d.empty()) {
                 if (undo_stack.empty() || !redo_stack.empty()) etg_say("random " + T.act.name, false, "changed " + d + " with no step");
