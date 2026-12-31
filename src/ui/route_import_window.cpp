@@ -969,6 +969,7 @@ void draw_more(bool& next) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("File GTFS (.zip) o NeTEx (.xml/.xml.gz)");
     ImGui::SameLine(x);
+    ImGui::BeginDisabled(s.gtfs_url_job.valid()); // replacing a running std::async future would freeze the UI
     if (ImGui::Button((s.gtfs.empty() ? std::string(tr_lit("Elegir archivo...")) : path_utf8(s.gtfs.filename())).c_str(), ImVec2(-1.f, 0.f))) {
         wchar_t file[MAX_PATH]{};
         OPENFILENAMEW o{};
@@ -991,6 +992,7 @@ void draw_more(bool& next) {
             } else s.gtfs = chosen, s.source = 1, s.link_said.clear(), next = true;
         }
     }
+    ImGui::EndDisabled();
     tip("Un GTFS tuo, oppure un NeTEx (.xml/.xml.gz, es. CCISS NAP Lombardia): Feditor lo legge e lo converte in GTFS interno, con anteprima prima di importare. I PDF orari stanno nel rettangolo PDF sotto la barra di ricerca linee.");
     // Ovi's GTFS/NeTEx box: gtfs.zip, NeTEx, or the operator site itself
     // (Autoguidovie-style: Feditor crawls its orari pages). PDF timetables have

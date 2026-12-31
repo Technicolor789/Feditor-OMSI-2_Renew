@@ -267,9 +267,9 @@ void fetch(Session& s, Got& g) {
             const auto r = http::http_get(std::wstring(us.begin(), us.end()), kUa);
             status = r.status;
             if (r.status == 200) bt.assign(r.body.begin(), r.body.end());
-            else if (r.retry_after > 10 || r.status == 400) break;
+            else if (r.retry_after > 10 || r.status == 400 || r.status == 429 || r.status == 509) break; // asked for time / too dense: left alone
             else {
-                for (int ms = 0; ms < 2000 * (k + 1) && !s.job.cancelled(); ms += 100)
+                for (int ms = 0; ms < (std::max)(2000 * (k + 1), r.retry_after * 1000) && !s.job.cancelled(); ms += 100) // Retry-After honoured, never retry early
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
         }
@@ -286,7 +286,7 @@ void fetch(Session& s, Got& g) {
             }
             bt.clear();
         }
-        if (depth < 2 && (status == 400 || status == 0)) {
+        if (depth < 2 && status == 400) { // split only "too dense"; transport error (0) splitting multiplies requests and hangs
             log::info("FEDITOR-RENEW anteprima: box OSM API troppo denso, lo divido in quattro e riprovo con calma");
             const double ms = (b.s + b.n) / 2, mw = (b.w + b.e) / 2;
             return api_box({b.s, b.w, ms, mw}, depth + 1) && api_box({b.s, mw, ms, b.e}, depth + 1) &&

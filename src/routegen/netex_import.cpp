@@ -380,12 +380,21 @@ struct Parser {
                 auto& d = m.day_types[day_type];
                 const std::string v = lower_of(value);
                 const char* names[7] = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"};
-                for (int i = 0; i < 7; ++i) d.days[i] = v.find(names[i]) != std::string::npos;
-                if (v.find("everyday") != std::string::npos || v.find("all") != std::string::npos)
+                bool recognised = false;
+                for (int i = 0; i < 7; ++i)
+                    if (v.find(names[i]) != std::string::npos) d.days[i] = recognised = true; // OR: several PropertyOfDay add up
+                if (v.find("everyday") != std::string::npos) {
                     for (bool& x : d.days) x = true;
-                if (v.find("weekday") != std::string::npos)
+                    recognised = true;
+                }
+                if (v.find("weekend") != std::string::npos) { // NeTEx IT profile: Saturday+Sunday, never "no days"
+                    d.days[5] = d.days[6] = true;
+                    recognised = true;
+                } else if (v.find("weekday") != std::string::npos) {
                     for (int i = 0; i < 5; ++i) d.days[i] = true;
-                d.known = true;
+                    recognised = true;
+                }
+                if (recognised) d.known = true; // unknown token: calendar stays unknown, trips not silently dropped
             } else if (name == "FromDate" || name == "FromDateTime") {
                 if (period >= 0 && (in("OperatingPeriod") || in("UicOperatingPeriod"))) m.periods[period].from = ymd(value);
                 else if (m.valid_from.empty() || ymd(value) < m.valid_from) m.valid_from = ymd(value);

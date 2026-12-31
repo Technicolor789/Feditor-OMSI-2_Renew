@@ -121,9 +121,9 @@ std::optional<GlobalMap> load_global_map(const std::filesystem::path& global_cfg
     map.root = global_cfg.parent_path();
     map.global_cfg_path = global_cfg;
 
-    if (doc->contains("[name]") && !cfg::cfg_section(*doc, "[name]").empty())
+    if (doc->contains("[name]") && !cfg::cfg_section(*doc, "[name]").empty() && !cfg::cfg_section(*doc, "[name]")[0].empty())
         map.name = cfg::cfg_section(*doc, "[name]")[0][0];
-    if (doc->contains("[friendlyname]") && !cfg::cfg_section(*doc, "[friendlyname]").empty())
+    if (doc->contains("[friendlyname]") && !cfg::cfg_section(*doc, "[friendlyname]").empty() && !cfg::cfg_section(*doc, "[friendlyname]")[0].empty())
         map.friendly_name = cfg::cfg_section(*doc, "[friendlyname]")[0][0];
 
     map.world_coordinates = doc->contains("[worldcoordinates]");

@@ -520,6 +520,20 @@ else()
     target_compile_options(tile_stream_load_test PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# Every test target gets the main warning level + UTF-8 (C4819 on
+# non-ASCII test sources); no warning is suppressed anywhere.
+foreach(_feditor_test IN ITEMS autofill_path_geometry_test cross_sim route_map_gen_test proton_test
+        junction_gen_test spline_conform_test bng_parse_test spline_attach_parse_test
+        tile_stream_load_test occlusion_test keep_fps_test wc_tile_grid_test osc_script_test)
+    if(TARGET ${_feditor_test})
+        if(MSVC)
+            target_compile_options(${_feditor_test} PRIVATE /W4 "/permissive-" /utf-8)
+        else()
+            target_compile_options(${_feditor_test} PRIVATE -Wall -Wextra -Wpedantic)
+        endif()
+    endif()
+endforeach()
+
 add_executable(omsi_o3d_microbench src/test/o3d_microbench.cpp)
 target_link_libraries(omsi_o3d_microbench PRIVATE omsi_core)
 if(MSVC)

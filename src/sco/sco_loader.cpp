@@ -495,7 +495,7 @@ const SceneryObject* load_sco(const std::filesystem::path& sco_path) {
         if (k > 0 && k < ln.size() && ln[k] == '[') ln.insert(ln.begin(), '#');
     }
 
-    if (doc->contains("[friendlyname]") && !cfg::cfg_section(*doc, "[friendlyname]").empty())
+    if (doc->contains("[friendlyname]") && !cfg::cfg_section(*doc, "[friendlyname]").empty() && !cfg::cfg_section(*doc, "[friendlyname]")[0].empty())
         obj.friendly_name = cfg::cfg_section(*doc, "[friendlyname]")[0][0];
 
     if (doc->contains("[crossing_heightdeformation]") &&

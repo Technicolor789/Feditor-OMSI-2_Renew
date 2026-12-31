@@ -891,22 +891,22 @@ bool fetch_features(const std::vector<Box>& boxes, OsmData& all, const fs::path&
                     if (!bf.empty() && fs::exists(bf, ec)) {
                         std::ifstream in(bf, std::ios::binary);
                         bt.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-                        if (!parse_osm_json(bt, d)) bt.clear(); // (corrupt cache: ask again, do not poison the map)
+                        { OsmData probe; if (!parse_osm_json(bt, probe)) bt.clear(); else merge(d, std::move(probe)); } // corrupt cache parsed aside: prefix never poisons d
                     }
                     if (bt.empty()) {
                         for (int k = 0; k < 3 && bt.empty(); ++k) {
                             const auto resp = http::http_get(widen(u), kUa);
                             status = resp.status;
                             if (resp.status == 200) bt.assign(resp.body.begin(), resp.body.end());
-                            else if (resp.retry_after > 10) break; // (it asked for time: left alone)
+                            else if (resp.retry_after > 10 || resp.status == 429 || resp.status == 509) break; // (it asked for time: left alone)
                             else if (resp.status == 400) break; // (too dense: split below, hammering does not help)
-                            else if (!pause(2000 * (k + 1), &job)) return false;
+                            else if (!pause((std::max)(2000 * (k + 1), resp.retry_after * 1000), &job)) return false; // Retry-After honoured
                         }
-                        if (!bt.empty() && parse_osm_json(bt, d)) write_cache_atomic(bf, bt);
+                        if (!bt.empty()) { OsmData probe; if (parse_osm_json(bt, probe)) { merge(d, std::move(probe)); write_cache_atomic(bf, bt); } else bt.clear(); }
                         else bt.clear();
                     }
                     if (!bt.empty()) return true;
-                    if (depth < 2 && (status == 400 || status == 0)) {
+                    if (depth < 2 && status == 400) { // split only "too dense"; transport error (0) splitting multiplies requests and hangs
                         log::info("FEDITOR-RENEW generazione: box OSM API troppo denso, lo divido in quattro e riprovo con calma");
                         const double ms = (b.s + b.n) / 2, mw = (b.w + b.e) / 2;
                         return api_box({b.s, b.w, ms, mw}, depth + 1) && api_box({b.s, mw, ms, b.e}, depth + 1) &&
