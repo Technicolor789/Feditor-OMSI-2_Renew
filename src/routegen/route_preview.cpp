@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <deque>
 #include <fstream>
+#include <functional>
+#include <thread>
 #include <iterator>
 #include <map>
 #include <unordered_map>
@@ -238,29 +240,63 @@ void fetch(Session& s, Got& g) {
     g.d = {};
     if (use_region()) return; // (extract arrived meanwhile, or first read failed transiently)
     if (!s.cache.empty()) look_up_region(s.cache, g.b.boxes); // (so the window can offer the one-time Geofabrik download)
-    if (g.b.rels || !g.b.route) return; // (OSM API box fallback below is route tiles only, one box at a time)
+    if (g.b.rels) return; // (relations have no OSM API box equivalent; streets below do, route and adjacent alike)
     if (!servers_rest().empty()) return; // (they asked for time: the window says until when)
-    // the query servers are down: the lines' own tiles from OpenStreetMap itself, one at a time (and kept as the
-    // generator keeps them: it asks for the same boxes)
-    for (const auto& b : g.b.boxes) {
+    // Check-up 31/12 (509 tile, 57 mancanti): preview was weaker than generation.
+    // Adjacent-street batches had NO fallback, dense boxes were not split, and
+    // an unvalidated/corrupt box cache poisoned every retry. Same gentle rules
+    // as fetch_features: one box at a time, split 400s twice, respect
+    // Retry-After, cache only after a successful parse, re-ask corrupt cache.
+    // Anti-crash tile/street guards are untouched: this only completes data.
+    std::function<bool(const Box&, int)> api_box = [&](const Box& b, int depth) -> bool {
+        if (s.job.cancelled()) return false;
         char u[256], fb[64];
         std::snprintf(u, sizeof(u), "https://api.openstreetmap.org/api/0.6/map.json?bbox=%.5f,%.5f,%.5f,%.5f", b.w, b.s, b.e, b.n);
         std::snprintf(fb, sizeof(fb), "box_%016zx.json", std::hash<std::string>{}(u));
         const fs::path bf = s.cache.empty() ? fs::path{} : s.cache / fb;
         std::string bt;
-        if (!bf.empty() && fs::exists(bf, ec)) bt = read_file(bf);
-        else if (const std::string us = u; true) {
+        int status = 0;
+        if (!bf.empty() && fs::exists(bf, ec)) {
+            bt = read_file(bf);
+            OsmData probe;
+            if (!parse_osm_json(bt, probe)) bt.clear(); // corrupt cache: ask again, do not poison the map
+            else { merge(g.d, std::move(probe)); return true; }
+        }
+        for (int k = 0; k < 3 && bt.empty(); ++k) {
+            const std::string us = u;
             const auto r = http::http_get(std::wstring(us.begin(), us.end()), kUa);
+            status = r.status;
             if (r.status == 200) bt.assign(r.body.begin(), r.body.end());
-            if (!bt.empty() && !bf.empty()) {
-                auto part = bf; part += ".part";
-                { std::ofstream out(part, std::ios::binary); out.write(bt.data(), static_cast<std::streamsize>(bt.size())); }
-                std::error_code ec2; fs::rename(part, bf, ec2); if (ec2) fs::remove(part, ec2);
+            else if (r.retry_after > 10 || r.status == 400) break;
+            else {
+                for (int ms = 0; ms < 2000 * (k + 1) && !s.job.cancelled(); ms += 100)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
         }
-        if (s.job.cancelled()) return;
-        if (bt.empty() || !parse_osm_json(bt, g.d)) return;
-    }
+        if (!bt.empty()) {
+            OsmData probe;
+            if (parse_osm_json(bt, probe)) {
+                if (!bf.empty()) {
+                    auto part = bf; part += ".part";
+                    { std::ofstream out(part, std::ios::binary); out.write(bt.data(), static_cast<std::streamsize>(bt.size())); }
+                    std::error_code ec2; fs::rename(part, bf, ec2); if (ec2) fs::remove(part, ec2);
+                }
+                merge(g.d, std::move(probe));
+                return true;
+            }
+            bt.clear();
+        }
+        if (depth < 2 && (status == 400 || status == 0)) {
+            log::info("FEDITOR-RENEW anteprima: box OSM API troppo denso, lo divido in quattro e riprovo con calma");
+            const double ms = (b.s + b.n) / 2, mw = (b.w + b.e) / 2;
+            return api_box({b.s, b.w, ms, mw}, depth + 1) && api_box({b.s, mw, ms, b.e}, depth + 1) &&
+                   api_box({ms, b.w, b.n, mw}, depth + 1) && api_box({ms, mw, b.n, b.e}, depth + 1);
+        }
+        log::warn("FEDITOR-RENEW anteprima: OSM API non ha dato un box (HTTP " + std::to_string(status) + ")");
+        return false;
+    };
+    for (const auto& b : g.b.boxes)
+        if (!api_box(b, 0)) { g.d = {}; return; } // never pretend a partial batch is complete
     std::erase_if(g.d.ways, [](const auto& w) { return !wanted_way(w.second.tags); });
     std::erase_if(g.d.rels, [](const auto& r) { return !bus_route(r.second.tags); });
     std::unordered_set<std::int64_t> used;
