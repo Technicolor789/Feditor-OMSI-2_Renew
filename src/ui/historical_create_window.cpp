@@ -78,7 +78,7 @@ std::string url_encode(const std::string& s) {
 }
 struct Op { const char* name; std::vector<const char*> domains; };
 std::vector<Op> operators_for(const std::string& city) {
-    if (city == "viareggio" || city == "lucca" || city == "camaiore" || city == "pietrasanta" || city == "forte dei marmi" || city == "seravezza" || city == "stazzema" || city == "massarosa" || city == "torre del lago") return {{"CLAP (1969-2004)", {}}, {"VaiBus (CLAP + Lazzi + C.LU.B.) / CTT Nord", {"cttnord.it", "lucca.cttnord.it"}}, {"Lazzi", {"lazzi.it", "lazzibus.it"}}, {"SITA/sitabus", {"sitabus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
+    if (city == "viareggio" || city == "lucca" || city == "camaiore" || city == "pietrasanta" || city == "forte dei marmi" || city == "seravezza" || city == "stazzema" || city == "massarosa" || city == "torre del lago" || city == "bagni di lucca") return {{"CLAP (1969-2004)", {}}, {"VaiBus (CLAP + Lazzi + C.LU.B.)", {"cttnord.it", "lucca.cttnord.it"}}, {"CTT Nord", {"cttnord.it", "lucca.cttnord.it"}}, {"Lazzi", {"lazzi.it", "lazzibus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}}; // SITA not documented for Versilia: never offered here
     if (city == "firenze") return {{"ATAF", {"ataf.net"}}, {"Lazzi", {"lazzi.it"}}, {"SITA/sitabus", {"sitabus.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
     if (city == "pisa") return {{"CTT Nord/CPT", {"cttnord.it", "pisa.cttnord.it"}}, {"Lazzi", {"lazzi.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
     if (city == "livorno") return {{"CTT Nord/ATL", {"cttnord.it", "livorno.cttnord.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
@@ -89,7 +89,7 @@ std::vector<Op> operators_for(const std::string& city) {
     if (city == "grosseto") return {{"Tiemme/RAMA", {"tiemmespa.it"}}};
     if (city == "empoli") return {{"PiuBus", {"piubus.it"}}, {"SITA/sitabus", {"sitabus.it"}}};
     if (city == "massa" || city == "carrara") return {{"CTT Nord", {"cttnord.it", "massa-carrara.cttnord.it"}}, {"Autolinee Toscane", {"at-bus.it"}}};
-    return {{"Autolinee Toscane", {"at-bus.it"}}, {"Lazzi", {"lazzi.it"}}, {"SITA/sitabus", {"sitabus.it"}}};
+    return {}; // unknown city: no Toscana operators borrowed, era to document
 }
 std::string cdx_url(const char* domain, int year, const std::string& city) {
     // Snapshot window year-1..year+2: a 2005 booklet may be snapshotted in
@@ -216,7 +216,7 @@ void historical_sidecar_strings(const std::string& city, int year, std::string& 
     json = "{\n  \"city\":\"" + hist_json_escape(city) + "\",\"year\":" + std::to_string(year) +
            ",\"operators\":\"" + hist_json_escape(omsi::historical::operators_for_year(cl, year)) +
            "\",\"era_note\":\"" + hist_json_escape(omsi::historical::era_note_for_year(cl, year)) +
-           "\",\"verdict\":\"green\",\"rule\":\"green only printed period covering year; Wayback alone yellow; wrong year red, never relabelled\"" +
+           "\",\"verdict\":\"" + std::string(routes.empty() ? "yellow" : "green") + "\",\"rule\":\"green only printed period covering year; Wayback alone yellow; wrong year red, never relabelled\"" +
            ",\"geometry\":\"OSM today labelled today; timetable facts epoch\",\"lines\":[";
     csv = "line,operator,printed_period,stop_order,stop,example_times,source\n";
     for (std::size_t i = 0; i < routes.size(); ++i) {
@@ -346,9 +346,9 @@ void draw_historical_create() {
             if (ImGui::Button((create_label + "##crea_mappa_anno").c_str(), ImVec2(-1.f, 38.f))) {
                 std::string where;
                 const bool plan_ok = export_year_map_plan(s.city, s.year, where);
-                if (verdict == omsi::historical::Verdict::Green) {
+                if (verdict == omsi::historical::Verdict::Green && city == "viareggio" && s.year == 2005) {
                     std::string sidecar;
-                    export_lazzi_sidecar(sidecar);
+                    export_lazzi_sidecar(sidecar); // Viareggio 2005 only: other greens use their own sidecar below
                 }
                 double lat = 0, lon = 0;
                 if (verdict == omsi::historical::Verdict::Green && city_centre(city, lat, lon)) {

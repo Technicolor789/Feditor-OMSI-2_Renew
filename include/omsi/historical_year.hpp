@@ -66,10 +66,13 @@ inline std::vector<Route> proven_routes(const std::string& city_lower, int year)
     return out;
 }
 
+inline bool is_toscana(const std::string& city_lower);
 inline Verdict verdict_for(const std::string& city_lower, int year, int current_year) {
     if (year > current_year) return Verdict::Red; // future: no timetable exists
     if (!proven_routes(city_lower, year).empty()) return Verdict::Green;
+    if (!is_toscana(city_lower)) return Verdict::Red; // no era register for this city: never borrow Toscana operators
     if (is_versilia(city_lower) && year < 1969) return Verdict::Red; // era undocumented
+    if (!is_versilia(city_lower) && year < 2000) return Verdict::Red; // predecessor eras before the catalogued years are not documented here
     return Verdict::Yellow; // era may fit, routes to prove from dated PDF
 }
 
@@ -93,6 +96,8 @@ inline std::string operators_for_year(const std::string& city_lower, int year) {
     if (year == 2005 && is_versilia(city_lower))
         return "VaiBus (CLAP confluita + Lazzi + C.LU.B.) - Lazzi firma gli orari";
     if (is_versilia(city_lower)) return omsi::versilia::era_for_year(year);
+    if (!is_toscana(city_lower)) return "Operatori dell'anno da documentare col PDF datato";
+    if (year < 2000) return "Operatori dell'anno da documentare col PDF datato";
     if (year == 2021) return "Transizione predecessori -> Autolinee Toscane (1/11/2021)";
     if (year >= 2022) return "Autolinee Toscane";
     if (city_lower == "firenze") return "ATAF / Lazzi / SITA (predecessori, anni da provare col PDF)";
@@ -117,9 +122,14 @@ inline bool operator_fits_year(const std::string& name, int year) {
     if (has("CTT Nord")) return year >= 2012 && year <= 2021;
     if (has("CLAP")) return year >= 1969 && year <= 2004; // CLAP a se fino al 2004, poi confluita in VaiBus
     if (has("Lazzi")) return year >= 1919 && year <= 2012;
-    // Other predecessors (ATAF/CAP/BluBus/Tiemme/SITA/PiuBus/CPT/ATL):
-    // before the 2021 regional handover; exact years proven by the PDF.
-    return year <= 2021;
+    // Named Toscana predecessors: before the 2021 regional handover;
+    // exact years proven by the PDF. Unknown operators never fit by
+    // default (SITA in Versilia was admitted this way: not documented).
+    if (has("ATAF") || has("CAP") || has("BluBus") || has("COPIT") || has("Tiemme") ||
+        has("SITA") || has("PiuBus") || has("CPT") || has("ATL") || has("RAMA") ||
+        has("Etruria") || has("Siena Mobilita"))
+        return year >= 2000 && year <= 2021;
+    return false;
 }
 
 

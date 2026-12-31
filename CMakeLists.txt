@@ -256,11 +256,11 @@ add_library(omsi_core
 target_include_directories(omsi_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/miniz
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
 )
 
-add_library(omsi_miniz STATIC ../third_party/miniz/miniz.c)
-target_include_directories(omsi_miniz PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/miniz)
+add_library(omsi_miniz STATIC third_party/miniz/miniz.c)
+target_include_directories(omsi_miniz PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz)
 
 target_link_libraries(omsi_core PUBLIC glfw imgui::imgui omsi_miniz)
 # miniaudio (vendored, third_party/miniaudio): world 3D sound. Used by src/sound/world_sound*.cpp.

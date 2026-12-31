@@ -62,7 +62,13 @@ inline int month_of(const std::string& w) {
     for (int i = 0; i < 12; ++i) if (w == names[i]) return i + 1;
     return 0;
 }
-inline bool valid_date(Date d) { return d.y >= 1900 && d.y <= 2100 && d.m >= 1 && d.m <= 12 && d.d >= 1 && d.d <= 31; }
+inline bool valid_date(Date d) {
+    if (d.y < 1900 || d.y > 2100 || d.m < 1 || d.m > 12 || d.d < 1) return false;
+    static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int max_day = days[d.m - 1];
+    if (d.m == 2 && ((d.y % 4 == 0 && d.y % 100 != 0) || d.y % 400 == 0)) max_day = 29;
+    return d.d <= max_day; // 31/02 is not a printed service date
+}
 inline long date_key(Date d) { return d.y * 372L + d.m * 31L + d.d; }
 
 // All dates in the text: 14/11/2005, 1.9.2005, 30-06-2006,
@@ -117,8 +123,7 @@ inline Period printed_period(const std::string& text) {
         const std::size_t a = pos > 120 ? pos - 120 : 0;
         const std::string win = low.substr(a, 240);
         return win.find("vigore") != std::string::npos || win.find("valid") != std::string::npos ||
-               win.find("servizio") != std::string::npos || win.find("dal ") != std::string::npos ||
-               win.find("orario") != std::string::npos;
+               win.find("servizio") != std::string::npos || win.find("dal ") != std::string::npos;
     };
     // find each date's position again in normalized text for the window test
     std::vector<std::size_t> pos;
@@ -133,13 +138,12 @@ inline Period printed_period(const std::string& text) {
         p.anomaly = date_key(p.to) < date_key(p.from);
         return p;
     }
-    if (dates.size() >= 2) {
-        p.found = true; p.from = dates[0].first; p.to = dates[1].first;
-        p.raw = dates[0].second + " al " + dates[1].second;
-        p.anomaly = date_key(p.to) < date_key(p.from);
-        return p;
+    // Two unrelated dates in the text are NOT a service period, and a
+    // lone date is not "dal ..." unless validity words sit next to it:
+    // yellow (proves nothing) beats a false green.
+    if (near_validity(pos[0])) {
+        p.found = true; p.from = p.to = dates[0].first; p.raw = "dal " + dates[0].second;
     }
-    p.found = true; p.from = p.to = dates[0].first; p.raw = "dal " + dates[0].second;
     return p;
 }
 
@@ -170,8 +174,18 @@ inline std::string detect_operator(const std::string& text) {
         {"star mobility", "STAR Mobility"}, {"trenord", "Trenord"}, {"atm", "ATM"},
     };
     std::string best; std::size_t best_at = std::string::npos;
+    auto word_at = [&](const char* key) {
+        const std::string k = key;
+        for (std::size_t at = low.find(k); at != std::string::npos; at = low.find(k, at + 1)) {
+            const bool left = at == 0 || !std::isalnum(static_cast<unsigned char>(low[at - 1]));
+            const std::size_t e = at + k.size();
+            const bool right = e >= low.size() || !std::isalnum(static_cast<unsigned char>(low[e]));
+            if (left && right) return at; // "visita"/"atmosfera" are not SITA/ATM
+        }
+        return std::string::npos;
+    };
     for (const Op& op : ops) {
-        const std::size_t at = low.find(op.key);
+        const std::size_t at = word_at(op.key);
         if (at != std::string::npos && at < best_at) { best_at = at; best = op.name; }
     }
     return best;
@@ -185,7 +199,8 @@ inline std::vector<std::string> times_in(const std::string& line) {
             !is_digit(s[i + 3]) || !is_digit(s[i + 4])) continue;
         const int hh = (s[i] - '0') * 10 + (s[i + 1] - '0');
         const int mm = (s[i + 3] - '0') * 10 + (s[i + 4] - '0');
-        const bool bounded = (i == 0 || !is_digit(s[i - 1])) && (i + 5 >= s.size() || !is_digit(s[i + 5]));
+        const bool bounded = (i == 0 || !is_digit(s[i - 1])) && (i + 5 >= s.size() || !is_digit(s[i + 5])) &&
+                             !(s[i + 2] == '.' && i + 6 < s.size() && (s[i + 5] == '.' || s[i + 5] == '/') && is_digit(s[i + 6])); // 14.11.2005 is a date, not 14:11
         if (bounded && hh <= 29 && mm <= 59) {
             std::string t = s.substr(i, 5); t[2] = ':';
             out.push_back(t);
