@@ -51,7 +51,7 @@ std::vector<MacroBlock> parse_macros(const std::vector<std::string>& lines) {
     return macros;
 }
 
-void scan_references(const std::string& text, const std::regex& re, const char* prefix,
+void scan_references(const std::string& text, const std::regex& re,
                      const std::function<void(const std::string&)>& on_name) {
     std::sregex_iterator it(text.begin(), text.end(), re);
     const std::sregex_iterator end;
@@ -108,9 +108,9 @@ OscScriptBundle load_osc_scripts(const std::filesystem::path& bus_dir,
             ++stats.token_count;
         };
 
-        scan_references(full_text, float_var_re, "L.L.", check_float);
-        scan_references(full_text, store_var_re, "S.L.", check_float);
-        scan_references(full_text, string_var_re, "S$.", [&](const std::string& name) {
+        scan_references(full_text, float_var_re, check_float);
+        scan_references(full_text, store_var_re, check_float);
+        scan_references(full_text, string_var_re, [&](const std::string& name) {
             if (!vars.string_index(name)) {
                 const std::string msg =
                     "OMSI Script: Unbekannte String-Variable '" + name + "' in " + omsi::path_text(path.filename());
@@ -121,7 +121,7 @@ OscScriptBundle load_osc_scripts(const std::filesystem::path& bus_dir,
             ++stats.token_count;
         });
 
-        scan_references(full_text, macro_call_re, "M.L.", [&](const std::string& name) {
+        scan_references(full_text, macro_call_re, [&](const std::string& name) {
             const std::string macro_name = "macro:" + name;
             const bool found = std::any_of(macros.begin(), macros.end(),
                                            [&](const MacroBlock& m) { return m.name == macro_name || m.name == name; });
@@ -133,7 +133,7 @@ OscScriptBundle load_osc_scripts(const std::filesystem::path& bus_dir,
             ++stats.token_count;
         });
 
-        scan_references(full_text, const_re, "C.L.", [&](const std::string&) { ++stats.token_count; });
+        scan_references(full_text, const_re, [&](const std::string&) { ++stats.token_count; });
 
         omsi::log::info("OMSI Script: " + omsi::path_text(path.filename()) + " macros=" + std::to_string(stats.macro_count) +
                         " init=" + std::to_string(stats.init_macro_count) + " frame=" +

@@ -387,6 +387,9 @@ endif()
 
 if(MSVC)
     target_compile_options(omsi_core PRIVATE /W4 "/permissive-" /utf-8 /MP /Zc:inline)
+    # Vendored headers (third_party/, e.g. miniaudio implementation) are external:
+    # our code stays /W4, warnings inside vendored code are not ours to fix.
+    target_compile_options(omsi_core PRIVATE "/external:I${CMAKE_CURRENT_SOURCE_DIR}/third_party" /external:W0)
     target_compile_options(omsi_f4_viewer PRIVATE /W4 "/permissive-" /utf-8 /MP /Zc:inline)
 # map_editor_app.cpp is one huge function (every .inc.cpp module): /MP cannot split it, so the optimizer and code
 # generator get 8 threads inside that file instead of the default 4
