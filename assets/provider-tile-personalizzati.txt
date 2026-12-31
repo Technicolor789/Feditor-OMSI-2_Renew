@@ -1,0 +1,64 @@
+FEDITOR OMSI 2 RENEW - PROVIDER TILE PERSONALIZZATI
+=====================================================
+
+A cosa serve
+------------
+Nel menu Tile > Origine geografico e mapas, provider Satellite, scegli
+"Otra direccion ({z}/{x}/{y})" / provider personalizzato. Sotto compare il campo
+"URL tile personalizzato": incolla li' l'indirizzo modello delle tile.
+Feditor lo salva nelle impostazioni geografiche della mappa quando esci dal campo.
+
+Formato normale XYZ (il piu' comune)
+-----------------------------------
+https://server.example/tiles/{z}/{x}/{y}.jpg
+
+{z} = zoom, {x} = colonna, {y} = riga. Devono esserci tutti e tre.
+L'ordine puo' cambiare se il provider lo documenta, per esempio {z}/{y}/{x}.
+Non mettere numeri veri al posto delle graffe: Feditor sostituisce {z}, {x}, {y}
+per ogni tile. Niente spazi nell'URL.
+
+Varianti gia' supportate da Feditor
+-----------------------------------
+{ty} oppure {-y} : riga TMS (contata dal basso), al posto di {y}.
+{z3857}           : zoom WMTS EPSG:3857, al posto di {z}.
+{quadkey}         : codice quadkey Bing, da solo al posto di {z}/{x}/{y}.
+{apikey} / {key}  : chiave API, solo se il provider la richiede davvero.
+Non incollare mai password o chiavi private in chat o in mappe da pubblicare.
+
+Esempi liberi / documentati (controlla sempre termini e attribuzione)
+----------------------------------------------------------------------
+OpenStreetMap (strade, non foto; uso leggero, niente scarichi di massa):
+https://tile.openstreetmap.org/{z}/{x}/{y}.png
+Attribuzione: (c) OpenStreetMap contributors, ODbL.
+
+EOX Sentinel-2 cloudless (foto satellitare libera, dettaglio basso):
+https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg
+Attribuzione EOX / Copernicus Sentinel secondo la pagina del servizio.
+
+Esri World Imagery (gia' nel menu; termini Esri, attribuzione richiesta):
+https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
+
+Geoportal Polonia ORTO WMTS (solo Polonia, servizio pubblico):
+https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTOFOTOMAPA&STYLE=default&FORMAT=image/jpeg&tileMatrixSet=EPSG:3857&tileMatrix={z3857}&tileRow={y}&tileCol={x}
+
+Licenze: la parte importante
+----------------------------
+Un URL che funziona NON significa che puoi ridistribuire le immagini.
+Prima di pubblicare una mappa con ortofoto dentro, leggi licenza e termini del provider:
+- Google Maps / Google Earth e Bing non ufficiali: solo riferimento personale,
+  non includere le immagini in mappe pubblicate.
+- Provider liberi/open data: rispetta attribuzione, share-alike e limiti di uso.
+- Ortofoto regionali/comunali: libere solo se i metadati dicono licenza aperta
+  (per esempio CC BY) e con l'attribuzione richiesta.
+- Se la licenza non e' chiara, usa le tile solo come riferimento e non pubblicarle.
+Feditor non puo' verificare la licenza al posto tuo.
+
+Come aggiungere un altro provider
+----------------------------------
+1. Trova nella documentazione ufficiale del provider il modello tile XYZ/WMTS/TMS.
+2. Copia il modello, sostituisci zoom/colonna/riga con {z}/{x}/{y} (o varianti sopra).
+3. Incollalo nel campo URL tile personalizzato: sotto il campo Feditor dice subito
+   se manca qualcosa. Verde = formato ok, rosso = correggi prima di scaricare.
+4. Esci dal campo per salvare. Poi prova su un solo tile, con calma.
+5. Se il server risponde 403/404, quasi sempre URL, zoom massimo o chiave sono sbagliati:
+   non insistere con scarichi di massa, ricontrolla la documentazione.

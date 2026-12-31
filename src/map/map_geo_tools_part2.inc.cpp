@@ -40,9 +40,11 @@ GeoJobResult download_tile_aerial_satellite(const SatelliteProvider provider, co
         r.message = omsi::ui::i18n::tr_lit("IGN VANT: solo Argentina (lat -55 a -21, lon -74 a -53)");
         return r;
     }
-    if (provider == SatelliteProvider::CustomAerialUrl && custom_url_template.empty()) {
-        r.message = omsi::ui::i18n::tr_lit("Custom URL: elige preset o escribe plantilla {z}/{x}/{y}");
-        return r;
+    if (provider == SatelliteProvider::CustomAerialUrl) {
+        if (const std::string err = custom_aerial_url_error(custom_url_template); !err.empty()) {
+            r.message = err;
+            return r;
+        }
     }
     if (provider == SatelliteProvider::GoogleMapTiles) {
         int status = 0;

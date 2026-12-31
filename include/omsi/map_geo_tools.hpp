@@ -265,6 +265,12 @@ void remove_tile_aerial_files(const std::filesystem::path& omsi_root, const std:
 [[nodiscard]] const char* custom_aerial_preset_url(CustomAerialPreset p);
 [[nodiscard]] std::string expand_aerial_url_template(std::string tmpl, int z, int x, int y,
                                                      const std::string& api_key = {});
+// Empty when a custom tile URL can be used; otherwise a short Italian reason for the UI/download guard.
+// Normal XYZ needs {z}/{x}/{y}; documented variants {z3857}, {ty}/{-y} (TMS) and {quadkey} also pass.
+[[nodiscard]] std::string custom_aerial_url_error(const std::string& url_template);
+// Plain-text Italian guide opened when the custom tile provider is selected. The same text ships as
+// assets/provider-tile-personalizzati.txt (copied next to the exe and into the release package).
+[[nodiscard]] const char* custom_tile_provider_guide_text();
 [[nodiscard]] bool bounds_in_poland(const TileWgs84Bounds& bounds);
 [[nodiscard]] bool bounds_in_caba(const TileWgs84Bounds& bounds);
 [[nodiscard]] bool bounds_in_argentina(const TileWgs84Bounds& bounds);

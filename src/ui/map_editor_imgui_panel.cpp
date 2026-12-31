@@ -2215,6 +2215,39 @@ void draw_spline_props_single(EditorSidePanel& panel, std::size_t spline_group_c
     ImGui::PopStyleVar(2);
 }
 
+
+// Open the plain-text custom tile provider guide shipped in assets/ (copied next to the exe by CMake
+// and into the release package). If the file is missing (old install), write the embedded copy to the
+// temp folder and open that, so selecting the custom provider always explains itself.
+void open_custom_tile_provider_guide() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    wchar_t exe_buf[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, exe_buf, MAX_PATH);
+    const fs::path exe_dir = fs::path(exe_buf).parent_path();
+    const fs::path cwd = fs::current_path(ec);
+    const fs::path candidates[] = {
+        exe_dir / "assets" / "provider-tile-personalizzati.txt",
+        exe_dir / "docs" / "provider-tile-personalizzati.txt",
+        exe_dir / "provider-tile-personalizzati.txt",
+        cwd / "assets" / "provider-tile-personalizzati.txt",
+        cwd / "docs" / "provider-tile-personalizzati.txt",
+    };
+    for (const auto& c : candidates) {
+        if (!c.empty() && fs::exists(c, ec)) {
+            ShellExecuteW(nullptr, L"open", c.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            return;
+        }
+    }
+    fs::path tmp = fs::temp_directory_path(ec) / "Feditor-provider-tile-personalizzati.txt";
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (out) out << map::custom_tile_provider_guide_text();
+    }
+    if (fs::exists(tmp, ec))
+        ShellExecuteW(nullptr, L"open", tmp.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
 void draw_tile_tab(EditorSidePanel& panel, const EditorTilePageInfo& info, const char* map_name,
                    const char* map_friendly, const bool view_only) {
     auto& st = panel.imgui_state();
@@ -2401,9 +2434,14 @@ void draw_tile_tab(EditorSidePanel& panel, const EditorTilePageInfo& info, const
         if (ImGui::BeginCombo("##sat", map::satellite_provider_label(geo.satellite_provider), ImGuiComboFlags_HeightLarge)) {
             for (const auto& s : map::aerial_sources())
                 if (ImGui::Selectable(map::satellite_provider_label(s.id), s.id == geo.satellite_provider)) {
+                    const bool changed = geo.satellite_provider != s.id;
                     geo.satellite_provider = s.id;
                     st.aerial_resolution_pos = (std::min)(st.aerial_resolution_pos, map::aerial_max_pos(s.id, geo.ref_lat, world_tiles ? 0. : 300.));
                     save_geo();
+                    // Ovi's rule: picking the custom provider opens the plain-text guide that
+                    // explains {z}/{x}/{y}, licences and free examples.
+                    if (changed && s.id == map::SatelliteProvider::CustomAerialUrl)
+                        open_custom_tile_provider_guide();
                 }
             ImGui::EndCombo();
         }
@@ -2419,12 +2457,50 @@ void draw_tile_tab(EditorSidePanel& panel, const EditorTilePageInfo& info, const
             ImGui::TextColored(theme::rgb(theme::danger), "%s", i18n::tr_lit("Falta la clave: cargala acá abajo."));
         ImGui::PopTextWrapPos();
         if (source && source->key == map::AerialKey::Link) { // an address of one's own
+            const bool custom_tile = source->id == map::SatelliteProvider::CustomAerialUrl;
             std::string& to = source->id == map::SatelliteProvider::OmsiLinkAerial ? geo.editor_link_aerial : geo.custom_aerial_url;
+            if (custom_tile) {
+                // Ready-made documented templates; "Custom URL" leaves the typed address alone.
+                if (geo.custom_aerial_preset < 0 || geo.custom_aerial_preset > 8) geo.custom_aerial_preset = 0;
+                row(i18n::tr_lit("Preset tile"));
+                if (ImGui::BeginCombo("##satpreset",
+                                      map::custom_aerial_preset_label(static_cast<map::CustomAerialPreset>(geo.custom_aerial_preset)))) {
+                    for (int i = 0; i <= 8; ++i) {
+                        const auto preset = static_cast<map::CustomAerialPreset>(i);
+                        if (ImGui::Selectable(map::custom_aerial_preset_label(preset), geo.custom_aerial_preset == i)) {
+                            geo.custom_aerial_preset = i;
+                            if (i > 0) {
+                                const char* preset_url = map::custom_aerial_preset_url(preset);
+                                if (preset_url && preset_url[0] != '\0') geo.custom_aerial_url = preset_url;
+                            }
+                            save_geo();
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+            }
             char url[1024]{};
             std::snprintf(url, sizeof(url), "%s", to.c_str());
-            row(i18n::tr_lit("Dirección"));
-            if (ImGui::InputTextWithHint("##saturl", "https://.../{z}/{x}/{y}.jpg", url, sizeof(url))) to = url;
-            if (ImGui::IsItemDeactivatedAfterEdit()) save_geo();
+            row(custom_tile ? i18n::tr_lit("URL tile personalizzato") : i18n::tr_lit("Dirección"));
+            if (ImGui::InputTextWithHint("##saturl", "https://.../{z}/{x}/{y}.jpg", url, sizeof(url))) {
+                to = url;
+                if (custom_tile) geo.custom_aerial_preset = 0; // hand-typed: no longer a preset
+            }
+            if (ImGui::IsItemDeactivatedAfterEdit()) save_geo(); // saved in the map geo settings
+            if (custom_tile) {
+                ImGui::PushTextWrapPos(0.f);
+                if (const std::string err = map::custom_aerial_url_error(geo.custom_aerial_url); err.empty())
+                    ImGui::TextColored(theme::rgb(theme::success), "%s",
+                                       i18n::tr_lit("URL ok: {z}/{x}/{y} presenti. Esci dal campo per salvare."));
+                else
+                    ImGui::TextColored(theme::rgb(theme::danger), "%s", err.c_str());
+                ImGui::TextDisabled("%s", i18n::tr_lit("Licenza: un URL che funziona non vuol dire immagini libere. "
+                                                       "Google/Bing non ufficiali solo riferimento personale, mai in mappe pubblicate; "
+                                                       "per provider liberi rispetta attribuzione e termini."));
+                ImGui::PopTextWrapPos();
+                if (ImGui::Button(i18n::tr_lit("Apri guida provider tile (.txt)"), ImVec2(-FLT_MIN, 0.f)))
+                    open_custom_tile_provider_guide();
+            }
         }
         // A key, the button that tries it (asking the server on a thread of its own) and the page that gives it.
         const auto key_row = [&](const char* label, const char* id, map::AerialKey kind, std::string& key, const wchar_t* page, const char* help) {

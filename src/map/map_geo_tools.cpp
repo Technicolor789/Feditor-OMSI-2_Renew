@@ -535,6 +535,85 @@ std::string expand_aerial_url_template(std::string tmpl, const int z, const int 
     return tmpl;
 }
 
+
+std::string custom_aerial_url_error(const std::string& url_template) {
+    const auto has = [&](const char* token) { return url_template.find(token) != std::string::npos; };
+    if (url_template.empty()) return "Scrivi l'URL del provider tile personalizzato.";
+    for (const unsigned char c : url_template)
+        if (c <= ' ' || c == '"' || c == '<' || c == '>')
+            return "L'URL non deve contenere spazi o caratteri < > \".";
+    if (url_template.rfind("https://", 0) != 0 && url_template.rfind("http://", 0) != 0)
+        return "L'URL deve iniziare con https:// (oppure http://).";
+    const std::size_t host_begin = url_template.find("://") + 3;
+    const std::size_t host_end = url_template.find_first_of("/?#", host_begin);
+    if (host_end == host_begin || host_begin >= url_template.size())
+        return "Nell'URL manca il nome del server (host).";
+    if (has("{quadkey}")) return {};
+    if (!has("{z}") && !has("{z3857}")) return "Manca {z}: aggiungi il livello di zoom, per esempio /{z}/{x}/{y}.jpg";
+    if (!has("{x}")) return "Manca {x}: aggiungi la colonna tile, per esempio /{z}/{x}/{y}.jpg";
+    if (!has("{y}") && !has("{ty}") && !has("{-y}"))
+        return "Manca {y}: aggiungi la riga tile, per esempio /{z}/{x}/{y}.jpg (TMS: {ty}).";
+    return {};
+}
+
+const char* custom_tile_provider_guide_text() {
+    return
+        "FEDITOR OMSI 2 RENEW - PROVIDER TILE PERSONALIZZATI\r\n"
+        "=====================================================\r\n\r\n"
+        "A cosa serve\r\n"
+        "------------\r\n"
+        "Nel menu Tile > Origine geografico e mapas, provider Satellite, scegli\r\n"
+        "\"Otra direccion ({z}/{x}/{y})\" / provider personalizzato. Sotto compare il campo\r\n"
+        "\"URL tile personalizzato\": incolla li' l'indirizzo modello delle tile.\r\n"
+        "Feditor lo salva nelle impostazioni geografiche della mappa quando esci dal campo.\r\n\r\n"
+        "Formato normale XYZ (il piu' comune)\r\n"
+        "-----------------------------------\r\n"
+        "https://server.example/tiles/{z}/{x}/{y}.jpg\r\n\r\n"
+        "{z} = zoom, {x} = colonna, {y} = riga. Devono esserci tutti e tre.\r\n"
+        "L'ordine puo' cambiare se il provider lo documenta, per esempio {z}/{y}/{x}.\r\n"
+        "Non mettere numeri veri al posto delle graffe: Feditor sostituisce {z}, {x}, {y}\r\n"
+        "per ogni tile. Niente spazi nell'URL.\r\n\r\n"
+        "Varianti gia' supportate da Feditor\r\n"
+        "-----------------------------------\r\n"
+        "{ty} oppure {-y} : riga TMS (contata dal basso), al posto di {y}.\r\n"
+        "{z3857}           : zoom WMTS EPSG:3857, al posto di {z}.\r\n"
+        "{quadkey}         : codice quadkey Bing, da solo al posto di {z}/{x}/{y}.\r\n"
+        "{apikey} / {key}  : chiave API, solo se il provider la richiede davvero.\r\n"
+        "Non incollare mai password o chiavi private in chat o in mappe da pubblicare.\r\n\r\n"
+        "Esempi liberi / documentati (controlla sempre termini e attribuzione)\r\n"
+        "----------------------------------------------------------------------\r\n"
+        "OpenStreetMap (strade, non foto; uso leggero, niente scarichi di massa):\r\n"
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png\r\n"
+        "Attribuzione: (c) OpenStreetMap contributors, ODbL.\r\n\r\n"
+        "EOX Sentinel-2 cloudless (foto satellitare libera, dettaglio basso):\r\n"
+        "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg\r\n"
+        "Attribuzione EOX / Copernicus Sentinel secondo la pagina del servizio.\r\n\r\n"
+        "Esri World Imagery (gia' nel menu; termini Esri, attribuzione richiesta):\r\n"
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}\r\n\r\n"
+        "Geoportal Polonia ORTO WMTS (solo Polonia, servizio pubblico):\r\n"
+        "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTOFOTOMAPA&STYLE=default&FORMAT=image/jpeg&tileMatrixSet=EPSG:3857&tileMatrix={z3857}&tileRow={y}&tileCol={x}\r\n\r\n"
+        "Licenze: la parte importante\r\n"
+        "----------------------------\r\n"
+        "Un URL che funziona NON significa che puoi ridistribuire le immagini.\r\n"
+        "Prima di pubblicare una mappa con ortofoto dentro, leggi licenza e termini del provider:\r\n"
+        "- Google Maps / Google Earth e Bing non ufficiali: solo riferimento personale,\r\n"
+        "  non includere le immagini in mappe pubblicate.\r\n"
+        "- Provider liberi/open data: rispetta attribuzione, share-alike e limiti di uso.\r\n"
+        "- Ortofoto regionali/comunali: libere solo se i metadati dicono licenza aperta\r\n"
+        "  (per esempio CC BY) e con l'attribuzione richiesta.\r\n"
+        "- Se la licenza non e' chiara, usa le tile solo come riferimento e non pubblicarle.\r\n"
+        "Feditor non puo' verificare la licenza al posto tuo.\r\n\r\n"
+        "Come aggiungere un altro provider\r\n"
+        "----------------------------------\r\n"
+        "1. Trova nella documentazione ufficiale del provider il modello tile XYZ/WMTS/TMS.\r\n"
+        "2. Copia il modello, sostituisci zoom/colonna/riga con {z}/{x}/{y} (o varianti sopra).\r\n"
+        "3. Incollalo nel campo URL tile personalizzato: sotto il campo Feditor dice subito\r\n"
+        "   se manca qualcosa. Verde = formato ok, rosso = correggi prima di scaricare.\r\n"
+        "4. Esci dal campo per salvare. Poi prova su un solo tile, con calma.\r\n"
+        "5. Se il server risponde 403/404, quasi sempre URL, zoom massimo o chiave sono sbagliati:\r\n"
+        "   non insistere con scarichi di massa, ricontrolla la documentazione.\r\n";
+}
+
 bool bounds_in_poland(const TileWgs84Bounds& bounds) {
     if (!(bounds.south < bounds.north && bounds.west < bounds.east)) return false;
     return bounds.south >= 49.0 && bounds.north <= 54.95 && bounds.west >= 14.0 && bounds.east <= 24.6;

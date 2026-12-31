@@ -38,6 +38,12 @@ New-Item -ItemType Directory -Path (Join-Path $stage "tools\map_dependency_scann
 Copy-Item "$pyi\spline_creator" -Destination (Join-Path $stage "tools\spline_creator") -Recurse
 Copy-Item "$pyi\f4_pack_scan" -Destination (Join-Path $stage "tools\map_dependency_scanner\f4_pack_scan") -Recurse
 Copy-Item LICENSE, NOTICE.md, README.md -Destination $stage
+# Custom tile provider guide: opened by Feditor when the custom provider is selected (assets copy is
+# the one next to the exe; docs copy keeps it findable in the package root too)
+New-Item -ItemType Directory -Path (Join-Path $stage "docs") -Force | Out-Null
+Copy-Item "docs\provider-tile-personalizzati.txt" -Destination (Join-Path $stage "docs\provider-tile-personalizzati.txt") -Force
+New-Item -ItemType Directory -Path (Join-Path $stage "assets") -Force | Out-Null
+Copy-Item "assets\provider-tile-personalizzati.txt" -Destination (Join-Path $stage "assets\provider-tile-personalizzati.txt") -Force
 New-Item -ItemType Directory -Path dist -Force | Out-Null
 $zip = "dist\Feditor-$ver.zip"
 if (Test-Path $zip) { Remove-Item $zip }
