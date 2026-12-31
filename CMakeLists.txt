@@ -390,6 +390,11 @@ if(MSVC)
     # Vendored headers (third_party/, e.g. miniaudio implementation) are external:
     # our code stays /W4, warnings inside vendored code are not ours to fix.
     target_compile_options(omsi_core PRIVATE "/external:I${CMAKE_CURRENT_SOURCE_DIR}/third_party" /external:W0)
+    # Vendored imgui OpenGL3 backend (src/third_party/): its sscanf/strcpy/strcat
+    # C4996 is silenced for this one file only, via command-line define so it
+    # lands before any CRT header/PCH. Our code keeps C4996.
+    set_source_files_properties(src/third_party/imgui_gl3/imgui_impl_opengl3.cpp
+        PROPERTIES COMPILE_DEFINITIONS "_CRT_SECURE_NO_WARNINGS")
     target_compile_options(omsi_f4_viewer PRIVATE /W4 "/permissive-" /utf-8 /MP /Zc:inline)
 # map_editor_app.cpp is one huge function (every .inc.cpp module): /MP cannot split it, so the optimizer and code
 # generator get 8 threads inside that file instead of the default 4
