@@ -414,7 +414,7 @@ bool any_kind(const Tags& t) { // (nw / nwr of the question)
            tag(t, "industrial").find("depot") != std::string::npos;
 }
 bool want_node(const Tags& t) {
-    return any_kind(t) || tag(t, "leisure") == "beach_resort" || tag(t, "natural") == "tree" || one_of(tag(t, "historic"), {"monument", "memorial"}) || !tag(t, "crossing").empty() || !tag(t, "shop").empty() ||
+    return any_kind(t) || tag(t, "railway") == "tram_stop" || (one_of(tag(t, "railway"), {"station", "halt"}) && !tag(t, "building").empty()) || tag(t, "leisure") == "beach_resort" || tag(t, "natural") == "tree" || one_of(tag(t, "historic"), {"monument", "memorial"}) || !tag(t, "crossing").empty() || !tag(t, "shop").empty() ||
            one_of(tag(t, "highway"), {"crossing", "traffic_signals", "bus_stop", "street_lamp", "stop", "give_way"}) ||
            one_of(tag(t, "amenity"), {"bench", "waste_basket", "fountain", "restaurant", "cafe", "bar", "fast_food", "pharmacy", "bank", "ice_cream"});
 }
@@ -425,13 +425,14 @@ bool want_way(const Tags& t) {
            one_of(tag(t, "leisure"), {"park", "garden", "pitch", "playground", "schoolyard", "common", "dog_park", "recreation_ground", "nature_reserve", "golf_course", "beach_resort"}) ||
            one_of(tag(t, "amenity"), {"parking", "school", "grave_yard", "fountain"}) || one_of(tag(t, "tourism"), {"camp_site", "caravan_site"}) || tag(t, "place") == "square" ||
            one_of(tag(t, "waterway"), {"riverbank", "dock", "river", "canal", "stream", "drain", "ditch"}) || one_of(tag(t, "man_made"), {"pier", "breakwater", "groyne"}) ||
-           one_of(tag(t, "railway"), {"rail", "light_rail", "tram", "narrow_gauge"}) || tag(t, "barrier") == "kerb" || tag(t, "area:highway") == "traffic_island" || tag(t, "depot") == "bus" ||
+           one_of(tag(t, "railway"), {"rail", "light_rail", "tram", "narrow_gauge", "monorail", "platform", "platform_edge"}) || tag(t, "barrier") == "kerb" || tag(t, "area:highway") == "traffic_island" || tag(t, "depot") == "bus" ||
            one_of(tag(t, "historic"), {"monument", "memorial"});
 }
 bool want_area(const ORelation& r) { // a relation taken with all its ways
     const auto& t = r.tags;
     if (tag(t, "tourism") == "artwork") return true;
     if (tag(t, "type") != "multipolygon") return false;
+    if (tag(t, "building") == "train_station") return true;
     return one_of(tag(t, "tourism"), {"camp_site", "caravan_site"}) || (tag(t, "natural") == "water" && r.members.size() < 160) ||
            (one_of(tag(t, "natural"), {"wood", "scrub", "grassland", "beach", "sand", "shingle", "bare_rock"}) && r.members.size() < 60) ||
            (one_of(tag(t, "landuse"), {"grass", "forest"}) && r.members.size() < 60) || one_of(tag(t, "leisure"), {"park", "garden", "pitch", "playground", "common", "recreation_ground"}) ||
@@ -618,7 +619,7 @@ bool read_region(const fs::path& cache, const std::vector<Box>& boxes, OsmData& 
     }
     if (!ok) {
         d = {};
-        if (!job || !job->cancelled()) err = "Il file Geofabrik della regione e danneggiato o incompleto: scaricalo di nuovo dal bottone in Zona";
+        if (!job || !job->cancelled()) err = tr_lit("El archivo de la región está dañado: bajalo de nuevo");
         return false;
     }
     log::info("routegen: streets from the region kept here (" + path.filename().string() + ", " + day_of(path) + "): " + std::to_string(d.ways.size()) + " ways, " + std::to_string(d.nodes.size()) + " nodes, " +
@@ -731,10 +732,10 @@ void download_region() {
                 return !o.stop && !full;
             });
             if (o.stop) {
-            } else if (full) err = "Non c e spazio sul disco per il respaldo Geofabrik";
+            } else if (full) err = tr_lit("No hay lugar en el disco para el archivo de la región");
             else if (resp.status != 200 || (whole && fs::file_size(part, ec) != whole) || !File(part).err.empty())
-                err = std::string("Non sono riuscito a scaricare il respaldo Geofabrik") + " (" + (resp.status && resp.status != 200 ? std::to_string(resp.status) : resp.error) + ")";
-            else if (fs::rename(part, to, ec); ec) err = "Non sono riuscito a scaricare il respaldo Geofabrik";
+                err = std::string(tr_lit("No se pudo bajar el archivo de la región")) + " (" + (resp.status && resp.status != 200 ? std::to_string(resp.status) : resp.error) + ")";
+            else if (fs::rename(part, to, ec); ec) err = tr_lit("No se pudo bajar el archivo de la región");
             else fs::last_write_time(to, fs::file_time_type::clock::now(), ec);
         } catch (const std::exception& e) {
             err = e.what();

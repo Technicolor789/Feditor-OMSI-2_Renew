@@ -4,6 +4,8 @@
 #include "omsi/tt_loader.hpp"
 
 #include "omsi/cfg_document.hpp"
+#include "omsi/game_text.hpp"
+#include "omsi/utf8_win32.hpp"
 #include "omsi/logger.hpp"
 
 #include <algorithm>
@@ -12,6 +14,9 @@
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <iterator>
+#include <map>
+#include <mutex>
 #include <sstream>
 
 // TTData reader/writer — mirrors TTimeTableMan.Load*/Save* in Unit121 line by line.
@@ -49,9 +54,30 @@ float to_f(const std::string& s) {
     }
 }
 
+// The code page the texts of a timetable are in: one for the whole folder, seen in its list of stops (a trip alone has
+// too few letters to tell). Windows' own unless another alphabet is clear: a Bulgarian map on a western PC.
+unsigned page_of_folder(const std::filesystem::path& dir) {
+    static std::mutex mu;
+    static std::map<std::filesystem::path, std::pair<std::filesystem::file_time_type, unsigned>> known;
+    std::error_code ec;
+    auto file = dir / "Busstops.cfg";
+    auto when = std::filesystem::last_write_time(file, ec);
+    if (ec) return omsi::text::game_page();
+    const std::lock_guard<std::mutex> lk(mu);
+    if (const auto it = known.find(dir); it != known.end() && it->second.first == when) return it->second.second;
+    std::ifstream in(file, std::ios::binary);
+    const std::string b((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    omsi::text::Coding how;
+    (void)omsi::text::decode(b, &how);
+    const unsigned page = how.kind == omsi::text::Coding::ansi && how.page ? how.page : omsi::text::game_page();
+    known[dir] = {when, page};
+    return page;
+}
+std::string stem_of(const std::filesystem::path& p) { return omsi::wide_to_utf8(p.stem().wstring()); } // (.string() throws on letters Windows' page has not)
+
 std::vector<std::string> read_lines(const std::filesystem::path& path) {
     // Prefer cfg reader (handles UTF-16 LE maps / TTData the same way as global.cfg).
-    auto lines = cfg::read_cfg_lines(path);
+    auto lines = cfg::read_cfg_lines(path, page_of_folder(path.parent_path()));
     if (!lines.empty()) return lines;
     std::ifstream in(path, std::ios::binary);
     if (!in) return {};
@@ -93,10 +119,13 @@ private:
 bool write_lines(const std::filesystem::path& path, const std::vector<std::string>& lines) {
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
+    // (the game reads these files in a code page, never in UTF-8: the accents came out as two letters there)
+    const unsigned page = page_of_folder(path.parent_path());
     omsi::fsutil::break_link(path); // copy-on-write workspace: never write through a link
     std::ofstream f(path, std::ios::binary | std::ios::trunc);
     if (!f) return false;
-    for (const auto& l : lines) {
+    for (const auto& u : lines) {
+        const std::string l = omsi::text::utf8_to_page(u, page);
         f.write(l.data(), static_cast<std::streamsize>(l.size()));
         f.put('\r');
         f.put('\n');
@@ -253,7 +282,7 @@ bool save_stnlinks_cfg(const std::filesystem::path& path, const std::vector<StnL
 bool load_track_ttr(const std::filesystem::path& path, Track& out, std::int32_t map_version) {
     out = {};
     out.path = path;
-    out.name = path.stem().string();
+    out.name = stem_of(path);
     if (!omsi::vfs::exists(path)) return false;
     LineCursor c(read_lines(path));
     while (!c.eof()) {
@@ -321,7 +350,7 @@ bool save_track_ttr(const Track& track) {
 bool load_trip_ttp(const std::filesystem::path& path, Trip& out, std::int32_t map_version) {
     out = {};
     out.path = path;
-    out.name = path.stem().string();
+    out.name = stem_of(path);
     if (!omsi::vfs::exists(path)) return false;
     LineCursor c(read_lines(path));
     TripProfile* cur_prof = nullptr;
@@ -460,7 +489,7 @@ bool save_trip_ttp(const Trip& trip) {
 bool load_line_ttl(const std::filesystem::path& path, Line& out) {
     out = {};
     out.path = path;
-    out.name = path.stem().string();
+    out.name = stem_of(path);
     if (!omsi::vfs::exists(path)) return false;
     LineCursor c(read_lines(path));
     while (!c.eof()) {
@@ -521,6 +550,8 @@ bool save_line_ttl(const Line& line) {
     return write_lines(line.path, out);
 }
 
+std::filesystem::path ttdata_file(const std::string& name, const char* ext) { return omsi::utf8_to_wide(name) + omsi::utf8_to_wide(ext); }
+
 // ─── Whole folder ───────────────────────────────────────────────────────────
 bool load_ttdata(const std::filesystem::path& ttdata_dir_in, TimeTableData& out, std::int32_t map_version) {
     // Take a COPY first: callers pass `out.root` itself (TimeTableMan::load), and `out = {}` below
@@ -531,7 +562,7 @@ bool load_ttdata(const std::filesystem::path& ttdata_dir_in, TimeTableData& out,
     out.root = ttdata_dir;
     out.map_version = map_version;
     if (ttdata_dir.empty() || !std::filesystem::is_directory(ttdata_dir)) {
-        omsi::log::warn("TTData missing: " + ttdata_dir.string());
+        omsi::log::warn("TTData missing: " + omsi::wide_to_utf8(ttdata_dir.wstring()));
         return false;
     }
     // Busstops.cfg / StnLinks.cfg exist only for map version > 10 (LoadBusstopList / LoadStnLinkList).
@@ -543,7 +574,7 @@ bool load_ttdata(const std::filesystem::path& ttdata_dir_in, TimeTableData& out,
     std::error_code ec;
     for (const auto& e : std::filesystem::directory_iterator(ttdata_dir, ec)) {
         if (ec || !e.is_regular_file()) continue;
-        std::string low = e.path().extension().string();
+        std::string low = omsi::path_text(e.path().extension());
         for (char& ch : low) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
         if (low == ".ttr") {
             Track tr;
@@ -555,6 +586,16 @@ bool load_ttdata(const std::filesystem::path& ttdata_dir_in, TimeTableData& out,
             Line ln;
             if (load_line_ttl(e.path(), ln)) out.lines.push_back(std::move(ln));
         }
+    }
+    // Files unpacked on a PC of another alphabet have names of the wrong letters ("Ãàðà.ttr"), and the texts inside are
+    // read right: the names the same way, or no trip would find its track. (Their files keep the name they have.)
+    if (const unsigned page = page_of_folder(ttdata_dir), own = omsi::text::game_page(); page != own) {
+        const auto right = [&](std::string& n) {
+            if (omsi::text::fits(n, own)) n = omsi::text::page_to_utf8(omsi::text::utf8_to_page(n, own), page);
+        };
+        for (auto& t : out.tracks) right(t.name);
+        for (auto& t : out.trips) right(t.name);
+        for (auto& l : out.lines) right(l.name);
     }
     // FindAllFiles returns directory order; keep a stable order so track/trip indices are
     // reproducible between sessions (indices are persisted nowhere but used by the UI).
@@ -577,19 +618,19 @@ bool save_ttdata(const TimeTableData& data) {
     std::vector<std::filesystem::path> written;
     for (const auto& t : data.tracks) {
         Track tr = t;
-        if (tr.path.empty()) tr.path = data.root / (tr.name + ".ttr");
+        if (tr.path.empty()) tr.path = data.root / ttdata_file(tr.name, ".ttr");
         ok = save_track_ttr(tr) && ok;
         written.push_back(tr.path);
     }
     for (const auto& t : data.trips) {
         Trip tp = t;
-        if (tp.path.empty()) tp.path = data.root / (tp.name + ".ttp");
+        if (tp.path.empty()) tp.path = data.root / ttdata_file(tp.name, ".ttp");
         ok = save_trip_ttp(tp) && ok;
         written.push_back(tp.path);
     }
     for (const auto& l : data.lines) {
         Line ln = l;
-        if (ln.path.empty()) ln.path = data.root / (ln.name + ".ttl");
+        if (ln.path.empty()) ln.path = data.root / ttdata_file(ln.name, ".ttl");
         ok = save_line_ttl(ln) && ok;
         written.push_back(ln.path);
     }
@@ -606,7 +647,7 @@ bool save_ttdata(const TimeTableData& data) {
         for (const auto& w : written) keep.push_back(norm(w));
         for (const auto& e : std::filesystem::directory_iterator(data.root, ec)) {
             if (ec || !e.is_regular_file()) continue;
-            std::string low = e.path().extension().string();
+            std::string low = omsi::path_text(e.path().extension());
             for (char& ch : low) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
             if (low != ".ttr" && low != ".ttp" && low != ".ttl") continue;
             if (std::find(keep.begin(), keep.end(), norm(e.path())) == keep.end()) {
@@ -628,16 +669,16 @@ bool mirror_ttdata(const std::filesystem::path& src, const std::filesystem::path
     if (std::filesystem::equivalent(src, dst, ec)) return true;
     std::filesystem::create_directories(dst, ec);
     const auto is_tt = [](const std::filesystem::path& p) {
-        std::string low = p.extension().string();
+        std::string low = omsi::path_text(p.extension());
         for (char& ch : low) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
         return low == ".ttr" || low == ".ttp" || low == ".ttl";
     };
     bool ok = true;
-    std::vector<std::string> names;
+    std::vector<std::wstring> names;
     for (const auto& e : std::filesystem::directory_iterator(src, ec)) {
         if (ec || !e.is_regular_file()) continue;
-        const auto fn = e.path().filename().string();
-        if (!is_tt(e.path()) && fn != "Busstops.cfg" && fn != "StnLinks.cfg") continue;
+        const auto fn = e.path().filename().wstring();
+        if (!is_tt(e.path()) && fn != L"Busstops.cfg" && fn != L"StnLinks.cfg") continue;
         std::error_code cec;
         omsi::fsutil::break_link(dst / fn); // copy-on-write workspace: never write through a link
         std::filesystem::copy_file(e.path(), dst / fn, std::filesystem::copy_options::overwrite_existing, cec);
@@ -647,7 +688,7 @@ bool mirror_ttdata(const std::filesystem::path& src, const std::filesystem::path
     if (ok) { // drop files that no longer exist in the saved set (Save deletes *.ttr/*.ttp/*.ttl first)
         for (const auto& e : std::filesystem::directory_iterator(dst, ec)) {
             if (ec || !e.is_regular_file() || !is_tt(e.path())) continue;
-            if (std::find(names.begin(), names.end(), e.path().filename().string()) == names.end()) {
+            if (std::find(names.begin(), names.end(), e.path().filename().wstring()) == names.end()) {
                 std::error_code rec;
                 std::filesystem::remove(e.path(), rec);
             }

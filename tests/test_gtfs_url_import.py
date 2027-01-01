@@ -6,7 +6,7 @@ CPP = (ROOT / "src/routegen/osm_data.cpp").read_text(encoding="utf-8")
 HPP = (ROOT / "src/routegen/osm_data.hpp").read_text(encoding="utf-8")
 
 def test_exact_box_label():
-    assert "Link al gtfs.zip oppure link al .PDF degli orari completi oppure orari singola fermata" in UI
+    assert "Link al gtfs.zip oppure NeTEx (.xml/.xml.gz) oppure sito operatore/comune" in UI
 
 def test_preview_before_import_only_on_ok():
     assert "preview_gtfs_url" in UI and "preview_gtfs_url" in CPP and "preview_gtfs_url" in HPP

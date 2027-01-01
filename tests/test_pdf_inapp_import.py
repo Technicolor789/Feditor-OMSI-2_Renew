@@ -28,7 +28,7 @@ def test_pdf_rectangle_separate_visible():
     # Ovi 2026-12-29: separate visible rectangle with its own URL field
     assert "Inserire link PDF orari completi oppure singola fermata" in ui
     assert 'BeginChild("##pdf_box"' in ui and "ImGuiChildFlags_Borders" in ui
-    assert "char pdf_url[1024]" in ui and '"##pdf_url"' in ui
+    assert "char pdf_url[4096]" in ui and '"##pdf_url"' in ui
     assert "Leggi PDF / Anteprima" in ui
     assert "Scegli PDF dal computer..." in ui
     assert 'L"PDF orari (*.pdf)' in ui

@@ -19,7 +19,7 @@ class MissingTiles(unittest.TestCase):
         self.assertIn("NO se generó incompleta", OSM)
     def test_gentle_retry_kept(self):
         self.assertIn("servers_rest()", PREVIEW)
-        self.assertIn("Volver a bajar las calles", UI)
+        self.assertIn("Riprova strade mancanti", UI)
 
 if __name__ == "__main__":
     unittest.main()

@@ -102,7 +102,11 @@ void load_fallback_font_blobs() {
     const UINT n = GetWindowsDirectoryW(win, MAX_PATH);
     const std::filesystem::path fonts = (n > 0 && n < MAX_PATH) ? std::filesystem::path(win) / L"Fonts"
                                                                 : std::filesystem::path(L"C:\\Windows\\Fonts");
-    const wchar_t* files[] = {L"segoeui.ttf", L"seguisym.ttf", L"msyh.ttc", L"malgun.ttf", L"Nirmala.ttc", L"Nirmala.ttf"};
+    const wchar_t* files[] = {L"segoeui.ttf", L"seguisym.ttf", L"msyh.ttc", L"malgun.ttf", L"Nirmala.ttc", L"Nirmala.ttf",
+                              // Thai, Lao, Khmer; Burmese; Tibetan; Ethiopic and West Africa; Georgian, Armenian; Cherokee and
+                              // Canada's; Mongolian; Maldives; Tai Le, New Tai Lue; Yi; Javanese; Phags-pa; the old ones
+                              L"LeelawUI.ttf", L"mmrtext.ttf", L"himalaya.ttf", L"ebrima.ttf", L"sylfaen.ttf", L"gadugi.ttf", L"monbaiti.ttf",
+                              L"mvboli.ttf", L"taile.ttf", L"ntailu.ttf", L"msyi.ttf", L"javatext.ttf", L"phagspa.ttf", L"seguihis.ttf"};
     for (const wchar_t* f : files) {
         std::ifstream in(fonts / f, std::ios::binary);
         if (!in) continue;
@@ -736,7 +740,7 @@ void apply_editor_theme() {
     c[ImGuiCol_TableRowBgAlt] = theme::rgb(theme::surface, 0.30f);
     c[ImGuiCol_TextSelectedBg] = theme::rgb(theme::accent, 0.35f);
     c[ImGuiCol_DragDropTarget] = theme::rgb(theme::accent_hi);
-    c[ImGuiCol_NavHighlight] = theme::rgb(theme::accent);
+    c[ImGuiCol_NavCursor] = theme::rgb(theme::accent);
     c[ImGuiCol_NavWindowingHighlight] = theme::rgb(theme::accent_hi);
     c[ImGuiCol_NavWindowingDimBg] = theme::rgb(theme::crust, 0.55f);
     c[ImGuiCol_ModalWindowDimBg] = theme::rgb(theme::crust, 0.60f);
