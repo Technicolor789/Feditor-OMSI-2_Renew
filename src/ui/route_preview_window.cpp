@@ -24,6 +24,11 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <ctime>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
 #include <cctype>
 #include <cstddef>
 #include <cfloat>
@@ -146,6 +151,7 @@ struct PreviewState {
     V2d ring{}; // the stop last looked up, marked for a while
     double ring_until = 0;
     std::string say;
+    std::string project_msg; // Renew: last "Salva progetto" / "Apri progetto salvato" result
     double say_until = 0;
     std::size_t guard_logged_tiles = static_cast<std::size_t>(-1);
     std::shared_ptr<Photos> photos = std::make_shared<Photos>();
@@ -1667,6 +1673,253 @@ void find_depot() {
     s.depots_say = tr_lit("Desde ese depósito no se llega a la línea por las calles que hay: elegí otra calle o ampliá el radio.");
 }
 
+
+// Renew (Ovi 2027-01-01): "Salva progetto" in the preview. The heavy streets
+// stay where they already are (OSM/Geofabrik cache + generation checkpoint);
+// the project is a small versioned JSON manifest under
+// <OMSI>/.feditor/projects/<slug>/project.json with the selected lines,
+// year/city, generation settings, edits, tile sets and preview counts.
+// Saving never imports and never generates a map; reopening only reopens
+// this preview, which reuses the cache and asks again only for missing tiles.
+std::string project_json_escape(const std::string& in) {
+    std::string out;
+    for (const unsigned char c : in) {
+        switch (c) {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        case '\t': out += "\\t"; break;
+        default:
+            if (c < 0x20) { char b[8]; std::snprintf(b, sizeof(b), "\\u%04x", c); out += b; }
+            else out += static_cast<char>(c);
+        }
+    }
+    return out;
+}
+std::string project_q(const std::string& v) { return "\"" + project_json_escape(v) + "\""; }
+std::string project_num(double v) { std::ostringstream o; o << std::setprecision(17) << v; return o.str(); }
+std::string project_tiles_json(const std::set<TileXY>& tiles) {
+    std::string out = "[";
+    bool first = true;
+    for (const auto& t : tiles) { out += first ? "" : ","; first = false; out += "[" + std::to_string(t.first) + "," + std::to_string(t.second) + "]"; }
+    return out + "]";
+}
+std::string project_slug() {
+    const auto& s = ps();
+    std::string base = !s.opt.folder.empty() ? s.opt.folder : !s.opt.friendly.empty() ? s.opt.friendly
+                       : !s.lines.empty() && !s.lines[0].v.ref.empty() ? "linea-" + s.lines[0].v.ref : "progetto";
+    std::string slug;
+    for (const unsigned char c : base) slug += std::isalnum(c) ? static_cast<char>(std::tolower(c)) : '-';
+    while (!slug.empty() && slug.back() == '-') slug.pop_back();
+    if (slug.empty()) slug = "progetto";
+    std::uint64_t h = 1469598103934665603ull;
+    for (const unsigned char c : s.key) { h ^= c; h *= 1099511628211ull; }
+    char tail[24]; std::snprintf(tail, sizeof(tail), "-%08llx", static_cast<unsigned long long>(h & 0xffffffffull));
+    return slug.substr(0, 48) + tail;
+}
+fs::path projects_dir() { return ps().opt.omsi_root / ".feditor" / "projects"; }
+bool project_atomic_write(const fs::path& file, const std::string& text, std::string& err) {
+    std::error_code ec;
+    fs::create_directories(file.parent_path(), ec);
+    if (ec) { err = "non riesco a creare la cartella del progetto"; return false; }
+    const fs::path tmp = file.string() + ".tmp", bak = file.string() + ".bak";
+    { std::ofstream o(tmp, std::ios::binary | std::ios::trunc); o << text; o.flush();
+      if (!o) { err = "scrittura del progetto non riuscita (disco pieno o cartella protetta?)"; fs::remove(tmp, ec); return false; } }
+    fs::remove(bak, ec);
+    const bool had = fs::exists(file, ec);
+    if (had) fs::rename(file, bak, ec);
+    if (!ec) fs::rename(tmp, file, ec);
+    if (ec) { std::error_code e2; if (had) fs::rename(bak, file, e2); fs::remove(tmp, e2);
+              err = "non riesco a sostituire il file del progetto"; return false; }
+    fs::remove(bak, ec);
+    return true;
+}
+void save_project() {
+    auto& s = ps();
+    if (s.opt.omsi_root.empty() || s.lines.empty()) { s.project_msg = "Progetto non salvato: manca la cartella OMSI o la linea."; return; }
+    const auto& o = s.opt;
+    std::ostringstream edits; rg::write_edits(edits, s.edits);
+    const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    char stamp[32]{}; std::tm tm{};
+#ifdef _WIN32
+    gmtime_s(&tm, &now);
+#else
+    gmtime_r(&now, &tm);
+#endif
+    std::strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%SZ", &tm);
+    const fs::path cache = o.cache_dir.empty() ? o.omsi_root / ".feditor" / "osm" : o.cache_dir;
+    const fs::path checkpoint = o.folder.empty() ? fs::path{} : o.omsi_root / "maps" / o.folder / ".feditor-checkpoint.json";
+    std::error_code ec;
+    std::string j = "{\n\"schema\":\"feditor-renew-project\",\"version\":1,\"saved_at\":" + project_q(stamp) +
+        ",\"folder\":" + project_q(o.folder) + ",\"friendly\":" + project_q(o.friendly) +
+        ",\"historical_year\":" + std::to_string(o.historical_year) + ",\"historical_city\":" + project_q(o.historical_city) +
+        ",\"historical_operators\":" + project_q(o.historical_operators) + ",\"radius\":" + std::to_string(s.radius) +
+        ",\"cache_dir\":" + project_q(cache.string()) + ",\"checkpoint\":" + project_q(checkpoint.empty() || !fs::exists(checkpoint, ec) ? "" : checkpoint.string()) +
+        ",\"preview\":{\"tiles\":" + std::to_string(s.tiles.size()) + ",\"route_tiles\":" + (s.pv ? project_tiles_json(s.pv->route_tiles) : "[]") +
+        ",\"map_tiles\":" + project_tiles_json(s.tiles) + ",\"loaded_tiles\":" + (s.pv ? project_tiles_json(s.pv->loaded) : "[]") +
+        ",\"streets\":" + std::to_string(s.pv ? s.pv->streets.size() : 0) + ",\"street_km\":" + project_num(s.pv ? s.pv->street_km : 0) +
+        ",\"crossings\":" + std::to_string(s.pv ? s.pv->crossings : 0) + ",\"missing_tiles\":" + std::to_string(rg::preview_job().missing_tiles()) + "}" +
+        ",\"settings\":{\"gtfs_zip\":" + project_q(o.gtfs_zip.string()) + ",\"corridor_m\":" + project_num(o.corridor_m) +
+        ",\"only_route\":" + (o.only_route ? "true" : "false") + ",\"max_tiles\":" + std::to_string(o.max_tiles) +
+        ",\"buildings\":" + (o.buildings ? "true" : "false") + ",\"fill_houses\":" + (o.fill_houses ? "true" : "false") +
+        ",\"trees\":" + (o.trees ? "true" : "false") + ",\"lamps\":" + (o.lamps ? "true" : "false") +
+        ",\"parked\":" + (o.parked ? "true" : "false") + ",\"signals\":" + (o.signals ? "true" : "false") +
+        ",\"decor\":" + std::to_string(o.decor) + ",\"paint\":" + std::to_string(o.paint) + ",\"side\":" + std::to_string(o.side) +
+        ",\"textures\":" + std::to_string(o.textures) + ",\"pack\":" + project_q(o.pack) +
+        ",\"nearby_lines\":" + (o.nearby_lines ? "true" : "false") + ",\"max_nearby\":" + std::to_string(o.max_nearby) +
+        ",\"real_times\":" + (o.real_times ? "true" : "false") + ",\"headway_min\":" + std::to_string(o.headway_min) +
+        ",\"first_hour\":" + std::to_string(o.first_hour) + ",\"last_hour\":" + std::to_string(o.last_hour) +
+        ",\"bus\":" + project_q(o.bus) + ",\"ai_map\":" + project_q(o.ai_map) + ",\"ai_depot\":" + project_q(o.ai_depot) +
+        ",\"train\":" + project_q(o.train) + ",\"tram\":" + project_q(o.tram) + "}" +
+        ",\"edits\":" + project_q(edits.str()) + ",\"lines\":[";
+    bool first = true;
+    for (const auto& l : s.lines) {
+        const auto& v = l.v;
+        j += first ? "" : ","; first = false;
+        j += "{\"osm_id\":" + std::to_string(v.osm_id) + ",\"ref\":" + project_q(v.ref) + ",\"name\":" + project_q(v.name) +
+             ",\"from\":" + project_q(v.from) + ",\"to\":" + project_q(v.to) + ",\"op\":" + project_q(v.op) +
+             ",\"network\":" + project_q(v.network) + ",\"gtfs_shape\":" + project_q(v.gtfs_shape) + ",\"place\":" + project_q(v.place) +
+             ",\"stops\":" + std::to_string(v.stops) + ",\"km\":" + project_num(v.km) + ",\"gtfs_zip\":" + project_q(v.gtfs_zip.string()) +
+             ",\"lat\":" + project_num(v.lat) + ",\"lon\":" + project_num(v.lon) + ",\"around\":" + project_num(v.around) +
+             ",\"cc\":" + project_q(v.cc) + ",\"part\":" + std::to_string(v.part) + ",\"turn\":" + project_q(v.turn) +
+             ",\"whole\":" + project_q(v.whole) + ",\"rail\":" + (v.rail ? "true" : "false") + ",\"turned\":" + (v.turned ? "true" : "false") +
+             ",\"cut_from\":" + project_q(v.cut_from) + ",\"cut_to\":" + project_q(v.cut_to) + "}";
+    }
+    j += "]}\n";
+    const fs::path file = projects_dir() / project_slug() / "project.json";
+    std::string err;
+    s.project_msg = project_atomic_write(file, j, err)
+        ? "Progetto salvato: " + file.string() + " (tile e strade restano in cache, niente mappa generata)."
+        : "Progetto non salvato: " + err + ".";
+    omsi::log::info("FEDITOR-RENEW project save " + s.project_msg);
+}
+// Tolerant readers for our own versioned manifest (unknown keys ignored).
+std::size_t project_key_at(const std::string& j, const std::string& key, std::size_t from = 0) {
+    const std::string needle = "\"" + key + "\":";
+    const auto at = j.find(needle, from);
+    return at == std::string::npos ? at : at + needle.size();
+}
+std::string project_get_string(const std::string& j, const std::string& key, std::size_t from = 0) {
+    auto at = project_key_at(j, key, from);
+    if (at == std::string::npos || at >= j.size() || j[at] != '"') return {};
+    std::string out;
+    for (++at; at < j.size(); ++at) {
+        if (j[at] == '"') break;
+        if (j[at] == '\\' && at + 1 < j.size()) {
+            const char e = j[++at];
+            if (e == 'n') out += '\n'; else if (e == 'r') out += '\r'; else if (e == 't') out += '\t';
+            else if (e == 'u' && at + 4 < j.size()) { at += 4; out += '?'; }
+            else out += e;
+        } else out += j[at];
+    }
+    return out;
+}
+double project_get_num(const std::string& j, const std::string& key, double fallback = 0, std::size_t from = 0) {
+    const auto at = project_key_at(j, key, from);
+    if (at == std::string::npos) return fallback;
+    try { return std::stod(j.substr(at, 40)); } catch (...) { return fallback; }
+}
+bool project_get_bool(const std::string& j, const std::string& key, bool fallback = false) {
+    const auto at = project_key_at(j, key);
+    return at == std::string::npos ? fallback : j.compare(at, 4, "true") == 0;
+}
+void open_saved_project() {
+    auto& s = ps();
+    std::error_code ec;
+    fs::path newest; fs::file_time_type newest_at{};
+    for (const auto& e : fs::directory_iterator(projects_dir(), ec)) {
+        const fs::path f = e.path() / "project.json";
+        if (!fs::exists(f, ec)) continue;
+        const auto at = fs::last_write_time(f, ec);
+        if (newest.empty() || at > newest_at) newest = f, newest_at = at;
+    }
+    if (newest.empty()) { s.project_msg = "Nessun progetto salvato trovato in " + projects_dir().string() + "."; return; }
+    std::ifstream in(newest, std::ios::binary);
+    const std::string j((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (j.find("\"feditor-renew-project\"") == std::string::npos || project_get_num(j, "version") != 1) {
+        s.project_msg = "Progetto salvato non leggibile o versione non supportata: " + newest.string(); return;
+    }
+    std::vector<rg::LineVariant> lines;
+    const auto lines_at = project_key_at(j, "lines");
+    if (lines_at != std::string::npos) {
+        std::size_t at = lines_at;
+        while (true) {
+            const auto open = j.find('{', at); if (open == std::string::npos) break;
+            int depth = 0; bool quoted = false, esc = false; std::size_t close = open;
+            for (; close < j.size(); ++close) {
+                const char c = j[close];
+                if (esc) esc = false; else if (c == '\\' && quoted) esc = true;
+                else if (c == '"') quoted = !quoted;
+                else if (!quoted && c == '{') ++depth;
+                else if (!quoted && c == '}' && --depth == 0) break;
+            }
+            if (close >= j.size()) break;
+            const std::string one = j.substr(open, close - open + 1);
+            rg::LineVariant v;
+            v.osm_id = static_cast<std::int64_t>(project_get_num(one, "osm_id"));
+            v.ref = project_get_string(one, "ref"); v.name = project_get_string(one, "name");
+            v.from = project_get_string(one, "from"); v.to = project_get_string(one, "to");
+            v.op = project_get_string(one, "op"); v.network = project_get_string(one, "network");
+            v.gtfs_shape = project_get_string(one, "gtfs_shape"); v.place = project_get_string(one, "place");
+            v.stops = static_cast<int>(project_get_num(one, "stops")); v.km = project_get_num(one, "km");
+            v.gtfs_zip = project_get_string(one, "gtfs_zip");
+            v.lat = project_get_num(one, "lat"); v.lon = project_get_num(one, "lon"); v.around = project_get_num(one, "around");
+            v.cc = project_get_string(one, "cc"); v.part = static_cast<int>(project_get_num(one, "part"));
+            v.turn = project_get_string(one, "turn"); v.whole = project_get_string(one, "whole");
+            v.rail = project_get_bool(one, "rail"); v.turned = project_get_bool(one, "turned");
+            v.cut_from = project_get_string(one, "cut_from"); v.cut_to = project_get_string(one, "cut_to");
+            if (v.osm_id || !v.gtfs_shape.empty() || v.around > 0) lines.push_back(std::move(v));
+            at = close + 1;
+            if (at < j.size() && j[at] == ']') break;
+        }
+    }
+    if (lines.empty()) { s.project_msg = "Progetto salvato senza linee leggibili: " + newest.string(); return; }
+    rg::Options o = s.opt; // keep this PC's OMSI root and start callback
+    o.folder = project_get_string(j, "folder"); o.friendly = project_get_string(j, "friendly");
+    o.historical_year = static_cast<int>(project_get_num(j, "historical_year"));
+    o.historical_city = project_get_string(j, "historical_city");
+    o.historical_operators = project_get_string(j, "historical_operators");
+    o.gtfs_zip = project_get_string(j, "gtfs_zip"); o.corridor_m = static_cast<float>(project_get_num(j, "corridor_m", o.corridor_m));
+    o.only_route = project_get_bool(j, "only_route", o.only_route); o.max_tiles = static_cast<int>(project_get_num(j, "max_tiles"));
+    o.buildings = project_get_bool(j, "buildings", o.buildings); o.fill_houses = project_get_bool(j, "fill_houses", o.fill_houses);
+    o.trees = project_get_bool(j, "trees", o.trees); o.lamps = project_get_bool(j, "lamps", o.lamps);
+    o.parked = project_get_bool(j, "parked", o.parked); o.signals = project_get_bool(j, "signals", o.signals);
+    o.decor = static_cast<int>(project_get_num(j, "decor", o.decor)); o.paint = static_cast<int>(project_get_num(j, "paint"));
+    o.side = static_cast<int>(project_get_num(j, "side")); o.textures = static_cast<int>(project_get_num(j, "textures"));
+    o.pack = project_get_string(j, "pack"); o.nearby_lines = project_get_bool(j, "nearby_lines", o.nearby_lines);
+    o.max_nearby = static_cast<int>(project_get_num(j, "max_nearby", o.max_nearby));
+    o.real_times = project_get_bool(j, "real_times", o.real_times);
+    o.headway_min = static_cast<int>(project_get_num(j, "headway_min", o.headway_min));
+    o.first_hour = static_cast<int>(project_get_num(j, "first_hour", o.first_hour));
+    o.last_hour = static_cast<int>(project_get_num(j, "last_hour", o.last_hour));
+    o.bus = project_get_string(j, "bus"); o.ai_map = project_get_string(j, "ai_map"); o.ai_depot = project_get_string(j, "ai_depot");
+    o.train = project_get_string(j, "train"); o.tram = project_get_string(j, "tram");
+    o.lines = lines;
+    rg::RouteEdits edits; { std::istringstream text(project_get_string(j, "edits")); rg::read_edits(text, edits); }
+    o.edits = edits;
+    const int radius = (std::clamp)(static_cast<int>(project_get_num(j, "radius", 200)), 50, 1000);
+    const auto start = s.start;
+    open_route_preview(o, start);
+    ps().radius = radius;
+    rg::preview_job().set_radius(radius);
+    ps().project_msg = "Progetto riaperto: " + newest.string() + " (cache riusata; eventuali tile mancanti vengono richiesti con calma).";
+}
+void draw_project_box() {
+    auto& s = ps();
+    ImGui::SeparatorText("Progetto");
+    const bool can_save = s.pv && (!s.tiles.empty() || !s.pv->streets.empty() || rg::preview_job().missing_tiles() > 0);
+    ImGui::BeginDisabled(!can_save);
+    if (ImGui::Button("Salva progetto", ImVec2(-1.f, 0.f))) save_project();
+    ImGui::EndDisabled();
+    if (!can_save && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", "Aspetta che tile e strade siano generati, anche solo in parte.");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", "Salva linee, impostazioni, modifiche, tile e stato strade. Non genera la mappa.");
+    if (ImGui::Button("Apri progetto salvato", ImVec2(-1.f, 0.f))) open_saved_project();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", "Riapre l'ultimo progetto salvato e riusa la cache delle strade.");
+    if (!s.project_msg.empty()) note(s.project_msg.c_str());
+}
+
 void draw_left() {
     auto& s = ps();
     const float full = ImGui::GetContentRegionAvail().x, gap = ImGui::GetStyle().ItemSpacing.x;
@@ -1740,6 +1993,7 @@ void draw_left() {
     }
     note(place ? tr_lit("Es el tamaño del mapa: después sumás o sacás calles y tiles a mano.") : tr_lit("Trae las calles de esa zona sólo a esta vista: no genera nada."));
 
+    draw_project_box();
     if (rg::preview_job().missing_tiles() > 0) {
         if (ImGui::Button("Riprova strade mancanti (con calma)", ImVec2(-1.f, 0.f))) rg::preview_job().retry_streets();
         if (ImGui::IsItemHovered())
