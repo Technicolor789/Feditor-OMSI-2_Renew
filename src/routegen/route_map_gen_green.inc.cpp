@@ -879,7 +879,7 @@ void Gen::add_green(map::MapTileData& t) {
     const std::size_t street = n;
     // Parks, woods, and the bigger ones of the yards: the nearest to the streets first, the widest first among those. The
     // farther off, the fewer: only the wide ones, and none in the middle of others, where nobody sees it.
-    std::size_t yards = 0, far_off = 0;
+    std::size_t yard_count = 0, far_off = 0;
     const auto in_lot = [&](V2d p) {
         const auto it = lots.find({t.grid_x, t.grid_y});
         return it != lots.end() && std::any_of(it->second.begin(), it->second.end(), [&](const Lot& l) { return len(l.c - p) < 60 && in_ring(l.h.poly, p); });
@@ -919,7 +919,7 @@ void Gen::add_green(map::MapTileData& t) {
         return a.band != b.band ? a.band < b.band : crowns[a.i].r != crowns[b.i].r ? crowns[a.i].r > crowns[b.i].r : a.i < b.i;
     });
     for (const auto& q : rest) {
-        if ((!q.park && yards >= 240) || (q.band == 2 && far_off >= 140)) continue;
+        if ((!q.park && yard_count >= 240) || (q.band == 2 && far_off >= 140)) continue;
         const V2d p{crowns[q.i].x, crowns[q.i].y};
         if (q.d > 60) {
             int round = 0;
@@ -931,7 +931,7 @@ void Gen::add_green(map::MapTileData& t) {
             if (round >= 4) continue;
         }
         if (!plant(p, crowns[q.i].r, hash_of(static_cast<std::int64_t>(p.x * 4), static_cast<std::int64_t>(p.y * 4)), 3.0)) continue;
-        yards += !q.park, far_off += q.band == 2;
+        yard_count += !q.park, far_off += q.band == 2;
     }
     // The gardens: leaves that ran together there, with no crown of their own on the photo; without a photo, a tree here and there.
     int gardens = 0;
@@ -1026,7 +1026,7 @@ void Gen::add_green(map::MapTileData& t) {
                 }
         }
     log::info("routegen: tile " + std::to_string(t.grid_x) + " " + std::to_string(t.grid_y) + ": " + std::to_string(crowns.size()) + " crowns, " + std::to_string(n) + " trees (" +
-              std::to_string(street) + " by streets, " + std::to_string(yards) + " in yards, " + std::to_string(gardens) + " in gardens, " + std::to_string(far_off) + " far off)");
+              std::to_string(street) + " by streets, " + std::to_string(yard_count) + " in yard_count, " + std::to_string(gardens) + " in gardens, " + std::to_string(far_off) + " far off)");
     job.edit([&](Snapshot& s) { s.trees += static_cast<int>(n); });
 }
 

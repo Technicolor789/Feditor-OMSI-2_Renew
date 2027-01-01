@@ -602,7 +602,7 @@ void Gen::plan_wires() {
               std::to_string(ways.through.size()) + " ways over crossings); " + std::to_string(posts.size()) + " posts, " + std::to_string(n_arm) + " arms, " + std::to_string(n_span) + " cables across, " +
               std::to_string(n_wall) + " ends on houses, " + std::to_string(n_stay) + " stays, no room " + std::to_string(n_none) + "; " + std::to_string(made_n) + " objects, " + std::to_string(near_n) + " triangles (most " +
               std::to_string(most) + "), from afar " + std::to_string(far_n));
-    if (const char* f = std::getenv("GEN_TELL_WIRES")) { // (for looking at it without the editor)
+    if (const char* f = omsi::safe_crt::env_cached("GEN_TELL_WIRES")) { // (for looking at it without the editor)
         std::ofstream o(f, std::ios::trunc);
         for (const auto& [c, v] : asphalt)
             for (const auto& r : v) o << "r " << r.p.x << ' ' << r.p.y << ' ' << r.road << ' ' << r.z << '\n';

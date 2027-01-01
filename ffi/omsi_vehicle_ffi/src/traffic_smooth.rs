@@ -11,7 +11,9 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use glam::{DVec3, Mat3, Mat4, Quat, Vec3};
+use glam::{DVec3, Mat3, Mat4, Quat};
+#[cfg(test)]
+use glam::Vec3;
 
 use crate::guard;
 

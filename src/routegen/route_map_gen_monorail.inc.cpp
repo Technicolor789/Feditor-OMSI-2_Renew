@@ -142,33 +142,33 @@ bool Gen::add_pierced(o3d::WritableMesh& m, const House& h, V2d c, double z0, do
     for (const V2d p : h.poly) a = (std::min)(a, dot(p - o, d)), b = (std::max)(b, dot(p - o, d));
     lo -= 2.6, hi += 2.6;
     const double floor_ = zl - kBeamDeep - 0.3, ceil_ = z + kTrainHigh;
-    House part = h;
-    part.base = h.base - h.deep + 0.5; // (it stands on a slope: storeys from the lowest ground)
-    if (floor_ < part.base + 2.5) return false;
+    House slab_part = h;
+    slab_part.base = h.base - h.deep + 0.5; // (it stands on a slope: storeys from the lowest ground)
+    if (floor_ < slab_part.base + 2.5) return false;
     double over = (std::max)(h.height, 9.0), la = 0, ln = 0;
     fr.to_latlon(c + o * (1 / k), la, ln);
     for (const auto& f : kStoreys)
-        if (std::fabs(la - f.la) < 0.0008 && std::fabs(ln - f.lo) < 0.0009) over = (std::max)(9.0, f.floors * 3.0 - (ceil_ - part.base));
-    part.kind = Built::drawn, part.sides.clear(), part.hidden.clear(), part.gable = false, part.plain_mask = 0;
+        if (std::fabs(la - f.la) < 0.0008 && std::fabs(ln - f.lo) < 0.0009) over = (std::max)(9.0, f.floors * 3.0 - (ceil_ - slab_part.base));
+    slab_part.kind = Built::drawn, slab_part.sides.clear(), slab_part.hidden.clear(), slab_part.gable = false, slab_part.plain_mask = 0;
     const auto floors = [](double q) { return (std::max)(1, static_cast<int>(std::lround(q / 3.0))); };
-    part.height = floor_ - part.base, part.floors = floors(part.height), part.roofed = true;
-    add_house(m, part);
-    part.deep = 0, part.street = false;
-    part.base = floor_, part.height = ceil_ - floor_, part.floors = 2, part.roofed = false;
+    slab_part.height = floor_ - slab_part.base, slab_part.floors = floors(slab_part.height), slab_part.roofed = true;
+    add_house(m, slab_part);
+    slab_part.deep = 0, slab_part.street = false;
+    slab_part.base = floor_, slab_part.height = ceil_ - floor_, slab_part.floors = 2, slab_part.roofed = false;
     for (const int side : {-1, 1}) {
-        part.poly = side_of(h.poly, o + r * (side < 0 ? lo : hi), r * static_cast<double>(side));
-        if (part.poly.size() >= 3) add_house(m, part);
+        slab_part.poly = side_of(h.poly, o + r * (side < 0 ? lo : hi), r * static_cast<double>(side));
+        if (slab_part.poly.size() >= 3) add_house(m, slab_part);
     }
-    part.poly = h.poly;
-    part.base = ceil_, part.height = over, part.floors = floors(part.height), part.roofed = true;
-    add_house(m, part);
+    slab_part.poly = h.poly;
+    slab_part.base = ceil_, slab_part.height = over, slab_part.floors = floors(slab_part.height), slab_part.roofed = true;
+    add_house(m, slab_part);
     // the ceiling over the tracks
     std::vector<V2d> q = side_of(side_of(h.poly, o + r * lo, r), o + r * hi, r * -1.0);
     if (q.size() >= 3) {
         double area = 0;
         for (std::size_t i = 0; i < q.size(); ++i) area += cross(q[i], q[(i + 1) % q.size()]);
         if (area < 0) std::reverse(q.begin(), q.end());
-        House slab = part;
+        House slab = slab_part;
         slab.poly = q, slab.base = ceil_ - 0.25, slab.height = 0.25, slab.floors = 1, slab.plain_mask = ~0;
         const std::size_t t0 = m.triangles.size(), v0 = m.vertices.size();
         add_house(m, slab);

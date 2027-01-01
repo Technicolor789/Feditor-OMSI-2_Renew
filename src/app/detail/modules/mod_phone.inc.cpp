@@ -110,7 +110,7 @@
         else if (omsi_bus) x = omsi_bus->x, y = omsi_bus->y;
         if (story_place(x, y, 0.f, 400.f, true, p)) bus_spawn_at = std::array<float, 3>{p[0], p[1], p[3]};
         bus_spawn_keep_next = omsi_bus != nullptr;
-        request_spawn_omsi_bus(story_u8(cfg.omsi_root / std::filesystem::u8path(bus)));
+        request_spawn_omsi_bus(story_u8(cfg.omsi_root / omsi::safe_crt::u8_path(bus)));
     };
 
     auto story_phone_set = [&](bool on) {
@@ -312,14 +312,14 @@
         if (play_shared.menu) return; // (Escape's menu is up: the phone waits as it is)
         if (!io.WantTextInput && ((io.KeyCtrl && !io.KeyShift && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_T, false)) || (play_shared.on && ImGui::IsKeyPressed(ImGuiKey_GamepadBack, false)))) story_phone_set(!s.phone);
         // (test: FEDITOR_PHONE=<app>[+], the phone open there; with +, the next one every 4 s)
-        static const char* s_test = std::getenv("FEDITOR_PHONE");
+        static const char* s_test = omsi::safe_crt::env_cached("FEDITOR_PHONE");
         if (s_test) {
             static const double s_t0 = now;
             if (now - s_t0 > 6.0) story_phone_set(true), s.app = std::strchr(s_test, '+') ? static_cast<int>((now - s_t0 - 6.0) / 4.0) % 14 : std::atoi(s_test);
         }
         // (test: FEDITOR_STORY_TOUR=<step>[+], on foot: 1 buys the first home and goes there, 2 sleeps, 3 the service
         // station, 4 takes the first line and goes to its stop; with +, one after the other every 8 s)
-        if (static const char* s_tour = std::getenv("FEDITOR_STORY_TOUR"); s_tour && coop_walk_active) {
+        if (static const char* s_tour = omsi::safe_crt::env_cached("FEDITOR_STORY_TOUR"); s_tour && coop_walk_active) {
             static const double s_t0 = now;
             static int s_step = 0;
             const int step = std::strchr(s_tour, '+') ? (std::min)(4, static_cast<int>((now - s_t0) / 8.0)) : now - s_t0 > 8.0 ? std::atoi(s_tour) : 0;
@@ -470,7 +470,7 @@
         ImDrawList* const dl = ImGui::GetWindowDrawList();
         const float round = fs * 2.5f;
         const ImVec2 sa(at.x + edge, at.y + edge), sb(at.x + w - edge, at.y + h - edge);
-        const float sw = sb.x - sa.x, sh = sb.y - sa.y, in_round = round - edge;
+        const float sw = sb.x - sa.x, in_round = round - edge;
         grad(dl, at, ImVec2(at.x + w, at.y + h), IM_COL32(96, 100, 110, 255), IM_COL32(44, 46, 52, 255), round);
         dl->AddRectFilled(ImVec2(at.x + 2.f, at.y + 2.f), ImVec2(at.x + w - 2.f, at.y + h - 2.f), IM_COL32(6, 6, 8, 255), round - 2.f);
         static constexpr ImU32 kWalls[6][2] = {{IM_COL32(58, 84, 190, 255), IM_COL32(196, 112, 168, 255)}, {IM_COL32(18, 110, 130, 255), IM_COL32(92, 190, 150, 255)}, {IM_COL32(238, 150, 84, 255), IM_COL32(150, 62, 110, 255)},
@@ -965,7 +965,7 @@
                             s.app = 0;
                         }
                         head(i18n::tr_lit("Con qué colectivo"));
-                        if (have && row("##cur", i18n::tr_lit("El que tengo"), "", story_u8(std::filesystem::u8path(omsi_bus->bus_file).stem()), false, u.bus.empty())) u.bus.clear();
+                        if (have && row("##cur", i18n::tr_lit("El que tengo"), "", story_u8(omsi::safe_crt::u8_path(omsi_bus->bus_file).stem()), false, u.bus.empty())) u.bus.clear();
                         if (s.scan.valid()) wrap(i18n::tr_lit("Leyendo los vehículos…"), true);
                         search();
                         int n = 0;
@@ -1199,7 +1199,7 @@
                     if (s.on)
                         for (const auto& p : s.homes)
                             if (p.mine && p.map == s.map) add(p.x - tile_ox, p.y - tile_oy, p.z, i18n::tr_lit("Mi casa"));
-                    const auto mine_at = [&](const OmsiBusInst& q) { add(q.x + 3.0, q.y, q.z, std::string(i18n::tr_lit("Mi vehículo")) + ": " + story_u8(std::filesystem::u8path(q.bus_file).stem())); };
+                    const auto mine_at = [&](const OmsiBusInst& q) { add(q.x + 3.0, q.y, q.z, std::string(i18n::tr_lit("Mi vehículo")) + ": " + story_u8(omsi::safe_crt::u8_path(q.bus_file).stem())); };
                     for (const auto& q : parked_buses) mine_at(*q);
                     if (omsi_bus && coop_walk_active) mine_at(*omsi_bus);
                     const std::size_t fixed = all.size();

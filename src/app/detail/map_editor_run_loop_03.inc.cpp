@@ -1473,7 +1473,7 @@
                     spawn_t = std::chrono::steady_clock::now();
                     step = 1;
                 }
-                if (omsi_bus && step > 0 && !std::getenv("FEDITOR_STORY_HERE") && !std::getenv("FEDITOR_PHONE") && !std::getenv("FEDITOR_STORY_TOUR") && !test_autopilot && !(test_track && *test_track) && !test_ai && !(test_trip && *test_trip)) {
+                if (omsi_bus && step > 0 && !omsi::safe_crt::env_cached("FEDITOR_STORY_HERE") && !omsi::safe_crt::env_cached("FEDITOR_PHONE") && !omsi::safe_crt::env_cached("FEDITOR_STORY_TOUR") && !test_autopilot && !(test_track && *test_track) && !test_ai && !(test_trip && *test_trip)) {
                     const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - spawn_t).count();
                     const struct { float at; const char* action; bool down; } seq[] = {
                         {2.f, "horn", true},     {3.f, "horn", false},          {22.f, "brake", true},

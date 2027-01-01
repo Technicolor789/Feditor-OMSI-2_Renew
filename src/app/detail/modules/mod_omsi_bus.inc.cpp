@@ -5402,7 +5402,7 @@
         // (another bus in the middle of a trip takes the place of the one being driven, the way it faces)
         const bool swap = !keep && omsi_bus && bus_drive_active && !bus_spawn_at && omsi::duty::current().active;
         if (swap) bus_spawn_at = std::array<float, 3>{omsi_bus->x, omsi_bus->y, omsi_bus->heading_deg};
-        bus_spawn_rail = omsi::bus::is_train(std::filesystem::u8path(bus_file));
+        bus_spawn_rail = omsi::bus::is_train(omsi::safe_crt::u8_path(bus_file));
         bus_spawn_pose(pose[0], pose[1], pose[3]);
         if (keep) {
             // (in line behind the buses standing there, not on top of them)

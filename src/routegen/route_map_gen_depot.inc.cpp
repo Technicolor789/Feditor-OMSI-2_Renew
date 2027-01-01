@@ -102,13 +102,13 @@ void Gen::add_near_depots(int yard, const std::set<std::string>& refs) {
         }
     }
     std::set<int> used;
-    std::map<int, std::vector<double>> far_;
+    std::map<int, std::vector<double>> far_stops;
     for (const auto* r : of) {
         const int i = r->stops.front().second;
-        if (far_.count(i)) continue;
+        if (far_stops.count(i)) continue;
         const auto& first = r->steps[static_cast<std::size_t>(r->stops.front().first)];
         const auto reach = road_reach(first.edge * 2 + first.fwd, road_prev, kDepotReach);
-        auto& m = far_[i];
+        auto& m = far_stops[i];
         for (std::size_t k = 0; k < sites.size(); ++k) {
             double d = sites[k].here.count(i) ? 0.0 : 1e18;
             for (const auto s : doors[k]) d = (std::min)(d, reach.d[s]);
@@ -124,7 +124,7 @@ void Gen::add_near_depots(int yard, const std::set<std::string>& refs) {
     if (had != yards.end() && opt.edits.more_depots.empty() && opt.edits.near_depots == 2 && used.size() < 2) return;
     // a line between two towns, too far apart for one depot of all: where none is known, each town has its own
     if (had == yards.end())
-        for (const auto& [i, m] : far_) {
+        for (const auto& [i, m] : far_stops) {
             if (nearest_depot(m) >= 0) continue;
             const V2d p = stops[static_cast<std::size_t>(i)].p;
             const auto near_ = std::find_if(sites.begin(), sites.end(), [&](const DepotSite& s) { return s.quiet && len(s.p - p) < 6000; });
@@ -133,7 +133,7 @@ void Gen::add_near_depots(int yard, const std::set<std::string>& refs) {
         }
     if (std::count_if(sites.begin(), sites.end(), [](const DepotSite& s) { return !s.starts.empty(); }) < 2) // (a single town: as before)
         std::erase_if(sites, [](const DepotSite& s) { return s.quiet; });
-    for (const auto& [i, m] : far_)
+    for (const auto& [i, m] : far_stops)
         for (std::size_t k = 0; k < m.size(); ++k)
             if (m[k] < 1e17) yard_way[{stops[static_cast<std::size_t>(i)].id, k < sites.size() ? yard + static_cast<int>(k) : 0}] = m[k];
     for (std::size_t k = 0; k < sites.size(); ++k)

@@ -152,7 +152,7 @@
         std::error_code ec;
         std::filesystem::create_directories(story_slots(), ec);
         story_save();
-        if (story_write(story_slots() / std::filesystem::u8path(name + ".txt"))) story_note(std::string(i18n::tr_lit("Partida guardada")) + ": " + name, 1);
+        if (story_write(story_slots() / omsi::safe_crt::u8_path(name + ".txt"))) story_note(std::string(i18n::tr_lit("Partida guardada")) + ": " + name, 1);
         else story_note(i18n::tr_lit("No se pudo guardar la partida."), 2);
     };
     auto story_load_slot = [&](const std::filesystem::path& p) {
@@ -160,7 +160,7 @@
         auto& s = story;
         if (story_lines(p).empty()) return story_note(i18n::tr_lit("Esa partida no se puede leer."), 2);
         story_save();
-        if (!s.slot.empty()) (void)story_write(story_slots() / std::filesystem::u8path(s.slot + ".txt")); // (the one being played stays as it is now)
+        if (!s.slot.empty()) (void)story_write(story_slots() / omsi::safe_crt::u8_path(s.slot + ".txt")); // (the one being played stays as it is now)
         if (s.job != StoryJob::None) story_drop_job(false);
         s.line_at = 0, s.order = 0, s.orders.clear(), s.lines.clear(), s.lines_t = s.orders_t = -1e9, s.nav = false;
         story_shared.goal = false;
@@ -173,7 +173,7 @@
     auto story_new = [&]() {
         auto& s = story;
         story_save();
-        if (!s.slot.empty()) (void)story_write(story_slots() / std::filesystem::u8path(s.slot + ".txt"));
+        if (!s.slot.empty()) (void)story_write(story_slots() / omsi::safe_crt::u8_path(s.slot + ".txt"));
         if (s.job != StoryJob::None) story_drop_job(false);
         s.line_at = 0, s.line_bus = nullptr, s.order = 0, s.orders.clear(), s.lines.clear(), s.lines_t = s.orders_t = -1e9, s.nav = false;
         story_shared.goal = false;
@@ -343,7 +343,7 @@
                 bus_spawn_at = std::array<float, 3>{p[0], p[1], p[3]};
                 bus_spawn_keep_next = omsi_bus != nullptr;
                 const void* before = omsi_bus.get();
-                request_spawn_omsi_bus(story_u8(cfg.omsi_root / std::filesystem::u8path(l.bus)));
+                request_spawn_omsi_bus(story_u8(cfg.omsi_root / omsi::safe_crt::u8_path(l.bus)));
                 s.line_bus = before; // (until it is there: the one before it)
                 s.line_at = 2, s.line_t = now, s.line_here = false;
                 story_note(i18n::tr_lit("Tu colectivo está llegando a la parada. Subite con F7."));

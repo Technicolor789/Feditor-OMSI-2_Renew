@@ -317,8 +317,8 @@ void Gen::paint_ground(map::MapTileData& t) {
                 int in = 0;
                 for (int j = (std::max)(0, y - 5); j <= (std::min)(B - 1, y + 5); ++j)
                     for (int i = (std::max)(0, x - 5); i <= (std::min)(B - 1, x + 5); ++i) sum += roofs[static_cast<std::size_t>(j * B + i)], ++in;
-                const double share = sum / (in * (span / B) * (span / B));
-                loose[static_cast<std::size_t>(y * B + x)] = share > 0.008 && share < 0.13;
+                const double roof_share = sum / (in * (span / B) * (span / B));
+                loose[static_cast<std::size_t>(y * B + x)] = roof_share > 0.008 && roof_share < 0.13;
             }
     }
     const auto cells = static_cast<std::size_t>(N) * N;

@@ -356,7 +356,7 @@
         if (const int go = std::exchange(play_wants, -1); go == 4) play_leave();
         else if (go >= 0) play_enter(go);
         // (test: FEDITOR_PLAY=<0..3>, that way of playing 8 s after the map is there)
-        static const char* s_test = std::getenv("FEDITOR_PLAY");
+        static const char* s_test = omsi::safe_crt::env_cached("FEDITOR_PLAY");
         if (s_test && !play_shared.on && !stream_busy() && boot_hidden_frames <= 0 && now > 8.0) {
             if (!story.loaded) story_load();
             play.with_story = story.on;

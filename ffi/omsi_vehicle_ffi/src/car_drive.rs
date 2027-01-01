@@ -11,7 +11,8 @@ const G: f32 = 9.81;
 const GEARS: [f32; 6] = [0.0, 18.0, 36.0, 58.0, 84.0, 112.0];
 
 pub struct CarDrive {
-    /// Two wheels, one behind the other: it leans by its own script.
+    /// Two wheels, one behind the other: it leans by its own script. (read by the tests)
+    #[cfg(test)]
     pub two: bool,
     pub engine: bool,
     reverse: bool,
@@ -74,6 +75,7 @@ impl CarDrive {
         };
         let radius = def.axles.iter().find(|a| a.driven).map_or(0.3, |a| a.wheel_diameter * 0.5).max(0.1);
         let mut car = Self {
+            #[cfg(test)]
             two,
             engine: false,
             reverse: false,

@@ -66,7 +66,7 @@ void write_edits(std::ostream& f, const RouteEdits& e) {
     write_pairs(o, "tile-", e.drop_tiles);
     if (e.depot.size() >= 2) {
         o << "ed depot";
-        for (const auto n : e.depot) o << ' ' << n;
+        for (const auto node : e.depot) o << ' ' << node;
         o << '\n';
     }
     for (const auto& [r, d] : e.line_depot) {
@@ -78,7 +78,7 @@ void write_edits(std::ostream& f, const RouteEdits& e) {
     for (const auto& d : e.more_depots) {
         if (d.size() < 2) continue;
         o << "ed depot2";
-        for (const auto n : d) o << ' ' << n;
+        for (const auto node : d) o << ' ' << node;
         o << '\n';
     }
     if (e.near_depots != RouteEdits{}.near_depots) o << "ed neardepots " << e.near_depots << '\n';

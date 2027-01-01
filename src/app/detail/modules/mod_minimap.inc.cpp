@@ -568,9 +568,9 @@
                         back = std::remainder(std::atan2(bx - x, by - y) - minimap.turn, 6.2831853f);
                     }
                     const float ang = minimap.lost ? (std::clamp)(back, -2.88f, 2.88f) : turn && !stop_first ? (std::clamp)(turn->deg, -165.f, 165.f) * 3.14159265f / 180.f : 0.f, l = unit * 0.95f, th = unit * 0.27f;
-                    const ImVec2 foot(ic.x, ic.y + l), bend(ic.x, ic.y + (ang == 0.f ? 0.f : l * 0.05f)), d(std::sin(ang), -std::cos(ang)), end(bend.x + d.x * l * 0.75f, bend.y + d.y * l * 0.75f);
+                    const ImVec2 arrow_foot(ic.x, ic.y + l), bend(ic.x, ic.y + (ang == 0.f ? 0.f : l * 0.05f)), d(std::sin(ang), -std::cos(ang)), end(bend.x + d.x * l * 0.75f, bend.y + d.y * l * 0.75f);
                     const ImU32 col = minimap.lost ? kSoft : kText;
-                    const ImVec2 path[3] = {foot, bend, end};
+                    const ImVec2 path[3] = {arrow_foot, bend, end};
                     dl->AddPolyline(path, 3, col, ImDrawFlags_None, th);
                     dl->AddCircleFilled(bend, th * 0.5f, col);
                     const ImVec2 n(-d.y, d.x);

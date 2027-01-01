@@ -153,8 +153,8 @@ void Gen::add_promenade(map::MapTileData& t) {
                 fr.tile_of(p, k.first, k.second);
                 const int what = (static_cast<int>(s / 45) + (side > 0 ? 3 : 0)) % 6;
                 if (o.kind != 0 || k != TileKey{t.grid_x, t.grid_y}) continue;
-                const std::string part = "adorno" + std::to_string(what);
-                put(t, own_place("ilum_" + std::to_string(what), [&](places::Model& m) { m.add(part.c_str(), {}); }), p, o.z + 0.1, heading_of(o.d * -side), {}, 0, true);
+                const std::string ornament = "adorno" + std::to_string(what);
+                put(t, own_place("ilum_" + std::to_string(what), [&](places::Model& m) { m.add(ornament.c_str(), {}); }), p, o.z + 0.1, heading_of(o.d * -side), {}, 0, true);
                 ++n;
             }
         }

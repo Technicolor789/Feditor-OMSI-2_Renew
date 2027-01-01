@@ -170,14 +170,14 @@ void Gen::part_bays() {
             log::info("routegen: no room for the bays of " + old.name);
             continue;
         }
-        std::map<int, std::pair<int, std::string>> made; // a place -> its stop, the bays there
+        std::map<int, std::pair<int, std::string>> bay_places; // a place -> its stop, the bays there
         for (std::size_t b = 0; b < bays.size(); ++b) {
-            auto& m = made[seat[b]];
+            auto& m = bay_places[seat[b]];
             m.second += (m.second.empty() ? "" : "/") + bays[b];
         }
-        shared += made.size() < bays.size();
+        shared += bay_places.size() < bays.size();
         bool first = !none; // (the stop there was becomes one of them)
-        for (auto& [p, m] : made) {
+        for (auto& [p, m] : bay_places) {
             const auto& pl = places[static_cast<std::size_t>(p)];
             const Step& st = routes[with[0].route].steps[static_cast<std::size_t>(routes[with[0].route].stops[with[0].at].first + pl.off)];
             const Edge& e = street(st.edge);
@@ -204,14 +204,14 @@ void Gen::part_bays() {
             auto& r = routes[u.route];
             if (!u.bay.empty()) {
                 const int p = seat[static_cast<std::size_t>(std::find(bays.begin(), bays.end(), u.bay) - bays.begin())];
-                r.stops[u.at] = {r.stops[u.at].first + places[static_cast<std::size_t>(p)].off, made[p].first};
+                r.stops[u.at] = {r.stops[u.at].first + places[static_cast<std::size_t>(p)].off, bay_places[p].first};
             }
             auto& s = stops[static_cast<std::size_t>(r.stops[u.at].second)];
             ++(u.at == 0 ? s.begins : u.at + 1 == r.stops.size() ? s.ends : s.passes);
         }
         trim();
         ++parted;
-        log::info("routegen: " + old.name + ": " + std::to_string(bays.size()) + " bays in " + std::to_string(made.size()) + " places");
+        log::info("routegen: " + old.name + ": " + std::to_string(bays.size()) + " bays in " + std::to_string(bay_places.size()) + " places");
     }
     if (parted) job.note(std::string(tr_lit("Dársenas: paradas repartidas por línea en las terminales")) + ": " + std::to_string(parted));
     if (shared) job.note(tr_lit("En alguna terminal no entran todas las dársenas a lo largo de su calle: las que faltan comparten parada."));

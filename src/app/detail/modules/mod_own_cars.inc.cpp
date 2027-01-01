@@ -76,7 +76,7 @@
     // With the traffic at rest, before its next step.
     auto own_cars_step = [&](double now) {
         auto& o = own_cars;
-        static bool test = std::getenv("FEDITOR_TEST_PACK") != nullptr; // (as if its button had been pressed)
+        static bool test = omsi::safe_crt::env_cached("FEDITOR_TEST_PACK") != nullptr; // (as if its button had been pressed)
         if (test) test = false, o.getting = true, omsi::vehicle_pack::download();
         if (o.getting && omsi::vehicle_pack::status().state != omsi::vehicle_pack::State::Downloading) {
             o.getting = false;

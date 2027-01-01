@@ -230,7 +230,7 @@ std::string folder_stem(const std::string& folder, const fs::path& root, std::si
     while (!was.empty() && was.back() == '_') was.pop_back();
     if (was.empty()) was = "x";
     std::error_code ec;
-    const bool old = fs::exists(root / "maps" / fs::u8path(folder) / "global.cfg", ec) && fs::exists(root / "Splines" / ("feditor_" + was), ec) && !fs::exists(root / "Splines" / ("feditor_" + now), ec);
+    const bool old = fs::exists(root / "maps" / omsi::safe_crt::u8_path(folder) / "global.cfg", ec) && fs::exists(root / "Splines" / ("feditor_" + was), ec) && !fs::exists(root / "Splines" / ("feditor_" + now), ec);
     return old ? was : now;
 }
 

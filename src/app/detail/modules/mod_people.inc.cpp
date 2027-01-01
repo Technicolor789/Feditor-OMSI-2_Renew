@@ -120,7 +120,7 @@
             people_opt.on = v > 0;
             if (v > 0) people_opt.most = (std::clamp)(v, 1, 600);
         }
-        if (const char* e = std::getenv("FEDITOR_PEOPLE_NEEDS"); e && *e) people_opt.needs = (std::clamp)(std::atoi(e), 0, 100); // (test)
+        if (const char* e = omsi::safe_crt::env_cached("FEDITOR_PEOPLE_NEEDS"); e && *e) people_opt.needs = (std::clamp)(std::atoi(e), 0, 100); // (test)
     }
     auto people_options = [&]() {
         namespace i18n = omsi::ui::i18n;

@@ -800,7 +800,7 @@ void Gen::real_houses() {
     std::vector<std::size_t> who;
     std::vector<Outline> ring;
     std::vector<char> still;
-    std::vector<int> yards;
+    std::vector<int> yard_of_area;
     for (std::size_t i = 0; i < areas.size(); ++i) {
         Area& b = areas[i];
         if (b.kind != 0) continue;
@@ -818,10 +818,10 @@ void Gen::real_houses() {
         const Told& t = told[i];
         const bool home = (is == "yes" || is == "house" || is == "detached" || is == "residential" || is == "semidetached_house" || is == "bungalow") && tag(*b.tags, "shop").empty() &&
                           LineUp::area(b.p) > 40 && LineUp::area(b.p) < 320 && t.height < 8 && t.estimate < 8 && t.floors < 3;
-        yards.push_back(home ? city_at(LineUp::middle_of(b.p)) : -1);
+        yard_of_area.push_back(home ? city_at(LineUp::middle_of(b.p)) : -1);
     }
     LineUp::Moves moves(ring.size());
-    if (row) moves = up.to_streets(ring, still, yards);
+    if (row) moves = up.to_streets(ring, still, yard_of_area);
     if (job.cancelled()) return;
     std::vector<Outline> as_is(ring.size()), at_street(ring.size());
     parallel(static_cast<int>(ring.size()), workers(), job, [&](int k) {
@@ -861,7 +861,7 @@ void Gen::real_houses() {
         if (Told& t = told[who[i]]; !t.skins.empty() && (got == &at_street[i] || std::fabs(LineUp::area(*got)) < 0.8 * std::fabs(LineUp::area(ring[i])))) t.skins.clear();
         b.p = *got;
         told[who[i]].placed = !fixed;
-        if (got == &at_street[i] && yards[i] >= 0)
+        if (got == &at_street[i] && yard_of_area[i] >= 0)
             if (const auto s = up.street_of(*got, LineUp::middle_of(*got), 9.0); s && s->gap > 0.4) told[who[i]].yard = s->gap;
     }
     int measured = 0, guessed = 0, unknown = 0;

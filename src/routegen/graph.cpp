@@ -3087,8 +3087,8 @@ void lay_pieces(Network& n, const std::function<double(V2d)>& height) {
             if (e.tunnel) { // (closed over as soon as a bus fits: before that it is a cutting)
                 const double q = pc.s0 + pc.length * 0.5;
                 const auto over = [&](double at) { return static_cast<int>(std::lround((height(pt(at)) - z_at(at) - (below ? 1.2 : 0.1)) * 2.0)); };
-                if (const int n = over(q); n >= 10) { // (its flat lid no higher than the ground at either end: the hill's own slope goes over it, Gen::add_tunnels)
-                    const int least = (std::min)({n, over(pc.s0), over(pc.s0 + pc.length)});
+                if (const int lid_steps = over(q); lid_steps >= 10) { // (its flat lid no higher than the ground at either end: the hill's own slope goes over it, Gen::add_tunnels)
+                    const int least = (std::min)({lid_steps, over(pc.s0), over(pc.s0 + pc.length)});
                     pc.kind = 100 + (std::clamp)(least, 10, 60);
                 }
             }

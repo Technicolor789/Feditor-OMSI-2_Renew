@@ -166,22 +166,22 @@ void Gen::add_zebras(map::MapTileData& t) {
                 for (const double y : {-1.6, 1.6}) // (at lights: two rows of studs)
                     for (double x = -w / 2; studs && x <= w / 2; x += 0.5) flat_poly(m, {{x - 0.06, y - 0.06}, {x + 0.06, y - 0.06}, {x + 0.06, y + 0.06}, {x - 0.06, y + 0.06}}, 7);
                 for (int i = 0; i < bars && !studs; ++i) flat_strip(m, (i + 0.5) * w / bars - w / 2, 0.25, 1.6, table ? 0.062 : 0.0, hong_kong && z.lights ? 5 : 7);
-                if (const double w = full; british) {
+                if (const double full_w = full; british) {
                     const auto bar = [&](V2d a, V2d b, double hw) {
                         const V2d u = norm(b - a), o = V2d{-u.y, u.x} * hw;
                         flat_poly(m, {a - o, b - o, b + o, a + o}, 7);
                     };
                     for (const int way : {-1, 1}) { // -1: who drives towards +y comes from there
                         if (e.oneway && way > 0) continue;
-                        const double kerb = (left_hand ? -1 : 1) * -way * w / 2; // the side they drive on
-                        for (double q = 0.1; q + 0.3 < (e.oneway ? w : w / 2); q += studs ? 0.6 : 0.9) { // (a line to stop at, without gaps)
-                            const double x0 = e.oneway ? -w / 2 + q : kerb > 0 ? q : -q, x1 = e.oneway ? x0 + 0.6 : x0 + (kerb > 0 ? 0.6 : -0.6);
-                            bar({(std::clamp)(x0, -w / 2, w / 2), way * (2.7 + in)}, {(std::clamp)(x1, -w / 2, w / 2), way * (2.7 + in)}, 0.1);
+                        const double kerb = (left_hand ? -1 : 1) * -way * full_w / 2; // the side they drive on
+                        for (double q = 0.1; q + 0.3 < (e.oneway ? full_w : full_w / 2); q += studs ? 0.6 : 0.9) { // (a line to stop at, without gaps)
+                            const double x0 = e.oneway ? -full_w / 2 + q : kerb > 0 ? q : -q, x1 = e.oneway ? x0 + 0.6 : x0 + (kerb > 0 ? 0.6 : -0.6);
+                            bar({(std::clamp)(x0, -full_w / 2, full_w / 2), way * (2.7 + in)}, {(std::clamp)(x1, -full_w / 2, full_w / 2), way * (2.7 + in)}, 0.1);
                         }
                     }
                     for (const int way : {-1, 1})
-                        for (const double x : {-w / 2 + 0.35, 0.0, w / 2 - 0.35}) {
-                            if (x == 0.0 && w < 6) continue;
+                        for (const double x : {-full_w / 2 + 0.35, 0.0, full_w / 2 - 0.35}) {
+                            if (x == 0.0 && full_w < 6) continue;
                             for (int i = 0; i < strokes; ++i) {
                                 const double off = i % 2 ? 0.15 : -0.15;
                                 bar({x + off, way * (3.2 + in + i * 2.0 + 0.1)}, {x - off, way * (3.2 + in + i * 2.0 + 1.9)}, 0.05);

@@ -134,7 +134,7 @@ void Gen::plan_rail_things() {
         const bool street = tag(tracks[static_cast<std::size_t>(la->t)].e.tags, "railway") == "tram";
         const Spot s0 = go(*la, 0.1);
         ++n_switch;
-        if (static const bool tell = std::getenv("GEN_TELL_RAILS") != nullptr; tell) {
+        if (static const bool tell = omsi::safe_crt::env_cached("GEN_TELL_RAILS") != nullptr; tell) {
             TileKey k;
             fr.tile_of(p, k.first, k.second);
             const V2d o = (p - fr.tile_origin(k.first, k.second)) * fr.scale(k.second);

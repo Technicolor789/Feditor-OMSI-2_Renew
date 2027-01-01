@@ -10,6 +10,7 @@
 #include "omsi/path_utf8.hpp"
 #include "omsi/map_update.hpp"
 #include "omsi/route_map_gen.hpp"
+#include "omsi/safe_crt.hpp"
 #include "omsi/time_left.hpp"
 #include "omsi/utf8_win32.hpp"
 #include "routegen/extend.hpp"
@@ -450,7 +451,7 @@ void draw_extend(bool busy) {
 // The folder is that of a map made here: it is updated, not made a second time.
 bool is_update(const rg::Options& o) {
     std::error_code ec;
-    return !o.folder.empty() && fs::exists(o.omsi_root / "maps" / fs::u8path(o.folder) / "feditor_recorrido.txt", ec);
+    return !o.folder.empty() && fs::exists(o.omsi_root / "maps" / omsi::safe_crt::u8_path(o.folder) / "feditor_recorrido.txt", ec);
 }
 // An old line somebody dug out for the editor: once its map is made, how to support it is said again.
 bool s_thanks = false;
@@ -463,7 +464,7 @@ void start_job(const rg::Options& go) {
     }
     omsi::gen_speed::ended(false); // (an update keeps most of the map: what was said is of a whole one)
     auto o = go;
-    if (rg::Options was; o.edits.empty()) (void)rg::made_with(o.omsi_root / "maps" / fs::u8path(o.folder), was), o.edits = was.edits; // (what its preview changed holds)
+    if (rg::Options was; o.edits.empty()) (void)rg::made_with(o.omsi_root / "maps" / omsi::safe_crt::u8_path(o.folder), was), o.edits = was.edits; // (what its preview changed holds)
     o.friendly.clear(); // (the name it has)
     (void)rg::start_update(rg::global_job(), std::move(o));
 }
@@ -600,7 +601,7 @@ std::string missing(int step) {
     if (step == 3) {
         if (pending()) return tr_lit("Esperá: estoy bajando los datos oficiales de la línea.");
         if (rg::global_job().snapshot().running) return tr_lit("Ya se está generando un mapa: esperá a que termine o detenelo.");
-        if (const auto dir = omsi_root_for_merge() / "maps" / fs::u8path(s.folder); s.folder[0]) { // (one made here: it is updated)
+        if (const auto dir = omsi_root_for_merge() / "maps" / omsi::safe_crt::u8_path(s.folder); s.folder[0]) { // (one made here: it is updated)
             std::error_code ec;
             if (fs::exists(dir / "feditor_recorrido.txt", ec)) return rg::update_problem(dir);
         }
@@ -1909,7 +1910,7 @@ void step_map() {
     ImGui::SetNextItemWidth(-1.f);
     ImGui::InputTextWithHint("##folder", tr_lit("Carpeta del mapa (ej. Linea 59)"), s.folder, sizeof(s.folder));
     tip(tr_lit("Con este nombre aparece en OMSI y en el editor. Es una carpeta nueva dentro de maps: nunca pisa otro mapa."));
-    if (std::error_code ec; s.folder[0] && fs::exists(omsi_root_for_merge() / "maps" / fs::u8path(s.folder) / "feditor_recorrido.txt", ec))
+    if (std::error_code ec; s.folder[0] && fs::exists(omsi_root_for_merge() / "maps" / omsi::safe_crt::u8_path(s.folder) / "feditor_recorrido.txt", ec))
         say(tr_lit("Ese mapa ya existe y lo hizo Feditor: se actualiza en su lugar. Quedan tus cambios, y la versión de ahora se guarda para poder volver."), theme::rgb(theme::warning));
     ImGui::SeparatorText(tr_lit("Fondo y alturas"));
     double la = 0, lo = 0;
@@ -2052,7 +2053,7 @@ void draw_window() {
             return go;
         };
         std::error_code ec;
-        const char* label = s.folder[0] && fs::exists(omsi_root_for_merge() / "maps" / fs::u8path(s.folder) / "feditor_recorrido.txt", ec) ? tr_lit("Actualizar este mapa") : tr_lit("Generar sin ver");
+        const char* label = s.folder[0] && fs::exists(omsi_root_for_merge() / "maps" / omsi::safe_crt::u8_path(s.folder) / "feditor_recorrido.txt", ec) ? tr_lit("Actualizar este mapa") : tr_lit("Generar sin ver");
         const float quick = wide_of(label);
         if (ImGui::Button(label, ImVec2(quick, 34.f)) && !s.chosen.empty()) start_job(options());
         tip(lacks.empty() ? tr_lit("Empieza ya, de fondo: podés seguir usando el editor y entrar al mapa mientras se completa.") : lacks.c_str());

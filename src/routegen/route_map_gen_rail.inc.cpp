@@ -102,12 +102,12 @@ std::vector<Edge> Gen::rail_chains() {
         const auto& b = tag(w->tags, "bridge");
         if (raised_monorail(w->tags) || (!b.empty() && b != "no") || std::atoi(tag(w->tags, "layer").c_str()) > 0) bridge[s] = 1;
     }
-    std::vector<std::pair<V2d, V2d>> decks;
-    for (const auto& [s, one] : bridge) decks.push_back({at(s.first), at(s.second)});
+    std::vector<std::pair<V2d, V2d>> bridge_decks;
+    for (const auto& [s, one] : bridge) bridge_decks.push_back({at(s.first), at(s.second)});
     std::map<std::pair<int, int>, std::vector<std::size_t>> deck_at;
-    for (std::size_t i = 0; i < decks.size(); ++i)
-        for (double q = 0, l = len(decks[i].second - decks[i].first); q <= l + 20; q += 20) {
-            auto& v = deck_at[cell(decks[i].first + (decks[i].second - decks[i].first) * ((std::min)(q, l) / (std::max)(l, 0.01)))];
+    for (std::size_t i = 0; i < bridge_decks.size(); ++i)
+        for (double q = 0, l = len(bridge_decks[i].second - bridge_decks[i].first); q <= l + 20; q += 20) {
+            auto& v = deck_at[cell(bridge_decks[i].first + (bridge_decks[i].second - bridge_decks[i].first) * ((std::min)(q, l) / (std::max)(l, 0.01)))];
             if (v.empty() || v.back() != i) v.push_back(i);
         }
     const auto on_bridge = [&](V2d p) {
@@ -116,7 +116,7 @@ std::vector<Edge> Gen::rail_chains() {
             for (int y = -1; y <= 1; ++y)
                 if (const auto it = deck_at.find({c.first + x, c.second + y}); it != deck_at.end())
                     for (const auto i : it->second) {
-                        const auto& [a, b] = decks[i];
+                        const auto& [a, b] = bridge_decks[i];
                         const double l2 = (std::max)(dot(b - a, b - a), 1e-6), t = (std::clamp)(dot(p - a, b - a) / l2, 0.0, 1.0);
                         if (len(p - a - (b - a) * t) < 3) return true;
                     }
@@ -146,7 +146,7 @@ std::vector<Edge> Gen::rail_chains() {
             v.push_back(q);
         }
         const double step = e.length / n;
-        const int near_ = static_cast<int>(60 / step), far_ = static_cast<int>(200 / step);
+        const int near_ = static_cast<int>(60 / step), far_steps = static_cast<int>(200 / step);
         std::vector<double> z(v.size()), up(v.size(), 0.0), fix(v.size(), 0.0);
         for (int i = 0; i <= n; ++i) {
             double s = 0, w = 0;
@@ -163,7 +163,7 @@ std::vector<Edge> Gen::rail_chains() {
             if (v[x].deck) up[x] = (std::max)(0.0, by.z + 5.9 - z[x]);
         }
         for (int i = 0; i <= n; ++i)
-            for (int j = (std::max)(0, i - far_ * 2); j <= (std::min)(n, i + far_ * 2); ++j)
+            for (int j = (std::max)(0, i - far_steps * 2); j <= (std::min)(n, i + far_steps * 2); ++j)
                 if (up[static_cast<std::size_t>(j)] > 0) fix[static_cast<std::size_t>(i)] = (std::max)(fix[static_cast<std::size_t>(i)], up[static_cast<std::size_t>(j)] - 0.025 * std::abs(j - i) * step);
         runs.push_back({std::move(v), std::move(z), std::move(up), std::move(fix), step});
     }

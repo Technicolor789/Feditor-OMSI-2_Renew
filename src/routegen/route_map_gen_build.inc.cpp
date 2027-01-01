@@ -1404,13 +1404,13 @@ bool Gen::build_crossing(int ci, editor::JunctionResult& r, V2d& at, bool* fitte
         for (const int ei : c.edges) {
             const auto& e = net.edges[static_cast<std::size_t>(ei)];
             if (e.pieces.empty()) continue;
-            const bool told = std::any_of(road_notes.begin(), road_notes.end(), [&](const RoadNote& z) {
+            const bool noted = std::any_of(road_notes.begin(), road_notes.end(), [&](const RoadNote& z) {
                 if (z.what > 1 || len(z.p - c.c) > 30) return false;
                 for (std::size_t j = 1; j < e.pts.size(); ++j)
                     if (seg_dist(z.p, e.pts[j - 1], e.pts[j]) < 2.0) return true;
                 return false;
             });
-            if (told || (e.cls.rank < top && e.cls.surf != 3 && e.highway != "service")) continue;
+            if (noted || (e.cls.rank < top && e.cls.surf != 3 && e.highway != "service")) continue;
             for (const bool b : {false, true}) {
                 if ((b ? e.b : e.a) != ci) continue;
                 const auto id = b ? e.pieces.back().id : e.pieces.front().id;

@@ -427,7 +427,7 @@
             StoryCar c;
             c.file = std::string("Vehicles\\Feditor_Coches\\") + q.file;
             std::error_code ec;
-            if (!std::filesystem::exists(cfg.omsi_root / std::filesystem::u8path(c.file), ec)) continue; // (not put there yet)
+            if (!std::filesystem::exists(cfg.omsi_root / omsi::safe_crt::u8_path(c.file), ec)) continue; // (not put there yet)
             c.name = omsi::ui::i18n::language() == omsi::ui::i18n::Lang::Es ? q.es : q.en;
             c.kind = std::strcmp(q.kind, "furgoneta") == 0 ? 3 : 2;
             c.price = static_cast<int>(q.price), c.rent = (std::max)(4, static_cast<int>(q.rent_day)), c.own = true;
@@ -706,7 +706,7 @@
         float a[4], b[4];
         o = {};
         o.kind = jk;
-        static const char* const s_here = std::getenv("FEDITOR_STORY_HERE"); // (test: from here to here; a digit: always that kind of job)
+        static const char* const s_here = omsi::safe_crt::env_cached("FEDITOR_STORY_HERE"); // (test: from here to here; a digit: always that kind of job)
         const float reach = close_by ? 350.f : kind == 0 ? 600.f : jk == 0 ? 700.f : 1100.f;
         float most = (jk == 0 ? 1500.f : jk == 1 ? 2200.f : 4000.f) * static_cast<float>(kStoryFar[story_tier(jk)]);
         if (kind == 0) most = (std::min)(most, 1800.f);
@@ -874,7 +874,7 @@
     };
     auto story_offer = [&](double now, int kind, float x, float y) {
         story.next_offer = now + story_random(20.0, 60.0) * (story_wet() || story_rush() ? 0.7 : 1.0);
-        static const char* const s_here = std::getenv("FEDITOR_STORY_HERE");
+        static const char* const s_here = omsi::safe_crt::env_cached("FEDITOR_STORY_HERE");
         int jk = story_wanted(kind);
         if (s_here && *s_here >= '0' && *s_here <= '2') jk = *s_here - '0';
         StoryOrder o;
@@ -894,7 +894,7 @@
         float x = camera.target_x, y = camera.target_y, p[4];
         if (coop_walk_active) x = walk.x, y = walk.y;
         else if (omsi_bus) x = omsi_bus->x, y = omsi_bus->y;
-        const auto full = cfg.omsi_root / std::filesystem::u8path(rel);
+        const auto full = cfg.omsi_root / omsi::safe_crt::u8_path(rel);
         std::error_code ec;
         if (!std::filesystem::exists(full, ec)) return story_note(i18n::tr_lit("Ese vehículo ya no está en la carpeta de OMSI."), 2);
         if (pending_bus_spawn) return;
@@ -918,7 +918,7 @@
         OoFolkEvent e{};
         for (int n = 0; n < 32 && oo_people_event(people.sim, &e) != 0; ++n) {
             e.text[sizeof(e.text) - 1] = 0;
-            static const char* s_log = std::getenv("FEDITOR_STORY_LOG"); // (test: what they say, in the log; every question answered with that number)
+            static const char* s_log = omsi::safe_crt::env_cached("FEDITOR_STORY_LOG"); // (test: what they say, in the log; every question answered with that number)
             if (s_log) log::info("story: event " + std::to_string(e.kind) + " id=" + std::to_string(e.id) + " what=" + std::to_string(e.what) + " value=" + std::to_string(e.value) + " " + e.text);
             const auto pick = [&](std::initializer_list<const char*> v) { return std::string(*(v.begin() + (e.id + static_cast<unsigned>(now)) % v.size())); };
             switch (e.kind) {
@@ -1356,7 +1356,6 @@
     auto story_draw = [&](double now) {
         namespace i18n = omsi::ui::i18n;
         auto& s = story;
-        const ImGuiViewport* vp = ImGui::GetMainViewport();
         const bool driving = bus_drive_active && omsi_bus && omsi_bus->oo;
         float x = camera.target_x, y = camera.target_y, head = 0.f;
         if (driving) x = omsi_bus->x, y = omsi_bus->y, head = omsi_bus->heading_deg / 57.29578f;
@@ -1464,7 +1463,6 @@
         namespace i18n = omsi::ui::i18n;
         auto& s = story;
         if (!s.order) return;
-        const ImGuiViewport* vp = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos(ImVec2(story_corner().x, story_corner().y + ImGui::GetFontSize() * 8.4f), ImGuiCond_Always);
         if (ImGui::Begin("##story_order", nullptr, kStoryCard)) {
             const int left = (std::max)(0, static_cast<int>(s.order_t - now));
@@ -1498,8 +1496,8 @@
     // somebody put in the way of the car once it goes over 15 km/h; FEDITOR_TEST_HIT_AI, in the way of a car of the traffic
     // (its value: how many metres before its front) once one within 60 m of the bus goes over FEDITOR_TEST_HIT_KMH
     auto story_tests = [&](double now) {
-        static const bool s_props = std::getenv("FEDITOR_SHOT_PROP") != nullptr;
-        static bool s_hit = std::getenv("FEDITOR_TEST_HIT") != nullptr;
+        static const bool s_props = omsi::safe_crt::env_cached("FEDITOR_SHOT_PROP") != nullptr;
+        static bool s_hit = omsi::safe_crt::env_cached("FEDITOR_TEST_HIT") != nullptr;
         if (s_props && !bus_drive_active) {
             const int want = 1 + static_cast<int>(now / 7.0) % 4;
             const std::size_t all = (std::min)(static_cast<std::size_t>(people.n), people.all.size());
@@ -1514,10 +1512,10 @@
                 break;
             }
         }
-        if (s_hit && omsi_bus && omsi_bus->oo && std::fabs(story.v_was) > (std::getenv("FEDITOR_TEST_HIT_KMH") ? static_cast<float>(std::atof(std::getenv("FEDITOR_TEST_HIT_KMH"))) : 15.f) / 3.6f) {
+        if (s_hit && omsi_bus && omsi_bus->oo && std::fabs(story.v_was) > (omsi::safe_crt::env_cached("FEDITOR_TEST_HIT_KMH") ? static_cast<float>(std::atof(omsi::safe_crt::env_cached("FEDITOR_TEST_HIT_KMH"))) : 15.f) / 3.6f) {
             s_hit = false;
             // (its value from 3 on: how many metres ahead, too near to step aside; with the free camera, F4, it looks at the spot)
-            const double ahead = std::atof(std::getenv("FEDITOR_TEST_HIT")) >= 3.0 ? std::atof(std::getenv("FEDITOR_TEST_HIT")) : 14.0;
+            const double ahead = std::atof(omsi::safe_crt::env_cached("FEDITOR_TEST_HIT")) >= 3.0 ? std::atof(omsi::safe_crt::env_cached("FEDITOR_TEST_HIT")) : 14.0;
             const double h = omsi_bus->heading_deg / 57.29578, x = omsi_bus->x + std::sin(h) * ahead, y = omsi_bus->y + std::cos(h) * ahead;
             if (bus_cam_mode == 4) {
                 camera.target_x = static_cast<float>(x + std::sin(h) * 5.0), camera.target_y = static_cast<float>(y + std::cos(h) * 5.0);
@@ -1528,9 +1526,9 @@
             story_fare(1, x, y, coop_ground(static_cast<float>(x), static_cast<float>(y), omsi_bus->z + 1.5f), omsi_bus->heading_deg + 90.0);
             log::info("story: somebody in the way");
         }
-        static const char* s_hit_ai = std::getenv("FEDITOR_TEST_HIT_AI");
+        static const char* s_hit_ai = omsi::safe_crt::env_cached("FEDITOR_TEST_HIT_AI");
         if (s_hit_ai && omsi_bus && now > 5.0) {
-            const float least = (std::getenv("FEDITOR_TEST_HIT_KMH") ? static_cast<float>(std::atof(std::getenv("FEDITOR_TEST_HIT_KMH"))) : 15.f) / 3.6f;
+            const float least = (omsi::safe_crt::env_cached("FEDITOR_TEST_HIT_KMH") ? static_cast<float>(std::atof(omsi::safe_crt::env_cached("FEDITOR_TEST_HIT_KMH"))) : 15.f) / 3.6f;
             for (std::size_t k = 0; k + 7 < ai_boxes_snap.size(); k += 8) {
                 const float* c = ai_boxes_snap.data() + k; // x y z, forward x y, half length, half width, speed
                 if (c[7] < least || c[6] < 0.6f || c[6] > 1.1f || std::hypot(c[0] - omsi_bus->x, c[1] - omsi_bus->y) > 60.0) continue;
@@ -1559,7 +1557,7 @@
         const float dt = story.last > 0.0 ? static_cast<float>((std::clamp)(now - story.last, 0.0, 0.25)) : 0.f;
         story.last = now;
         // (test: FEDITOR_STORY=<.ovh under the OMSI folder>, the story on with that vehicle rented and orders taken; every offer accepted)
-        static const char* s_test = std::getenv("FEDITOR_STORY");
+        static const char* s_test = omsi::safe_crt::env_cached("FEDITOR_STORY");
         if (s_test && !story.on) story.on = story.available = true, story.rented = s_test, story.next_offer = now + 5.0;
         if (s_test && story.job == StoryJob::Offer && now - story.t > 2.0) {
             story.job = StoryJob::Pickup, story.t = now, story.due = now + 600.0, story.person = false, story.late = 0.0, story.treat = 0.f, story.talk = 0;
@@ -1567,9 +1565,9 @@
         }
         story_events(now);
         // (test: FEDITOR_STORY_FOOD, a meal ordered as soon as the driver is on foot)
-        static bool s_food = std::getenv("FEDITOR_STORY_FOOD") != nullptr;
+        static bool s_food = omsi::safe_crt::env_cached("FEDITOR_STORY_FOOD") != nullptr;
         if (s_food && coop_walk_active && story.on && !story.order) s_food = false, story.order = 1, story.order_person = false, story.hunger = 10.f, story.order_t = now + 18.0;
-        if (static const char* s_say = std::getenv("FEDITOR_STORY_LOG"); s_say && std::atoi(s_say) > 0 && story_ask.open && !story_ask.pushing && now - story_ask.t > 4.0) story_answer(std::atoi(s_say));
+        if (static const char* s_say = omsi::safe_crt::env_cached("FEDITOR_STORY_LOG"); s_say && std::atoi(s_say) > 0 && story_ask.open && !story_ask.pushing && now - story_ask.t > 4.0) story_answer(std::atoi(s_say));
         story_tick(now, dt);
         story_apply(now);
         story_draw_ask();
