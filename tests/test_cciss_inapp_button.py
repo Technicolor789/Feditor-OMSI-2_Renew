@@ -13,10 +13,10 @@ def test_cciss_button_reads_inside_feditor_not_browser():
     assert "start_gtfs_url_preview(src.url); // always in-app" in UI
 
 def test_cciss_preview_and_import_in_app():
-    assert "draw_gtfs_preview(&next, \"cciss_lombardia_preview\")" in UI
-    assert "draw_gtfs_preview(nullptr, \"cciss_zone_preview\")" in UI
+    assert "draw_gtfs_preview(&next, \"gtfs_url_preview\")" in UI
+    assert "draw_gtfs_preview(nullptr, \"zone_preview\")" in UI
     assert "Importa queste linee in Feditor (OK mio)" in UI
-    assert "cciss_preview_active()" in UI
+    assert "previews live in their boxes above" in UI
 
 def test_scanner_classifies_cciss_download_links_as_netex():
     assert "download/blob/asset/" in OSM

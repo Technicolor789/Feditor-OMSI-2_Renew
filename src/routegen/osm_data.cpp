@@ -27,6 +27,7 @@
 #include <ctime>
 #include <fstream>
 #include <initializer_list>
+#include <iterator>
 #include <functional>
 #include <locale>
 #include <map>
@@ -1522,7 +1523,7 @@ struct Zip {
         const int i = find(name);
         mz_zip_archive_file_stat st{};
         if (i < 0 || !mz_zip_reader_file_stat(&z, static_cast<mz_uint>(i), &st) || st.m_comp_size > most ||
-            st.m_uncomp_size > (std::max)(most * 32, 64ull << 20)) return {}; // zip-bomb guard
+            st.m_uncomp_size > (std::max)(most * 32, std::uint64_t{64} << 20)) return {}; // zip-bomb guard
         std::size_t n = 0;
         void* m = mz_zip_reader_extract_to_heap(&z, static_cast<mz_uint>(i), &n, 0);
         std::string o;

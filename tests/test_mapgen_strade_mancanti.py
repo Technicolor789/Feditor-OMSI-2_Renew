@@ -11,7 +11,7 @@ checks = [
  ("italian final error", "Mancano le strade di %d gruppi tile" in osm and "Riprova strade mancanti" in osm),
  ("exact failed count", "failed_groups" in osm and "++finished; // (count even without a progress callback" in osm),
  ("osm api split dense", "api_box({b.s, b.w, ms, mw}, depth + 1)" in osm and "depth < 2" in osm),
- ("corrupt box cache reasked", "corrupt cache: ask again" in osm),
+ ("corrupt box cache reasked", "corrupt cache parsed aside: prefix never poisons d" in osm),
  ("no spanish retry msg", "Volver a bajar" not in ui and "Faltan las calles" not in osm and "Faltan las calles" not in prev),
  ("italian ui", "Riscarica le strade" in ui and "respaldo Geofabrik (Zona)" in ui),
  ("generation italian fail", "mappa non generata incompleta" in gen),

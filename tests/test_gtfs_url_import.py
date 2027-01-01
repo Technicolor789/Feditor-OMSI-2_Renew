@@ -28,7 +28,7 @@ def test_resource_classification_three_kinds():
         assert kind in CPP
     assert "resource_kind" in CPP and "infoorari" in CPP and "oraripaline" in CPP  # palina endpoint, no .pdf
     assert "[gtfs.zip]" in UI and "[PDF orari completi]" in UI and "[PDF singola fermata]" in UI
-    assert "PDF orari singola fermata scaricato" in CPP
+    assert "PDF orari singola fermata (periodo stampato non trovato: giallo, non prova un anno)" in CPP
 
 def test_https_limits_and_italian_errors():
     assert "https_url_ok" in CPP and "rete locale" in CPP

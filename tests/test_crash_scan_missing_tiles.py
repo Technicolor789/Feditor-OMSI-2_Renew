@@ -15,8 +15,9 @@ class MissingTiles(unittest.TestCase):
         self.assertIn("missing_tiles() == 0", UI)
         self.assertIn("s->missing_tiles = static_cast<int>(failed.size())", PREVIEW)
     def test_fetch_features_honest_incomplete(self):
-        self.assertIn("fetch_features incomplete", OSM)
-        self.assertIn("NO se generó incompleta", OSM)
+        self.assertIn("Mancano le strade di %d gruppi tile", OSM)
+        self.assertIn("La mappa NON e stata generata incompleta", OSM)
+        self.assertIn("quello gia scaricato resta in cache", OSM)
     def test_gentle_retry_kept(self):
         self.assertIn("servers_rest()", PREVIEW)
         self.assertIn("Riprova strade mancanti", UI)

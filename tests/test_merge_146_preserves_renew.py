@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Merge upstream 1.46 into Renew: Renew behaviour must survive."""
+"""Merge upstream 1.47 (supersede 1.46) into Renew: Renew behaviour must survive."""
 import pathlib, sys
 root = pathlib.Path(__file__).resolve().parents[1]
 def read(p):
@@ -8,8 +8,8 @@ def read(p):
 checks = []
 def chk(name, cond): checks.append((name, bool(cond)))
 
-chk("version 1.46", '"1.46"' in read("include/omsi/editor_version.hpp"))
-chk("news version 1.46", 'kNewsVersion = "1.46"' in read("include/omsi/updater.hpp"))
+chk("version 1.47", '"1.47"' in read("include/omsi/editor_version.hpp"))
+chk("news version 1.47", 'kNewsVersion = "1.47"' in read("include/omsi/updater.hpp"))
 chk("updater+counter off by default in Renew",
     "FEDITOR_RENEW_UPDATE_CHECK" in read("include/omsi/updater.hpp")
     and "FEDITOR_RENEW_COUNT" in read("include/omsi/updater.hpp"))

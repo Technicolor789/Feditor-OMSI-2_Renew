@@ -8,7 +8,7 @@ lr = (root/"src/routegen/local_region.cpp").read_text()
 lrh = (root/"src/routegen/local_region.hpp").read_text()
 ui = (root/"src/ui/route_preview_window.cpp").read_text()
 checks = [
- ("geofabrik every batch", "Geofabrik spare for EVERY preview batch" in rp),
+ ("geofabrik every batch", "Geofabrik spare FIRST when it is on disk (every batch:" in rp),
  ("no early return before geofabrik", "if (g.b.rels || !g.b.route) return;\n    // Geofabrik" not in rp),
  ("rels filtered bus", "if (g.b.rels)" in rp and "bus_route(r.second.tags)" in rp),
  ("look_up on failure", "look_up_region(s.cache, g.b.boxes)" in rp),
