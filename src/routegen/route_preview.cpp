@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <cstdlib>
 #include <deque>
 #include <fstream>
@@ -219,9 +220,27 @@ void fetch(Session& s, Got& g) {
     };
     if (use_region()) return;
     std::string err;
-    const std::string t = overpass(g.b.rels ? "[out:json][timeout:90];(" + body + ")->.w;rel(bw.w)[type=route][route~\"^(bus|trolleybus|minibus)$\"];out body;"
-                                            : "[out:json][timeout:90];(" + body + ");out body;>;out skel qt;",
-                                   err, &s.job, 2); // (gentle retry: mirrors rest, backoff in overpass())
+    std::string t;
+    // Provider rest (Retry-After / "blocked for N minutes"): wait it out and resume by
+    // ourselves instead of failing the batch and sitting at e.g. 29/308 past the shown
+    // time. Never ask early: poll until the rest ends, plus a small margin, cancellable,
+    // at most 3 waits of 35 minutes; after that the manual retry button remains.
+    for (int wait_round = 0; wait_round < 3; ++wait_round) {
+        if (const long long until = servers_rest_until(); until > 0) {
+            const long long now = static_cast<long long>(std::time(nullptr));
+            if (until - now > 35 * 60) break; // (very long rest: do not hold the thread; manual retry later)
+            log::info("FEDITOR-RENEW anteprima: riposo provider rispettato, riprendo da solo tra " +
+                      std::to_string(until - now + 2) + " s");
+            while (static_cast<long long>(std::time(nullptr)) < until + 2) {
+                if (s.job.cancelled()) return;
+                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            }
+        }
+        t = overpass(g.b.rels ? "[out:json][timeout:90];(" + body + ")->.w;rel(bw.w)[type=route][route~\"^(bus|trolleybus|minibus)$\"];out body;"
+                              : "[out:json][timeout:90];(" + body + ");out body;>;out skel qt;",
+                     err, &s.job, 2); // (gentle retry: mirrors rest, backoff in overpass())
+        if (!t.empty() || s.job.cancelled() || servers_rest_until() == 0) break;
+    }
     if (s.job.cancelled()) return;
     if (!t.empty() && parse_osm_json(t, g.d)) {
         if (!file.empty()) { // (whole or nothing: a half cache file poisons later runs)
@@ -918,6 +937,8 @@ void Work::run() {
     left_hand = drives_left(la, lo, s->opt.side);
 
     bool dirty = true, first = true, near_done = gtfs_files(s->opt).empty() || !s->opt.nearby_lines;
+    int auto_retry_rounds = 0; // (failed streets resume alone after a provider rest, gently, capped)
+    auto next_auto_retry = std::chrono::steady_clock::now();
     for (;;) {
         std::vector<Got> got;
         bool retry = false;
@@ -927,6 +948,7 @@ void Work::run() {
             const auto news = [&] {
                 return s->job.cancelled() || !s->got.empty() || s->edits_no != no || s->radius != radius || s->retry || (s->near_ready && !near_done);
             };
+            bool auto_retry_due = false;
             if (!first && !news()) {
                 s->working = !idle;
                 if (idle) s->stage.clear();
@@ -937,7 +959,17 @@ void Work::run() {
                 } else {
                     s->stage = tr_lit("Buscando las otras líneas que pasan por estas calles");
                 }
-                s->cv.wait(lk, news);
+                // Failed tiles + provider rest over: wake up by ourselves (1 s poll while
+                // resting) and retry only the missing tiles. Capped rounds, spaced out,
+                // never before the rest the provider asked for has ended.
+                const bool may_auto_retry = !failed.empty() && batches_in == batches && auto_retry_rounds < 5;
+                if (may_auto_retry) {
+                    s->cv.wait_for(lk, std::chrono::seconds(1), news);
+                    auto_retry_due = !news() && servers_rest_until() == 0 &&
+                                     std::chrono::steady_clock::now() >= next_auto_retry;
+                } else {
+                    s->cv.wait(lk, news);
+                }
             }
             if (s->job.cancelled()) return;
             s->working = true;
@@ -945,7 +977,14 @@ void Work::run() {
             s->got.clear();
             if (s->edits_no != no || s->radius != radius) dirty = true;
             radius = s->radius, edits = s->edits, no = s->edits_no;
-            retry = s->retry;
+            retry = s->retry || auto_retry_due;
+            if (s->retry) auto_retry_rounds = 0; // (manual retry: fresh gentle rounds)
+            if (auto_retry_due) {
+                ++auto_retry_rounds;
+                next_auto_retry = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+                log::info("FEDITOR-RENEW anteprima: riposo provider finito, riprovo da solo le strade mancanti (giro " +
+                          std::to_string(auto_retry_rounds) + "/5)");
+            }
             s->retry = false;
             if (s->near_ready && !near_done) near_gtfs = std::move(s->near_lines), near_done = true, dirty = true, read_rels();
         }
@@ -997,7 +1036,7 @@ void Work::run() {
             const std::string rest = servers_rest();
             e += (e.empty() ? "" : "\n") + (rest.empty() ? std::string(b) : rest);
             e += "\nStato: le linee e gli orari ci sono; mancano solo le strade di quei tile. "
-                 "Premi \u00abRiprova strade mancanti\u00bb con calma, oppure scarica una volta sola il respaldo Geofabrik qui sotto (Zona): "
+                 "Se i server stanno riposando riprendo da solo a riposo finito; altrimenti premi \u00abRiprova strade mancanti\u00bb con calma, oppure scarica una volta sola il respaldo Geofabrik qui sotto (Zona): "
                  "poi anteprima e generazione leggono dal PC senza chiedere ai server. Quello gia scaricato resta in cache.";
         }
         say(e);

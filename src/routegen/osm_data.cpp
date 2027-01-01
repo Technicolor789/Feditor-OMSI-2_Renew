@@ -507,6 +507,10 @@ std::string servers_rest_for(const std::vector<bool>& eligible) {
     return b;
 }
 std::string servers_rest() { return servers_rest_for(std::vector<bool>(kServers, true)); }
+long long servers_rest_until() {
+    std::lock_guard<std::mutex> lk(g_servers_mu);
+    return first_free();
+}
 
 namespace {
 // At most two Overpass requests in flight in the whole program, whatever window/thread asks:
@@ -674,8 +678,9 @@ std::string overpass(const std::string& query, std::string& err, const Job* job,
                 const int rest_s = resp.status == 429 ? (std::max)(60, resp.retry_after)
                                    : resp.status == 504 || resp.status == 502 || resp.status == 503 ? 90
                                    : resp.status == 0 ? 45 : 60;
-                s_rest[h] = clk::now() + std::chrono::seconds(rest_s);
-                if (const long long asked = rest_asked(resp.retry_after, t); asked > 0) {
+                const long long asked = rest_asked(resp.retry_after, t);
+                s_rest[h] = clk::now() + std::chrono::seconds(asked > 0 ? (std::min<long long>)(rest_s, asked) : rest_s);
+                if (asked > 0) {
                     read_rests();
                     g_until[h] = (std::max)(g_until[h], static_cast<long long>(std::time(nullptr)) + asked);
                     write_rests();

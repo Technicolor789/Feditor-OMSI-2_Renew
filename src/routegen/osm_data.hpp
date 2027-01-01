@@ -55,6 +55,8 @@ void ask_osm_again();
 [[nodiscard]] std::string overpass(const std::string& query, std::string& err, const Job* job, int rounds = 4);
 // "" while some query server may be asked. When all of them asked to be left alone: until what time, to show.
 [[nodiscard]] std::string servers_rest();
+// Epoch second when the first resting server may be asked again; 0: one may be asked now.
+[[nodiscard]] long long servers_rest_until();
 // The answers to searches (a city, a line) are kept in this folder.
 void keep_answers_in(const std::filesystem::path& dir);
 // overpass() for something being waited for: several servers at a time, answers kept a week.
