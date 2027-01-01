@@ -1935,6 +1935,7 @@ const char* cciss_known_operator(const std::string& id) { // assets Ovi verified
     if (id == "2000147") return "AddaBus";
     if (id == "131272") return "NET Trasporti";
     if (id == "132312") return "Brescia Trasporti"; // verified 2026-12-29 audit ATB
+    if (id == "131309") return "ATB Bergamo"; // verified 2027-01-01, Dataset 5486
     return "";
 }
 std::string resource_dedupe_key(const std::string& kind, const std::string& url) {

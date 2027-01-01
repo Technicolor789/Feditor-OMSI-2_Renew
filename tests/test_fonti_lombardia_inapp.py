@@ -10,6 +10,7 @@ ASSETS = {
     "kCcissAtmAssetUrl": "https://www.cciss.it/nap/mmtis/public/catalog/Asset/191301",
     "kCcissAddaBusAssetUrl": "https://www.cciss.it/nap/mmtis/public/catalog/Asset/2000147",
     "kCcissNetAssetUrl": "https://www.cciss.it/nap/mmtis/public/catalog/Asset/131272",
+    "kCcissAtbAssetUrl": "https://www.cciss.it/nap/mmtis/public/catalog/Asset/131309",
 }
 
 def test_cciss_asset_buttons_read_inside_not_browser():
@@ -18,11 +19,12 @@ def test_cciss_asset_buttons_read_inside_not_browser():
         assert f'{const} = "{url}"' in UI
         assert f"{const}, true" in UI  # in_app flag, Lombardia panel and/or zone panel
     assert 'open_source_url("https://www.cciss.it' not in UI
-    assert "Asset 132349" in UI and "Asset 686247" in UI and "Asset 191301" in UI and "Asset 2000147" in UI and "Asset 131272" in UI
+    assert "Asset 132349" in UI and "Asset 686247" in UI and "Asset 191301" in UI and "Asset 2000147" in UI and "Asset 131272" in UI and "Asset 131309" in UI
     # AddaBus zone panel too, not only Lombardia panel
     assert '"AddaBus", {{"AddaBus CCISS NeTEx Asset 2000147", kCcissAddaBusAssetUrl, true}' in UI
     # NET zone panel too, not only Lombardia panel
     assert '"NET", {{"NET Trasporti CCISS NeTEx Asset 131272", kCcissNetAssetUrl, true}' in UI
+    assert '"ATB Bergamo", {{"ATB Bergamo CCISS NeTEx Asset 131309", kCcissAtbAssetUrl, true}' in UI
 
 def test_atm_milano_gtfs_buttons_read_inside():
     # Comune ds929 + AMAT both give the same direct gtfs.zip (verified 2026-12-29)
@@ -54,7 +56,7 @@ def test_preview_poll_not_recursive():
     assert "ready(s.gtfs_url_job)" in UI
 
 def test_sources_registry_aligned():
-    for sid in ("atm-milano-gtfs", "cciss-star-netex", "cciss-autoguidovie-netex", "cciss-atm-netex", "cciss-addabus-netex", "cciss-net-netex"):
+    for sid in ("atm-milano-gtfs", "cciss-star-netex", "cciss-autoguidovie-netex", "cciss-atm-netex", "cciss-addabus-netex", "cciss-net-netex", "cciss-atb-netex"):
         assert f'"{sid}"' in SRC
     assert "usbshare.agenziatpl.it: KO/non disponibile verificato 2026-12-29" in SRC
     assert "https://dati.comune.milano.it/gtfs.zip" in SRC

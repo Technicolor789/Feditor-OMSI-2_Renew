@@ -15,7 +15,7 @@ def test_dedupe_by_cciss_asset_id_not_exact_url():
 
 def test_operator_labels_for_known_assets():
     for asset, op in [("132349","STAR Mobility"),("686247","Autoguidovie"),("191301","ATM Milano"),
-                      ("2000147","AddaBus"),("131272","NET Trasporti")]:
+                      ("2000147","AddaBus"),("131272","NET Trasporti"),("132312","Brescia Trasporti"),("131309","ATB Bergamo")]:
         assert f'id == "{asset}"' in OSM and op in OSM
     assert '"NeTEx CCISS"' in OSM  # unknown asset still named, not bare Download
 

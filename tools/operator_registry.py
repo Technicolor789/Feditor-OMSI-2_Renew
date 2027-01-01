@@ -81,7 +81,7 @@ LOMBARDIA = [
    notes="Orari ufficiali Cremona sul sito Arriva. " + ARRIVA_GTFS_NOTE),
  Operator("atb-bergamo", "Bergamo Trasporti / ATB Bergamo", "Lombardia",
    "Bergamo urbano", site="https://www.atb.bergamo.it/", lines_hint="1 3 5 e-BRT funicolari",
-   notes="Audit Ovi 2026-12-29: mancava da dropdown/pannello core, ora zona Lombardia ATB Bergamo. NeTEx dentro CCISS Dataset 5486 (ATB urbano Bergamo, 50 operatori); nessun GTFS ufficiale diretto verificato, orari statici NeTEx livello 1 su NAP. PDF orari linee ufficiali atb.bergamo.it/trasporti-pubblici/linee (rettangolo PDF)."),
+   notes="Audit Ovi 2026-12-29: mancava da dropdown/pannello core, ora zona Lombardia ATB Bergamo. NeTEx CCISS Asset 131309 verificato 2027-01-01 nel Dataset 5486 (ATB urbano Bergamo, profilo italiano livello 1, gz:xml), bottone leggi-dentro; nessun GTFS ufficiale diretto verificato. PDF orari linee ufficiali atb.bergamo.it/trasporti-pubblici/linee (rettangolo PDF)."),
  Operator("teb-bergamo", "TEB Tramvie Elettriche Bergamasche", "Lombardia",
    "Tram T1 Bergamo-Albino (T2 in arrivo)", site="https://www.teb.bergamo.it/it/il-mio-viaggio/fermate-e-orari", lines_hint="T1 Bergamo-Albino",
    notes="Audit Ovi 2026-12-29: mancava del tutto dal registro, ora zona Lombardia TEB Tram Bergamo. NeTEx dentro CCISS Dataset 5486 (TEB); fermate/orari ufficiali teb.bergamo.it."),
