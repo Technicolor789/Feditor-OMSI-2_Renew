@@ -761,6 +761,7 @@ const char* const kCcissAddaBusAssetUrl = "https://www.cciss.it/nap/mmtis/public
 const char* const kCcissNetAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/131272"; // NET Nord Est Trasporti, Ovi 2026-12-29
 const char* const kCcissBresciaAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/132312"; // Brescia Trasporti, verified 2026-12-29 (audit ATB: mancava anche lei)
 const char* const kCcissAtbAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/131309"; // ATB Bergamo, verified 2027-01-01 in Dataset 5486 (NeTEx L1 gz:xml)
+const char* const kCcissSaiTreviglioAssetUrl = "https://www.cciss.it/nap/mmtis/public/catalog/Asset/310444"; // SAI Treviglio, verified 2027-01-01: urbano Cassano d'Adda (NeTEx L1 gz:xml)
 const char* const kAtmGtfsZipUrl = "https://dati.comune.milano.it/gtfs.zip";
 const char* const kAtmGtfsDatasetUrl = "https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs";
 const char* const kAmatGtfsUrl = "https://www.amat-mi.it/it/servizi/pubblicazione-orari-trasporto-pubblico-locale-formato-gtfs/";
@@ -1201,9 +1202,9 @@ void draw_more(bool& next) {
 void draw_lombardia_sources(bool& next) {
     auto& s = is();
     if (s.cc != "IT") return;
-    if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, NET, ATB Bergamo, Brescia, TEB, STIE, FORTI, SAL, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
+    if (!ImGui::CollapsingHeader("Lombardia: STAR, AGI, AddaBus, NET, ATB Bergamo, SAI Treviglio, Brescia, TEB, STIE, FORTI, SAL, Trenord, Arriva, ASF, APAM, Linee Lecco")) return;
     ImGui::PushTextWrapPos(0.f);
-    ImGui::TextUnformatted("Questi operatori possono non comparire nella lista GTFS: Trenord ha GTFS ufficiale indicizzato qui; STAR/Autoguidovie/ATM/AddaBus/NET/ATB Bergamo hanno NeTEx CCISS (Asset 132349/686247/191301/2000147/131272/131309) e ATM anche GTFS Comune di Milano ds929/AMAT, letti dentro Feditor coi bottoni qui sotto; il catalogo GTFS Agenzia TPL si legge qui dentro ma i suoi file stanno su usbshare, KO il 29/12/2026, segnati [usbshare KO] con fallback NeTEx/GTFS ATM; Arriva/ASF hanno solo GTFS community BusOne. Nessun GTFS ufficiale diretto inventato.");
+    ImGui::TextUnformatted("Questi operatori possono non comparire nella lista GTFS: Trenord ha GTFS ufficiale indicizzato qui; STAR/Autoguidovie/ATM/AddaBus/NET/ATB Bergamo/SAI Treviglio hanno NeTEx CCISS (Asset 132349/686247/191301/2000147/131272/131309/310444) e ATM anche GTFS Comune di Milano ds929/AMAT, letti dentro Feditor coi bottoni qui sotto; il catalogo GTFS Agenzia TPL si legge qui dentro ma i suoi file stanno su usbshare, KO il 29/12/2026, segnati [usbshare KO] con fallback NeTEx/GTFS ATM; Arriva/ASF hanno solo GTFS community BusOne. Nessun GTFS ufficiale diretto inventato.");
     ImGui::PopTextWrapPos();
     struct Src { const char* label; const char* url; bool in_app = false; bool pdf = false; }; // in_app: read inside Feditor; pdf: point at the PDF rectangle
     static const Src kSrc[] = {
@@ -1214,6 +1215,7 @@ void draw_lombardia_sources(bool& next) {
         {"NET Trasporti CCISS NeTEx Asset 131272", kCcissNetAssetUrl, true},
         {"Brescia Trasporti CCISS NeTEx Asset 132312", kCcissBresciaAssetUrl, true},
         {"ATB Bergamo CCISS NeTEx Asset 131309", kCcissAtbAssetUrl, true},
+        {"SAI Treviglio CCISS NeTEx Asset 310444 (Cassano d'Adda)", kCcissSaiTreviglioAssetUrl, true},
         {"ATB Bergamo nel CCISS Dataset 5486 (50 operatori, ATB dentro)", kCcissLombardiaUrl, true},
         {"TEB Tram Bergamo nel CCISS Dataset 5486 (TEB dentro)", kCcissLombardiaUrl, true},
         {"STIE nel CCISS Dataset 5486 (STIE dentro)", kCcissLombardiaUrl, true},
@@ -1270,7 +1272,7 @@ bool lombardia_source_zone(const std::string& zone) {
             zone.find("AddaBus") != std::string::npos || zone.find("NET") != std::string::npos || zone.find("Trenord") != std::string::npos ||
             zone.find("Arriva") != std::string::npos || zone.find("ASF") != std::string::npos ||
             zone.find("APAM") != std::string::npos || zone.find("Linee Lecco") != std::string::npos ||
-            zone.find("ATB Bergamo") != std::string::npos || zone.find("Brescia Trasporti") != std::string::npos ||
+            zone.find("ATB Bergamo") != std::string::npos || zone.find("SAI Treviglio") != std::string::npos || zone.find("Brescia Trasporti") != std::string::npos ||
             zone.find("TEB") != std::string::npos || zone.find("STIE") != std::string::npos ||
             zone.find("FORTI") != std::string::npos || zone.find("SAL") != std::string::npos);
 }
@@ -1303,6 +1305,8 @@ void draw_lombardia_zone_panel(const std::string& zone) {
                          {"CCISS NAP Lombardia NeTEx 5486 (Lecco Trasporti dentro)", kCcissLombardiaUrl, true}}},
         {"ATB Bergamo", {{"ATB Bergamo CCISS NeTEx Asset 131309", kCcissAtbAssetUrl, true},
                          {"CCISS NAP Lombardia NeTEx 5486 (ATB dentro)", kCcissLombardiaUrl, true}}},
+        {"SAI Treviglio", {{"SAI Treviglio CCISS NeTEx Asset 310444 (Cassano d'Adda)", kCcissSaiTreviglioAssetUrl, true},
+                           {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"Brescia Trasporti", {{"Brescia Trasporti CCISS NeTEx Asset 132312", kCcissBresciaAssetUrl, true},
                                {"CCISS NAP Lombardia NeTEx 5486", kCcissLombardiaUrl, true}}},
         {"TEB", {{"TEB Tram Bergamo nel CCISS Dataset 5486 (TEB dentro)", kCcissLombardiaUrl, true}}},
