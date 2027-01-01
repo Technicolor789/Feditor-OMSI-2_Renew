@@ -2951,23 +2951,7 @@ void Gen::write_timetable() {
                         x += mm[i] + (i + 1 < trips.size() && goes_on.count({trips[i], trips[i + 1]}) ? 0.0 : 5.0);
                     }
                 }
-                from_depot(d, t, way);
-                l.tours.push_back(std::move(t));
-            }
-        } else if (pair) {
-            // there and back again, 5 minutes at each end
-            const double lap = mm[0] + mm[1] + 10.0;
-            const int buses = (std::max)(1, static_cast<int>(std::ceil(lap / hw)));
-            const double real_lap = lap > buses * hw ? lap : buses * static_cast<double>(hw);
-            for (int b = 0; b < buses; ++b) {
-                tt::Tour t;
-                t.number = std::to_string(num++);
-                t.depot_name = line_depot[line];
-                for (double at = from + b * hw; at < to; at += real_lap) {
-                    t.trips.push_back({d.trips[static_cast<std::size_t>(trips[0])].name, 0, static_cast<float>(std::floor(at))});
-                    t.trips.push_back({d.trips[static_cast<std::size_t>(trips[1])].name, 0, static_cast<float>(std::floor(at + mm[0] + 5.0))});
-                }
-                if (!line_nearby[line]) leave(t, line);
+                leave(t, line);
                 l.tours.push_back(std::move(t));
             }
         }

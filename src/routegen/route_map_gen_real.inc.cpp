@@ -153,6 +153,7 @@ void Gen::add_zebras(map::MapTileData& t) {
                 }
                 if (even) strokes = k_strokes;
             }
+        const std::string stem = (british ? (z.lights ? "senda_" : "cebra_") + std::string(hong_kong ? "hk" : "gb") + std::to_string(strokes) + (table ? "e" : "") + (e.oneway ? "u_" : left_hand ? "_" : "d_") : std::string(table ? "cebra_e" : "cebra_")) + std::to_string(dm);
         {
             std::lock_guard<std::mutex> lk(g_zebra_mu);
             std::error_code ec;
