@@ -2298,13 +2298,13 @@ Network build_network(const OsmData& d,
             std::reverse(e.osm.begin(), e.osm.end());
             std::reverse(e.pts.begin(), e.pts.end());
             std::swap(e.way_a, e.way_b);
-            for (auto& [k, val] : e.tags) { (void)val; // (its lanes were told apart by the direction it was drawn in)
+            for (auto& [k, val] : e.tags) { // (its lanes were told apart by the direction it was drawn in)
                 if (const auto p = k.find(":forward"); p != std::string::npos) k.replace(p, 8, ":backward");
                 else if (const auto q = k.find(":backward"); q != std::string::npos) k.replace(q, 9, ":forward");
                 if (k.rfind("sidewalk", 0) == 0 || k.rfind("parking:", 0) == 0) { // (and its sides)
                     if (const auto l = k.find(":left"); l != std::string::npos) k.replace(l, 5, ":right");
                     else if (const auto r = k.find(":right"); r != std::string::npos) k.replace(r, 6, ":left");
-                    if (k == "sidewalk" && (v == "left" || v == "right")) v = v == "left" ? "right" : "left";
+                    if (k == "sidewalk" && (val == "left" || val == "right")) val = val == "left" ? "right" : "left";
                 }
             }
             turn_cycle(e.tags);
